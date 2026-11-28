@@ -303,7 +303,10 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="OWApiError">The server refused a read (a wrong key or PIN: <see cref="OWApiError.IsAuthError"/>).</exception>
         /// <exception cref="OWTransportError">A read never got an answer.</exception>
         /// <exception cref="OWFolderFormatException">
-        /// The world or an element cannot be written as the format requires: no id, or one id under two types.
+        /// The world or an element cannot be written as the format requires: no id, or one id under two types, or an id
+        /// that cannot be one file name in its type folder, or two elements of one type whose file names are one once
+        /// case is folded (NFC, then simple case folding: <see cref="OWWorldArchiveReason.Collision"/>, the message
+        /// naming the type and both ids). Nothing is written.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -382,7 +385,8 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="FileNotFoundException">There is no file at <paramref name="path"/>.</exception>
         /// <exception cref="OWFolderFormatException">
         /// The file is not an export (<see cref="OWEnvelopeReader.Parse"/>), or it holds what a folder cannot keep whole:
-        /// an element the reader skipped (no id), a type that is not one of the standard's, or one id under two types.
+        /// an element the reader skipped (no id), a type that is not one of the standard's, or one id under two types,
+        /// or two elements of one type whose file names are one once case is folded (as <see cref="ExportAsync"/>).
         /// </exception>
         /// <exception cref="IOException">As <see cref="ExportAsync"/>: an occupied folder, or one too deep on Windows.</exception>
         /// <remarks>
@@ -547,6 +551,29 @@ namespace OnlyWorlds.Sdk
                     if (outside != null) throw new OWFolderFormatException(OWWorldArchiveReason.UnsafePath, outside);
                 }
             }
+
+            // Then no two files of one type are one name once folded: two ids that are one once folded (Ab1 and ab1)
+            // take names that fold alike whatever the collision rule picks, and on a disk that folds case one would be
+            // written over the other. The whole export is refused, before anything is made.
+            foreach (var type in types)
+            {
+                if (!filenames.TryGetValue(type, out var names)) continue;
+                var byFold = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var id in names.Keys.OrderBy(id => id, OWCodePointComparer.Instance))
+                {
+                    var key = OWWorldArchive.Fold(names[id]);
+                    if (byFold.TryGetValue(key, out var first))
+                    {
+                        var folder = "elements/" + type + "/";
+                        throw new OWFolderFormatException(OWWorldArchiveReason.Collision,
+                            OWFolderWriter.CollisionFault(type, first, folder + names[first], id, folder + names[id])
+                            + "; nothing was written.");
+                    }
+
+                    byFold[key] = id;
+                }
+            }
+
             var withImage = options.IncludeMedia && elements.TryGetValue("map", out var maps)
                 ? maps.Select(pair => pair.Value).Where(m => ImageUrlOf(m) != null).ToList()
                 : new List<JObject>();
@@ -739,9 +766,9 @@ namespace OnlyWorlds.Sdk
         /// Id to filename for one type directory, by the writer collision rule (spec §3.2, MUST).
         /// </summary>
         /// <remarks>
-        /// Two elements whose short names land on one path, compared case-folded because NTFS and APFS
-        /// resolve them to one file, are settled id-ascending by Unicode code point (<see cref="OWCodePointComparer"/>,
-        /// as the reference writers sort; UTF-16 code-unit order disagrees above U+FFFF): the lowest id keeps the short
+        /// Two elements whose short names land on one path, compared after NFC and simple case folding (the archive's own
+        /// fold, <see cref="OWWorldArchive.Fold"/>) because NTFS and APFS resolve them to one file, are settled
+        /// id-ascending by Unicode code point (<see cref="OWCodePointComparer"/>, as the reference writers sort; UTF-16 code-unit order disagrees above U+FFFF): the lowest id keeps the short
         /// form, every other takes the full id. Whatever order the pages came in, every writer and every re-run picks
         /// the same names. <see cref="OWFolderWriter.WriteElement"/> is not used here: it settles a
         /// collision by which element was written first, and it rereads the whole directory per element.
@@ -754,7 +781,7 @@ namespace OnlyWorlds.Sdk
             {
                 var name = NameOf(pair.Value);
                 names[pair.Key] = name;
-                var bucket = OWFolderWriter.ElementFilename(pair.Key, name).ToLowerInvariant();
+                var bucket = OWWorldArchive.Fold(OWFolderWriter.ElementFilename(pair.Key, name));
                 if (!buckets.TryGetValue(bucket, out var ids)) buckets[bucket] = ids = new List<string>();
                 ids.Add(pair.Key);
             }

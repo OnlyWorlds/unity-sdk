@@ -112,7 +112,10 @@ namespace OnlyWorlds.Sdk
         /// or <c>..</c>, which the message words as the TypeScript and Python packages do; or a file name the archive's
         /// name checks refuse (U+007F and U+0080 to U+009F, another character Windows refuses, a device name), in the
         /// archive's words; whatever the element's name; or its resolved path would not lie in the type folder. The
-        /// message names the type, the id and why; nothing is written. (An empty id is the no-id refusal above.)
+        /// message names the type, the id and why; nothing is written. (An empty id is the no-id refusal above.) Or
+        /// both names this element may take are held by another element's file once case is folded (below): the
+        /// reason is <see cref="OWWorldArchiveReason.Collision"/>, the message names the type and both ids, and nothing
+        /// is written.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -130,11 +133,13 @@ namespace OnlyWorlds.Sdk
         /// old file is removed, so identity stays with the id and never forks.
         /// </para>
         /// <para>
-        /// A short name another id already holds in that directory, compared case-insensitively
-        /// (NTFS and APFS resolve the two spellings to one file), sends this element to the full-id
-        /// form. The holder is never renamed: one write changes one element's file, as Atlas's own
+        /// A short name another id already holds in that directory, compared after NFC and simple case folding (the
+        /// archive's own fold, folder spec §4.7 OW-18: NTFS and APFS resolve two spellings to one file), sends this
+        /// element to the full-id form. The holder is never renamed: one write changes one element's file, as Atlas's own
         /// writes do. To settle a collision among elements arriving together by the spec's
-        /// id-ascending rule, write them with <see cref="Write"/>.
+        /// id-ascending rule, write them with <see cref="Write"/>. When the full-id form is another element's file under
+        /// that fold too (two ids that are one once folded, such as <c>Ab1</c> and <c>ab1</c>: for them both names
+        /// fold alike), the write is refused, never made over the other element.
         /// </para>
         /// </remarks>
         public static string WriteElement(string folder, JObject body)
@@ -149,7 +154,7 @@ namespace OnlyWorlds.Sdk
             RefuseEditOverUndecodable(undecodable, id, body);
 
             var name = NameOf(body);
-            var filename = ResolveFilename(directory, id, name);
+            var filename = ResolveFilename(directory, type, id, name);
             RefuseOutside(type, id, directory, filename);
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, filename);
@@ -189,8 +194,10 @@ namespace OnlyWorlds.Sdk
         /// A body has no usable id or no type, or a type that is not one of the 22 slugs as written, or one would be written over a file of its id that is not
         /// UTF-8 when it is not the body read there (see <see cref="WriteElement"/>), or the folder holds a fixed
         /// name in another case (<see cref="OWWorldArchiveReason.NameCase"/>), or an id cannot be one file name inside
-        /// its type folder (see <see cref="WriteElement"/>). Every body is checked before the first is written, so a
-        /// refused batch writes nothing.
+        /// its type folder (see <see cref="WriteElement"/>), or two of its elements (or one and a file in the folder)
+        /// would take one file name once case is folded (<see cref="OWWorldArchiveReason.Collision"/>, see
+        /// <see cref="WriteElement"/>). Every body is checked before the first is written, so a refused batch writes
+        /// nothing.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -225,17 +232,16 @@ namespace OnlyWorlds.Sdk
             RefuseFixedNameInAnotherCase(folder);
 
             var undecodableByType = new Dictionary<string, Dictionary<string, List<string>>>(StringComparer.Ordinal);
-            foreach (var body in list)
+            var types = new string[list.Count];
+            var directories = new string[list.Count];
+            for (var i = 0; i < list.Count; i++)
             {
-                var (id, type) = Validate(body);
-                var directory = DirectoryFor(folder, id, type);
+                var (id, type) = Validate(list[i]);
+                types[i] = type;
+                directories[i] = DirectoryFor(folder, id, type);
                 if (!undecodableByType.TryGetValue(type, out var undecodable))
                     undecodableByType[type] = undecodable = UndecodableFiles(folder, type);
-                RefuseEditOverUndecodable(undecodable, id, body);
-
-                // A body whose every name is a file the writer could not read is refused here, before any is written.
-                // The batch's own writes add only files it reads, so the answer cannot change while it runs.
-                RefuseOutside(type, id, directory, ResolveFilename(directory, id, NameOf(body)));
+                RefuseEditOverUndecodable(undecodable, id, list[i]);
             }
 
             var ids = list.Select(body => IdOf(body)).ToList();
@@ -245,6 +251,25 @@ namespace OnlyWorlds.Sdk
                 var c = OWCodePointComparer.Instance.Compare(ids[x], ids[y]);
                 return c != 0 ? c : x.CompareTo(y);
             });
+
+            // Every name the batch will take, settled here in the order it is written and against the files it meets
+            // (each write's own file in, its renamed-away files out), before any is written: a body whose every name is
+            // a file the writer could not read, or another element's file once case is folded, refuses the whole batch.
+            var heldByDirectory = new Dictionary<string, Dictionary<string, Holder>>(StringComparer.Ordinal);
+            foreach (var i in order)
+            {
+                if (!heldByDirectory.TryGetValue(directories[i], out var held))
+                    heldByDirectory[directories[i]] = held = HeldIn(directories[i]);
+                var filename = Resolve(held, directories[i], types[i], ids[i], NameOf(list[i]));
+                RefuseOutside(types[i], ids[i], directories[i], filename);
+                foreach (var key in held.Where(pair => string.Equals(pair.Value.Id, ids[i], StringComparison.Ordinal))
+                             .Select(pair => pair.Key).ToList())
+                {
+                    held.Remove(key);
+                }
+
+                held[OWWorldArchive.Fold(filename)] = new Holder(Path.Combine(directories[i], filename), ids[i]);
+            }
 
             var written = new string[list.Count];
             foreach (var i in order) written[i] = WriteElement(folder, list[i]);
@@ -656,49 +681,89 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The short form, unless that path is held by a file that is not this element's: a different id (the writer
         /// collision rule, §3.2) or a file the writer could not read as an element (§4.8: a writer never writes over a
-        /// file it could not read). Then the next name, the full-id form.
+        /// file it could not read). Then the next name, the full-id form. Names are compared after NFC and simple case
+        /// folding, the archive's own fold (folder spec §4.7, OW-18), never the file system's lookup.
         /// </summary>
         /// <exception cref="OWFolderFormatException">
         /// The full-id form is a file the writer could not read as well (or the only form, for a name with no slug):
-        /// there is no name left that writes over nothing, so nothing is written. The message names the file.
+        /// there is no name left that writes over nothing, so nothing is written. The message names the file. Or the
+        /// full-id form is another element's file once folded (<see cref="OWWorldArchiveReason.Collision"/>): the message
+        /// names the type and both ids.
         /// </exception>
-        private static string ResolveFilename(string directory, string id, string name)
+        private static string ResolveFilename(string directory, string type, string id, string name)
+            => Resolve(HeldIn(directory), directory, type, id, name);
+
+        /// <summary>A file in a type directory, by its folded name: its path and the id the reader serves it as (null for none).</summary>
+        private readonly struct Holder
+        {
+            public readonly string Path;
+            public readonly string Id;
+
+            public Holder(string path, string id)
+            {
+                Path = path;
+                Id = id;
+            }
+        }
+
+        /// <summary>
+        /// The directory's <c>.json</c> files by their folded name (<see cref="OWWorldArchive.Fold"/>): on NTFS and APFS
+        /// two spellings are one file, and a folder written on Linux is opened on both. Empty when there is none.
+        /// </summary>
+        private static Dictionary<string, Holder> HeldIn(string directory)
+        {
+            var held = new Dictionary<string, Holder>(StringComparer.Ordinal);
+            if (!Directory.Exists(directory)) return held;
+            foreach (var file in Directory.GetFiles(directory, "*.json"))
+            {
+                var key = OWWorldArchive.Fold(System.IO.Path.GetFileName(file));
+                if (!held.ContainsKey(key)) held[key] = new Holder(file, IdInFile(file));
+            }
+
+            return held;
+        }
+
+        /// <summary><see cref="ResolveFilename"/> against the files <paramref name="held"/> names.</summary>
+        private static string Resolve(Dictionary<string, Holder> held, string directory, string type, string id, string name)
         {
             var candidate = ElementFilename(id, name);
-            var candidatePath = FileNamed(directory, candidate);
-            if (candidatePath == null) return candidate;
+            if (!held.TryGetValue(OWWorldArchive.Fold(candidate), out var atShort)) return candidate;
 
             // The path is taken. If it is taken by THIS element, that is not a collision -- it is
             // the ordinary case of rewriting a file in place.
-            var occupant = IdInFile(candidatePath);
-            if (string.Equals(occupant, id, StringComparison.Ordinal)) return candidate;
+            if (string.Equals(atShort.Id, id, StringComparison.Ordinal)) return candidate;
 
             // Another id, or a file no reader serves as an element (cut short, not JSON, not one value, no id): the
             // person's bytes stay, and this element takes the next name.
             var full = ElementFilenameFullId(id, name);
-            var fullPath = FileNamed(directory, full);
-            if (fullPath != null && IdInFile(fullPath) == null)
+            if (!held.TryGetValue(OWWorldArchive.Fold(full), out var atFull)) return full;
+            if (string.Equals(atFull.Id, id, StringComparison.Ordinal)) return full;
+            if (atFull.Id == null)
             {
                 throw new OWFolderFormatException(
-                    $"'{fullPath}' holds no element the writer can read"
-                    + (fullPath == candidatePath ? "" : $", nor does '{candidatePath}'")
+                    $"'{atFull.Path}' holds no element the writer can read"
+                    + (atFull.Path == atShort.Path ? "" : $", nor does '{atShort.Path}'")
                     + $", and element '{id}' has no other name to take: a writer never writes over a file it could not "
                     + "read (folder spec §4.8). Mend or move that file first; nothing was written.");
             }
 
-            return full;
+            // Another element holds the full-id form too: two ids that are one once folded (Ab1 and ab1), whose every
+            // name folds alike. Written, one would land over the other on a disk that folds case.
+            var folder = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(directory)) + "/" + type + "/";
+            throw new OWFolderFormatException(OWWorldArchiveReason.Collision,
+                CollisionFault(type, atFull.Id, folder + System.IO.Path.GetFileName(atFull.Path), id, folder + full)
+                + "; nothing was written.");
         }
 
         /// <summary>
-        /// The file of this name in the directory, looked for case-insensitively on every filesystem (on NTFS and APFS
-        /// the two spellings are one file, and a folder written on Linux is opened on both); null when there is none.
+        /// The refusal for two elements of one type whose file names are one once folded (NFC, then simple case folding,
+        /// <see cref="OWWorldArchive.Fold"/>), in the words the three engine packages share: the type, both ids and both
+        /// paths inside the world, the lower id first.
         /// </summary>
-        private static string FileNamed(string directory, string filename)
-        {
-            if (!Directory.Exists(directory)) return null;
-            return Directory.GetFiles(directory, "*.json")
-                .FirstOrDefault(file => string.Equals(Path.GetFileName(file), filename, StringComparison.OrdinalIgnoreCase));
-        }
+        internal static string CollisionFault(string type, string firstId, string firstPath, string secondId, string secondPath)
+            => $"{type} elements {JsonConvert.ToString(firstId)} and {JsonConvert.ToString(secondId)} would be written at "
+               + $"{firstPath} and {secondPath}, one file name once case is folded (NFC, then simple case folding), and a "
+               + "writer never writes one element over another";
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
