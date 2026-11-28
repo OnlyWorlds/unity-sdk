@@ -533,6 +533,20 @@ namespace OnlyWorlds.Sdk
             var types = OWElementTypes.Slugs;
             var elements = Deduplicate(byType);
             var filenames = elements.ToDictionary(pair => pair.Key, pair => ResolveFilenames(pair.Value));
+
+            // Folder spec §3.2: an id that cannot be one file name in its type folder refuses the whole export, before the
+            // folder or its build directory is made; then each name's resolved path is held inside its type folder.
+            foreach (var pair in elements)
+            {
+                var typeDirectory = Path.Combine(root, "elements", pair.Key);
+                foreach (var element in pair.Value)
+                {
+                    var unsafeId = OWFolderWriter.UnsafeIdFault(pair.Key, element.Key, NameOf(element.Value), out var reason);
+                    if (unsafeId != null) throw new OWFolderFormatException(reason, unsafeId);
+                    var outside = OWFolderWriter.OutsideFault(pair.Key, element.Key, typeDirectory, filenames[pair.Key][element.Key]);
+                    if (outside != null) throw new OWFolderFormatException(OWWorldArchiveReason.UnsafePath, outside);
+                }
+            }
             var withImage = options.IncludeMedia && elements.TryGetValue("map", out var maps)
                 ? maps.Select(pair => pair.Value).Where(m => ImageUrlOf(m) != null).ToList()
                 : new List<JObject>();

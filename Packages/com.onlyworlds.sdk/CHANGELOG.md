@@ -6,6 +6,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A world folder write refuses an element id that cannot be one file name inside the folder** (empty, `/`, `\`, a
+  colon, a control character, `.` or `..`), before writing anything. The id must be one non-empty segment, and the file
+  name made from it must pass the archive's own name checks (folder spec §4.7, OW-16 and OW-22, so a drive, a
+  character Windows refuses or a device name is refused too); then its resolved path must lie in its type folder.
+  `OWFolderWriter.WriteElement`, `OWFolderWriter.Write` and `OWFolderExport` (from an account or a downloaded world
+  file) throw `OWFolderFormatException`, whose message names the type, the id and why in the words of the TypeScript
+  and Python packages (`character element id "a/b" cannot be a file name: it holds a path separator, / or \.`) and
+  whose `Reason` is `unsafe_path`, or `name` for a name check. A UUID and an id such as `c-1` are written as before.
+  An export of a Map whose id is `..` was written with its image left out; it is now refused whole.
+
 ## [0.61.1] - 2026-11-28
 
 An answer whose connection drops while its body comes in says so in the transport's words: the answer was lost

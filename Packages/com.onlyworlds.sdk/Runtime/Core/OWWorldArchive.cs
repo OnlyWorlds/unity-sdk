@@ -1935,6 +1935,20 @@ namespace OnlyWorlds.Sdk
             => new OWFolderFormatException(reason, $"The archive's entry '{entryName}' {why}; refusing the archive.");
 
         /// <summary>
+        /// Why one file name is not one an archive holds, by the reader's own checks (<see cref="PathFault"/>, then
+        /// <see cref="NameFault"/>), in their words, or null; the cause in <paramref name="reason"/>. The folder writer
+        /// asks it of every file name it makes from an element id (folder spec §3.2).
+        /// </summary>
+        internal static string FileNameFault(string fileName, out string reason)
+        {
+            string fault;
+            if ((fault = PathFault(fileName)) != null) reason = OWWorldArchiveReason.UnsafePath;
+            else if ((fault = NameFault(fileName)) != null) reason = OWWorldArchiveReason.Name;
+            else reason = null;
+            return fault;
+        }
+
+        /// <summary>
         /// Why a world file holding <paramref name="entryNames"/> (each as a writer writes it: the marker, then every
         /// file under its top folder, no folder entries) would be refused for a name by this package's reader, in words
         /// ending "nothing was written", or null; the cause in <paramref name="reason"/>.

@@ -107,7 +107,11 @@ namespace OnlyWorlds.Sdk
         /// refuses (<see cref="OWWorldArchiveReason.NameCase"/>; folder spec §4.8): nothing is written. Or
         /// <c>elements/</c> holds this element's type folder in another case and not as written
         /// (<c>elements/Character/</c>), where a disk that folds case would put the file and no reader would read it: the
-        /// same reason, the folder named, nothing written.
+        /// same reason, the folder named, nothing written. Or the id cannot be one file name inside its type folder
+        /// (folder spec §3.2): empty, holding <c>/</c> or <c>\</c>, <c>.</c> or <c>..</c>, or a file name the archive's
+        /// name checks refuse (a drive, a colon or another character Windows refuses, a control character, a device
+        /// name), whatever the element's name; or its resolved path would not lie in the type folder. The message names
+        /// the type, the id and why, as the TypeScript and Python packages word it; nothing is written.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -145,6 +149,7 @@ namespace OnlyWorlds.Sdk
 
             var name = NameOf(body);
             var filename = ResolveFilename(directory, id, name);
+            RefuseOutside(type, id, directory, filename);
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, filename);
 
@@ -182,8 +187,9 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="OWFolderFormatException">
         /// A body has no usable id or no type, or a type that is not one of the 22 slugs as written, or one would be written over a file of its id that is not
         /// UTF-8 when it is not the body read there (see <see cref="WriteElement"/>), or the folder holds a fixed
-        /// name in another case (<see cref="OWWorldArchiveReason.NameCase"/>). Every body is checked before the first is
-        /// written, so a refused batch writes nothing.
+        /// name in another case (<see cref="OWWorldArchiveReason.NameCase"/>), or an id cannot be one file name inside
+        /// its type folder (see <see cref="WriteElement"/>). Every body is checked before the first is written, so a
+        /// refused batch writes nothing.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -228,7 +234,7 @@ namespace OnlyWorlds.Sdk
 
                 // A body whose every name is a file the writer could not read is refused here, before any is written.
                 // The batch's own writes add only files it reads, so the answer cannot change while it runs.
-                ResolveFilename(directory, id, NameOf(body));
+                RefuseOutside(type, id, directory, ResolveFilename(directory, id, NameOf(body)));
             }
 
             var ids = list.Select(body => IdOf(body)).ToList();
@@ -294,7 +300,69 @@ namespace OnlyWorlds.Sdk
                     + "so nothing was written.");
             }
 
+            var unsafeId = UnsafeIdFault(type, id, NameOf(body), out var reason);
+            if (unsafeId != null) throw new OWFolderFormatException(reason, unsafeId);
+
             return (id, type);
+        }
+
+        /// <summary>
+        /// Why an element id cannot name a file, in the words the TypeScript and Python packages give
+        /// (<c>&lt;type&gt; element id "&lt;id&gt;" cannot be a file name: &lt;why&gt;.</c>), or null. Folder spec §3.2: a file
+        /// name is made from an id only when the id is one non-empty segment (no <c>/</c>, no <c>\</c>, not <c>.</c> or
+        /// <c>..</c>) and the name passes the archive's name checks (§4.7, OW-16 and OW-22: no drive, no colon or other
+        /// character Windows refuses, no control character, no device name). Both the short name and the collision
+        /// rule's full-id form are asked, whatever the name, since the rule may fall back to the full id at any time.
+        /// </summary>
+        /// <param name="reason"><see cref="OWWorldArchiveReason.UnsafePath"/> for the segment, else the name check's own cause.</param>
+        internal static string UnsafeIdFault(string type, string id, string name, out string reason)
+        {
+            reason = OWWorldArchiveReason.UnsafePath;
+            string why = null;
+            if (id.Length == 0) why = "it is empty";
+            else if (id.IndexOf('/') >= 0 || id.IndexOf('\\') >= 0) why = "it holds a path separator, / or \\";
+            else if (id == "." || id == "..") why = "it is . or ..";
+            else
+            {
+                foreach (var file in new[] { ElementFilename(id, name), ElementFilenameFullId(id, name) })
+                {
+                    var fault = OWWorldArchive.FileNameFault(file, out var cause);
+                    if (fault == null) continue;
+                    reason = cause;
+                    why = $"its file name {JsonConvert.ToString(file)} {fault}";
+                    break;
+                }
+            }
+
+            return why == null ? null : $"{type} element id {JsonConvert.ToString(id)} cannot be a file name: {why}.";
+        }
+
+        /// <summary>
+        /// The second guard, behind <see cref="UnsafeIdFault"/>: why the file <paramref name="fileName"/> would not lie in
+        /// <paramref name="typeDirectory"/> itself once resolved, whatever made the name, or null.
+        /// </summary>
+        internal static string OutsideFault(string type, string id, string typeDirectory, string fileName)
+        {
+            string parent = null;
+            try
+            {
+                parent = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(typeDirectory, fileName)));
+            }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException)
+            {
+            }
+
+            var own = Path.GetFullPath(typeDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return parent != null && string.Equals(parent, own, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : $"{type} element id {JsonConvert.ToString(id)} gives the file name {JsonConvert.ToString(fileName)}, "
+                  + "which does not lie inside its type folder.";
+        }
+
+        private static void RefuseOutside(string type, string id, string directory, string fileName)
+        {
+            var outside = OutsideFault(type, id, directory, fileName);
+            if (outside != null) throw new OWFolderFormatException(OWWorldArchiveReason.UnsafePath, outside);
         }
 
         /// <summary>

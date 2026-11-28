@@ -768,19 +768,25 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 (string)sidecar["mime"]);
         }
 
+        /// <summary>
+        /// A Map whose id is <c>..</c> would name <c>media/../base-image/</c>, outside <c>media/</c>. Before folder spec
+        /// §3.2's id rule the export wrote the Map and listed the image as a problem, never fetched; now the id cannot
+        /// be a file name either, so the whole export is refused before anything is fetched or written.
+        /// </summary>
         [Test]
-        public async Task Export_AMapIdThatCannotNameAFolder_IsAProblem_NeverAPathOutOfMedia()
+        public void Export_AMapIdThatCannotNameAFolder_RefusesTheExport_NeverAPathOutOfMedia()
         {
             var transport = new RouteTransport { World = "{\"id\":\"w\",\"name\":\"n\"}" }
                 .Type("map", Page("{\"id\":\"..\",\"name\":\"Up\",\"image_url\":\"https://h.test/up.png\"}"));
             var calls = 0;
             var options = new OWFolderExportOptions { FetchMedia = (u, ct) => { calls++; return Task.FromResult(new byte[] { 1 }); } };
 
-            var report = await OWFolderExport.ExportAsync(Client(transport), _folder, options);
+            var e = Assert.ThrowsAsync<OWFolderFormatException>(async () => await OWFolderExport.ExportAsync(Client(transport), _folder, options));
 
+            Assert.AreEqual("map element id \"..\" cannot be a file name: it is . or ...", e.Message);
             Assert.AreEqual(0, calls);
-            CollectionAssert.AreEqual(new[] { "Up: its id cannot name a folder" }, report.MediaProblems);
-            Assert.IsFalse(File.Exists(Path.Combine(_folder, "up.png")));
+            Assert.IsFalse(Directory.Exists(_folder));
+            Assert.IsEmpty(Directory.GetFileSystemEntries(_parent), "nothing beside the folder either");
         }
 
         [Test]
