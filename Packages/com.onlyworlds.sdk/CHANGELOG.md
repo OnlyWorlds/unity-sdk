@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.61.3] - 2026-11-28
+
+A refused element id now says why in the same words as the TypeScript and Python packages, and their
+shared cases are held as a test.
+
 ### Fixed
 
 - **A refused element id now says why in the same words as the TypeScript and Python packages.** An id holding a colon
