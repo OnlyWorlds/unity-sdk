@@ -564,10 +564,8 @@ namespace OnlyWorlds.Sdk
                     var key = OWWorldArchive.Fold(names[id]);
                     if (byFold.TryGetValue(key, out var first))
                     {
-                        var folder = "elements/" + type + "/";
                         throw new OWFolderFormatException(OWWorldArchiveReason.Collision,
-                            OWFolderWriter.CollisionFault(type, first, folder + names[first], id, folder + names[id])
-                            + "; nothing was written.");
+                            OWFolderWriter.CollisionFault(type, first, names[first], id, names[id]));
                     }
 
                     byFold[key] = id;

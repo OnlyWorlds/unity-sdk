@@ -749,21 +749,30 @@ namespace OnlyWorlds.Sdk
 
             // Another element holds the full-id form too: two ids that are one once folded (Ab1 and ab1), whose every
             // name folds alike. Written, one would land over the other on a disk that folds case.
-            var folder = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(directory)) + "/" + type + "/";
             throw new OWFolderFormatException(OWWorldArchiveReason.Collision,
-                CollisionFault(type, atFull.Id, folder + System.IO.Path.GetFileName(atFull.Path), id, folder + full)
-                + "; nothing was written.");
+                CollisionFault(type, atFull.Id, System.IO.Path.GetFileName(atFull.Path), id, full));
         }
 
         /// <summary>
         /// The refusal for two elements of one type whose file names are one once folded (NFC, then simple case folding,
-        /// <see cref="OWWorldArchive.Fold"/>), in the words the three engine packages share: the type, both ids and both
-        /// paths inside the world, the lower id first.
+        /// <see cref="OWWorldArchive.Fold"/>), in the TypeScript SDK's and the Python package's words (their shared cases,
+        /// <c>case-collide.cases.json</c>): the type, both ids in code point order and their file names, each as JSON
+        /// text, as in <c>character element ids "Ab1" and "ab1" give the file names "Ab1.json" and "ab1.json", which are
+        /// one name once folded (NFC, then simple case folding), so a case-insensitive disk (NTFS, APFS) may keep one file
+        /// for both.</c> The two pairs may come in either order.
         /// </summary>
-        internal static string CollisionFault(string type, string firstId, string firstPath, string secondId, string secondPath)
-            => $"{type} elements {JsonConvert.ToString(firstId)} and {JsonConvert.ToString(secondId)} would be written at "
-               + $"{firstPath} and {secondPath}, one file name once case is folded (NFC, then simple case folding), and a "
-               + "writer never writes one element over another";
+        internal static string CollisionFault(string type, string idA, string fileA, string idB, string fileB)
+        {
+            if (OWCodePointComparer.Instance.Compare(idB, idA) < 0)
+            {
+                (idA, idB) = (idB, idA);
+                (fileA, fileB) = (fileB, fileA);
+            }
+
+            return $"{type} element ids {JsonConvert.ToString(idA)} and {JsonConvert.ToString(idB)} give the file names "
+                   + $"{JsonConvert.ToString(fileA)} and {JsonConvert.ToString(fileB)}, which are one name once folded (NFC, "
+                   + "then simple case folding), so a case-insensitive disk (NTFS, APFS) may keep one file for both.";
+        }
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 

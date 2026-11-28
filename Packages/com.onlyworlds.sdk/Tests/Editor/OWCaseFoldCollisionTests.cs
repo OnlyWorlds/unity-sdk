@@ -11,7 +11,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// <summary>
     /// Two elements of one type whose file names are one once case is folded (NFC, then simple case folding, the
     /// archive's own fold, folder spec §4.7 OW-18) are refused by the folder writer and by the API export, before
-    /// anything is written. For ids like these the collision rule's full-id form folds like the short one, so it cannot
+    /// anything is written, in the TypeScript SDK's and the Python package's words (their shared cases:
+    /// <see cref="OWCaseCollideCasesTests"/>). For ids like these the collision rule's full-id form folds like the short one, so it cannot
     /// settle them: written, one landed over the other on NTFS with no word (measured 2026-11-28, Ab1/ab1, Ä1/ä1, Σ1/σ1).
     /// Pairs the fold keeps apart (ß/ss, İ/i) are both written.
     /// </summary>
@@ -91,7 +92,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var e = Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.Write(folder, ids.Select(id => Body(id, name))));
 
             Assert.AreEqual(OWWorldArchiveReason.Collision, e.Reason);
-            StringAssert.StartsWith("character elements ", e.Message);
+            StringAssert.StartsWith("character element ids ", e.Message);
             Assert.IsFalse(Directory.Exists(folder), "nothing written: " + folder);
         }
 
@@ -111,7 +112,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             Assert.IsNotNull(refused, "the export was not refused");
             Assert.AreEqual(OWWorldArchiveReason.Collision, refused.Reason);
-            StringAssert.StartsWith("character elements ", refused.Message);
+            StringAssert.StartsWith("character element ids ", refused.Message);
             CollectionAssert.IsEmpty(Directory.GetFileSystemEntries(_temp), "nothing written, nor a build folder left");
         }
 
@@ -135,20 +136,23 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEquivalent(ids, IdsOnDisk(folder).Keys);
         }
 
+        /// <summary>The TypeScript SDK's and the Python package's words after the file names (<c>case-collide.cases.json</c>).</summary>
+        private const string Tail = ", which are one name once folded (NFC, then simple case folding), so a case-insensitive "
+                                    + "disk (NTFS, APFS) may keep one file for both.";
+
         [Test]
-        public void Write_TheRefusal_NamesTheTypeBothIdsAndBothPaths()
+        public void Write_TheRefusal_NamesTheTypeBothIdsAndBothFileNames()
         {
             var e = Assert.Throws<OWFolderFormatException>(
                 () => OWFolderWriter.Write(Path.Combine(_temp, "w"), new[] { Body("ab1", "Bob"), Body("Ab1", "Bob") }));
 
             Assert.AreEqual(
-                "character elements \"Ab1\" and \"ab1\" would be written at elements/character/bob--Ab1.json and "
-                + "elements/character/bob--ab1.json, one file name once case is folded (NFC, then simple case folding), "
-                + "and a writer never writes one element over another; nothing was written.", e.Message);
+                "character element ids \"Ab1\" and \"ab1\" give the file names \"bob--Ab1.json\" and \"bob--ab1.json\"" + Tail,
+                e.Message);
         }
 
         [Test]
-        public async Task Export_TheRefusal_NamesTheTypeBothIdsAndBothPaths()
+        public async Task Export_TheRefusal_NamesTheTypeBothIdsAndBothFileNames()
         {
             OWFolderFormatException refused = null;
             try
@@ -162,22 +166,24 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             Assert.IsNotNull(refused);
             Assert.AreEqual(
-                "character elements \"Σ1\" and \"σ1\" would be written at elements/character/Σ1.json and "
-                + "elements/character/σ1.json, one file name once case is folded (NFC, then simple case folding), "
-                + "and a writer never writes one element over another; nothing was written.", refused.Message);
+                "character element ids \"Σ1\" and \"σ1\" give the file names \"Σ1.json\" and \"σ1.json\"" + Tail,
+                refused.Message);
         }
 
-        [Test]
-        public void WriteElement_OverAnotherElementsFileOnceFolded_IsRefused_AndTheFileKeepsItsBytes()
+        /// <summary>An element on disk and one written after it: the two ids in code point order, whichever came first.</summary>
+        [TestCase("Ab1", "ab1")]
+        [TestCase("ab1", "Ab1")]
+        public void WriteElement_OverAnotherElementsFileOnceFolded_IsRefused_AndTheFileKeepsItsBytes(string first, string second)
         {
             var folder = Path.Combine(_temp, "w");
-            var held = OWFolderWriter.WriteElement(folder, Body("Ab1", null));
+            var held = OWFolderWriter.WriteElement(folder, Body(first, null));
             var before = File.ReadAllBytes(held);
 
-            var e = Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(folder, Body("ab1", null)));
+            var e = Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(folder, Body(second, null)));
 
             Assert.AreEqual(OWWorldArchiveReason.Collision, e.Reason);
-            StringAssert.Contains("\"Ab1\" and \"ab1\"", e.Message);
+            Assert.AreEqual("character element ids \"Ab1\" and \"ab1\" give the file names \"Ab1.json\" and \"ab1.json\"" + Tail,
+                e.Message);
             CollectionAssert.AreEqual(before, File.ReadAllBytes(held));
             Assert.AreEqual(1, Directory.GetFiles(Path.GetDirectoryName(held)).Length);
         }
