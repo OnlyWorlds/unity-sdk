@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.61.2] - 2026-11-28
+
+A world folder write refuses an element id that cannot be one file name inside the folder, before writing
+anything; an archive or file name holding a C1 control character is refused, as the other OnlyWorlds SDKs refuse it.
+
 ### Fixed
 
 - **A world folder write refuses an element id that cannot be one file name inside the folder** (empty, `/`, `\`, a
