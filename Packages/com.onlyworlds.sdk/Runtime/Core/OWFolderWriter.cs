@@ -108,10 +108,11 @@ namespace OnlyWorlds.Sdk
         /// <c>elements/</c> holds this element's type folder in another case and not as written
         /// (<c>elements/Character/</c>), where a disk that folds case would put the file and no reader would read it: the
         /// same reason, the folder named, nothing written. Or the id cannot be one file name inside its type folder
-        /// (folder spec §3.2): empty, holding <c>/</c> or <c>\</c>, <c>.</c> or <c>..</c>, or a file name the archive's
-        /// name checks refuse (a drive, a colon or another character Windows refuses, a control character, a device
-        /// name), whatever the element's name; or its resolved path would not lie in the type folder. The message names
-        /// the type, the id and why, as the TypeScript and Python packages word it; nothing is written.
+        /// (folder spec §3.2): holding <c>/</c> or <c>\</c>, a colon or a control character U+0000 to U+001F, or <c>.</c>
+        /// or <c>..</c>, which the message words as the TypeScript and Python packages do; or a file name the archive's
+        /// name checks refuse (U+007F and U+0080 to U+009F, another character Windows refuses, a device name), in the
+        /// archive's words; whatever the element's name; or its resolved path would not lie in the type folder. The
+        /// message names the type, the id and why; nothing is written. (An empty id is the no-id refusal above.)
         /// </exception>
         /// <remarks>
         /// <para>
@@ -307,20 +308,27 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// Why an element id cannot name a file, in the words the TypeScript and Python packages give
-        /// (<c>&lt;type&gt; element id "&lt;id&gt;" cannot be a file name: &lt;why&gt;.</c>), or null. Folder spec §3.2: a file
-        /// name is made from an id only when the id is one non-empty segment (no <c>/</c>, no <c>\</c>, not <c>.</c> or
-        /// <c>..</c>) and the name passes the archive's name checks (§4.7, OW-16 and OW-22: no drive, no colon or other
-        /// character Windows refuses, no control character, no device name). Both the short name and the collision
-        /// rule's full-id form are asked, whatever the name, since the rule may fall back to the full id at any time.
+        /// Why an element id cannot name a file (<c>&lt;type&gt; element id "&lt;id&gt;" cannot be a file name: &lt;why&gt;.</c>),
+        /// or null. Folder spec §3.2: a file name is made from an id only when the id is one plain file name and the name
+        /// passes the archive's name checks. First the rules the TypeScript and Python packages hold, in their order and
+        /// their words (the shared cases file, <c>unsafe-ids.cases.json</c>): empty, a <c>/</c> or <c>\</c>, a colon, a
+        /// control character U+0000 to U+001F, <c>.</c> or <c>..</c>. Then the archive's name checks (§4.7, OW-16 and
+        /// OW-22), wider than theirs, in the archive's own words: U+007F and U+0080 to U+009F, another character Windows
+        /// refuses, a device name, a trailing dot or space. Both the short name and the collision rule's full-id form are
+        /// asked, whatever the name, since the rule may fall back to the full id at any time.
         /// </summary>
-        /// <param name="reason"><see cref="OWWorldArchiveReason.UnsafePath"/> for the segment, else the name check's own cause.</param>
+        /// <param name="reason">
+        /// <see cref="OWWorldArchiveReason.UnsafePath"/> for an empty id, a separator or <c>.</c>/<c>..</c>;
+        /// <see cref="OWWorldArchiveReason.Name"/> for a colon or a control character; else the name check's own cause.
+        /// </param>
         internal static string UnsafeIdFault(string type, string id, string name, out string reason)
         {
             reason = OWWorldArchiveReason.UnsafePath;
             string why = null;
             if (id.Length == 0) why = "it is empty";
             else if (id.IndexOf('/') >= 0 || id.IndexOf('\\') >= 0) why = "it holds a path separator, / or \\";
+            else if (id.IndexOf(':') >= 0) { why = "it holds a colon"; reason = OWWorldArchiveReason.Name; }
+            else if (id.Any(c => c < 0x20)) { why = "it holds a control character"; reason = OWWorldArchiveReason.Name; }
             else if (id == "." || id == "..") why = "it is . or ..";
             else
             {

@@ -6,6 +6,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A refused element id now says why in the same words as the TypeScript and Python packages.** An id holding a colon
+  or a control character from U+0000 to U+001F was refused in the archive name check's words (`its file name "a:b.json"
+  is absolute (a root, a server or a drive)`); the folder writer now checks those itself, in the packages' order (a
+  path separator, a colon, a control character, `.` or `..`), and says `it holds a colon.` or `it holds a control
+  character.`, with `Reason` `name` (an id such as `a:b` gave `unsafe_path`). The archive's wider name checks still
+  follow in their own words, so an id holding U+007F or U+0080 to U+009F, another character Windows refuses or a
+  device name is refused as before. An empty id keeps the writer's no-id refusal. The packages' shared cases
+  (`unsafe-ids.cases.json`, TypeScript SDK 4.224.0) are held as a test; the one they write and this package refuses,
+  `c-` followed by U+007F, is the wider check's.
+
 ## [0.61.2] - 2026-11-28
 
 A world folder write refuses an element id that cannot be one file name inside the folder, before writing

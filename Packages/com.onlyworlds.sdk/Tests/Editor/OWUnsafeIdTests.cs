@@ -104,24 +104,29 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("character element id \"../x\" cannot be a file name: it holds a path separator, / or \\.", Message("../x"));
             Assert.AreEqual("character element id \"a\\\\b\" cannot be a file name: it holds a path separator, / or \\.", Message("a\\b", "Named"));
             Assert.AreEqual("character element id \"..\" cannot be a file name: it is . or ...", Message(".."));
-            StringAssert.StartsWith("character element id \"C:evil\" cannot be a file name: its file name \"C:evil.json\" ", Message("C:evil"));
-            StringAssert.StartsWith(
-                "character element id \"urn:uuid:" + Uuid + "\" cannot be a file name: its file name \"probe-name--urn:uuid:" + Uuid + ".json\" ",
-                Message("urn:uuid:" + Uuid, "Probe Name"));
-            StringAssert.Contains("U+0001", Message("ctl\u0001id"));
+            Assert.AreEqual("character element id \"C:evil\" cannot be a file name: it holds a colon.", Message("C:evil"));
+            Assert.AreEqual("character element id \"urn:uuid:" + Uuid + "\" cannot be a file name: it holds a colon.",
+                Message("urn:uuid:" + Uuid, "Probe Name"), "the id is asked, though the short name is plain");
+            Assert.AreEqual("character element id \"ctl\\u0001id\" cannot be a file name: it holds a control character.",
+                Message("ctl\u0001id"));
+            // Behind those rules, the archive's name checks, wider, in their own words.
+            StringAssert.StartsWith("character element id \"x\u007f\" cannot be a file name: its file name \"x\u007f.json\" holds a control character (U+007F)",
+                Message("x\u007f"));
             StringAssert.Contains("con", Message("con"));
             AssertNothingWritten();
         }
 
         [Test]
-        public void TheRefusal_IsUnsafePath_ForTheSegment_AndTheNameChecksOwnReason_ForTheName()
+        public void TheRefusal_IsUnsafePath_ForTheSegment_AndName_ForACharacterNoNameHolds()
         {
-            Assert.AreEqual(OWWorldArchiveReason.UnsafePath,
-                Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(_folder, Body("a/b", ""))).Reason);
-            Assert.AreEqual(OWWorldArchiveReason.Name,
-                Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(_folder, Body("ab:c", ""))).Reason);
-            Assert.AreEqual(OWWorldArchiveReason.UnsafePath,
-                Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(_folder, Body("a:b", ""))).Reason, "a:b.json names a drive");
+            string Reason(string id) => Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(_folder, Body(id, ""))).Reason;
+
+            Assert.AreEqual(OWWorldArchiveReason.UnsafePath, Reason("a/b"));
+            Assert.AreEqual(OWWorldArchiveReason.UnsafePath, Reason(".."));
+            Assert.AreEqual(OWWorldArchiveReason.Name, Reason("ab:c"));
+            Assert.AreEqual(OWWorldArchiveReason.Name, Reason("a:b"), "a colon, though a:b.json would name a drive");
+            Assert.AreEqual(OWWorldArchiveReason.Name, Reason("ctl\u0001id"));
+            Assert.AreEqual(OWWorldArchiveReason.Name, Reason("x\u007f"), "the archive's own name check");
         }
 
         [TestCase(Uuid, "")]
