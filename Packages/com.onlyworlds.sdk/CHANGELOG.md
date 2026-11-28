@@ -6,6 +6,19 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two elements whose ids differ only in case are no longer written over one another.** `OWFolderWriter.Write`,
+  `OWFolderWriter.WriteElement` and `OWFolderExport` wrote two elements of one type such as `Ab1` and `ab1` (or `Ä1` and
+  `ä1`, `Σ1` and `σ1`) under two file names that Windows and macOS take as one file: the second landed over the first,
+  and the folder held one element where two were given, with no error. For ids like these the full-id fallback of the
+  collision rule folds like the short name, so the rule cannot separate them. The write is now refused before anything
+  is written, with `Reason` `collision` and a message naming the type and both ids (`character elements "Ab1" and
+  "ab1" would be written at elements/character/Ab1.json and elements/character/ab1.json, one file name once case is
+  folded ...`). Names are compared after NFC and simple case folding, the fold the `.owworld` reader already uses, so
+  `ǅ1` and `ǆ1`, `K1` (the Kelvin sign) and `k1`, and `ς1` and `σ1` are refused too, while `ß1` and `ss1`, and `İ1`
+  and `i1`, are written as two files. Ids that differ in more than case are written as before.
+
 ## [0.61.3] - 2026-11-28
 
 A refused element id now says why in the same words as the TypeScript and Python packages, and their
