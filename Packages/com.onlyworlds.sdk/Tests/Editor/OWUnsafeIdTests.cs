@@ -45,7 +45,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static readonly string[] Relative =
         {
             "../x", "../../../escaped", "a/b", "a\\b", "..", ".", "ctl\u0001id", "urn:uuid:" + Uuid, "a<b", "a|b",
-            "a?b", "a*b", "a\"b",
+            "a?b", "a*b", "a\"b", "x\u0080", "x\u0085", "x\u009f",
         };
 
         /// <summary>Ids that name a drive or a root: on Windows the file would go outside the temporary folder too.</summary>

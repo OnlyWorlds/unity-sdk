@@ -17,6 +17,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   and Python packages (`character element id "a/b" cannot be a file name: it holds a path separator, / or \.`) and
   whose `Reason` is `unsafe_path`, or `name` for a name check. A UUID and an id such as `c-1` are written as before.
   An export of a Map whose id is `..` was written with its image left out; it is now refused whole.
+- **An `.owworld` name holding a control character from U+0080 to U+009F is refused**, as the TypeScript, Godot and
+  Unreal SDKs refuse it (folder spec §4.7, OW-22: a control character is general category Cc). `OWWorldArchive.Read`
+  refused only U+0000 to U+001F and U+007F; it now refuses the archive (`name`), and `Pack` and the folder writer's
+  name check refuse such a name too. U+00A0 and above are read as before.
 
 ## [0.61.1] - 2026-11-28
 

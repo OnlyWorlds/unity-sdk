@@ -2066,7 +2066,8 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// Why a name would not land on every disk (Windows the strictest), or null: per segment, a reserved device
         /// name with or without an extension, a trailing dot or space, a character Windows refuses or a control
-        /// character.
+        /// character (general category Cc: U+0000 to U+001F and U+007F to U+009F, as the TypeScript SDK's
+        /// <c>\p{Cc}</c> and the Godot and Unreal SDKs read it).
         /// </summary>
         /// <remarks>
         /// Runs after <see cref="PathFault"/>, so every segment is a name: none is empty, <c>.</c> or <c>..</c>.
@@ -2077,7 +2078,7 @@ namespace OnlyWorlds.Sdk
             {
                 foreach (var c in segment)
                 {
-                    if (c < 0x20 || c == 0x7F)
+                    if (c < 0x20 || (c >= 0x7F && c <= 0x9F))
                         return $"holds a control character (U+{(int)c:X4}), which no disk takes in a name";
                     if (WindowsRefused.IndexOf(c) >= 0)
                         return $"holds the character '{c}', which Windows refuses in a name";

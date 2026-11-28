@@ -2240,6 +2240,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [TestCase("w/media/a*b.png", "character '*'")]
         [TestCase("w/media/a\u0001.png", "control character (U+0001)")]
         [TestCase("w/media/a\u007f.png", "control character (U+007F)")]
+        [TestCase("w/media/a\u0080.png", "control character (U+0080)")] // C1, as Godot, Unreal and npm refuse it
+        [TestCase("w/media/a\u0085.png", "control character (U+0085)")]
+        [TestCase("w/media/a\u009f.png", "control character (U+009F)")]
         [TestCase("NUL", "reserved name 'NUL'")] // outside the world too
         public void Read_RefusesANameThatWouldNotLandOnEveryDisk(string name, string said)
         {
@@ -2256,6 +2259,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 ("w/elements/character/con--0000e1.json", ElementBody.Replace("e1\"", "e2\"")),
                 ("w/media/COM10.png", "png"),
                 ("w/media/console.png", "png"),
+                ("w/media/a .png", "U+00A0 is past the control characters"),
                 ("w/media/.cursor", "a dot-file"));
             Assert.AreEqual(2, OWWorldArchive.Read(archive).Elements.Count);
         }
