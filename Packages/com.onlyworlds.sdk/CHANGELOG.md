@@ -6,6 +6,19 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A name that holds half of a surrogate pair is refused.** The archive's name check, and so `OWWorldArchive.Pack`
+  and the folder writer's id check (`OWFolderWriter.Write`, `WriteElement`), now refuse a name or an id that is not
+  well-formed Unicode, in the TypeScript SDK's words (4.227.1): "is not well-formed Unicode: it holds half of a
+  surrogate pair". An id built in C# as `"abc\ud800"` was written to disk as `abc` and U+FFFD, so a second element
+  whose id is `abc` and U+FFFD wrote over the first one's file; it is now refused with
+  `character element id "abc\ud800" cannot be a file name: as "abc\ud800.json" it is not well-formed Unicode: it
+  holds half of a surrogate pair.`, the half written as its escape, and nothing is written. A whole pair (an emoji) is
+  one character and passes as before. An id that arrives as JSON holding a lone half is already U+FFFD when
+  Newtonsoft hands it over, so on that path the check sees the replaced character and the id is written as `abc`
+  and U+FFFD, where the other packages refuse it.
+
 ## [0.61.5] - 2026-11-30
 
 The writer follows serial 150's rules: an id is checked as `<id>.json` whatever the element's name, and folders
