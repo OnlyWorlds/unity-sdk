@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.61.4] - 2026-11-30
+
+Two world folder fixes: two elements whose ids differ only in case are refused rather than written over one another,
+and an id ending near a character above U+FFFF is named by its last eight code points.
+
 ### Changed
 
 - The TypeScript SDK's and the Python package's shared case-collide cases are followed at their 4.225.0 and 0.159.0
