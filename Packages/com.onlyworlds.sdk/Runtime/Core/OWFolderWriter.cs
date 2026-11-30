@@ -326,7 +326,7 @@ namespace OnlyWorlds.Sdk
                     + "so nothing was written.");
             }
 
-            var unsafeId = UnsafeIdFault(type, id, NameOf(body), out var reason);
+            var unsafeId = UnsafeIdFault(type, id, out var reason);
             if (unsafeId != null) throw new OWFolderFormatException(reason, unsafeId);
 
             return (id, type);
@@ -334,19 +334,21 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Why an element id cannot name a file (<c>&lt;type&gt; element id "&lt;id&gt;" cannot be a file name: &lt;why&gt;.</c>),
-        /// or null. Folder spec §3.2: a file name is made from an id only when the id is one plain file name and the name
-        /// passes the archive's name checks. First the rules the TypeScript and Python packages hold, in their order and
-        /// their words (the shared cases file, <c>unsafe-ids.cases.json</c>): empty, a <c>/</c> or <c>\</c>, a colon, a
-        /// control character U+0000 to U+001F, <c>.</c> or <c>..</c>. Then the archive's name checks (§4.7, OW-16 and
-        /// OW-22), wider than theirs, in the archive's own words: U+007F and U+0080 to U+009F, another character Windows
-        /// refuses, a device name, a trailing dot or space. Both the short name and the collision rule's full-id form are
-        /// asked, whatever the name, since the rule may fall back to the full id at any time.
+        /// or null. Folder spec §3.2, and the dist's <c>fixtures/folder-writer/unsafe-ids.cases.json</c>: the id is checked
+        /// as <c>&lt;id&gt;.json</c>, whatever the element's name, so whether an element is written never hangs on its name
+        /// or its neighbours. In the TypeScript SDK's order and words: empty, a <c>/</c> or <c>\</c>, a colon, a control
+        /// character U+0000 to U+001F, <c>.</c> or <c>..</c>; then whatever the archive's name check refuses for the one
+        /// segment <c>&lt;id&gt;.json</c> (<see cref="OWWorldArchive.SegmentFault"/>, §4.7, OW-22), so a folder that writes
+        /// always packs: U+007F to U+009F, another character Windows refuses, a device name, as in <c>character element id
+        /// "con" cannot be a file name: as "con.json" it is a Windows device name.</c> A named file holds no character the
+        /// id does not, ends in <c>.json</c> and has a stem holding <c>--</c>, so it passes whenever <c>&lt;id&gt;.json</c>
+        /// does.
         /// </summary>
         /// <param name="reason">
         /// <see cref="OWWorldArchiveReason.UnsafePath"/> for an empty id, a separator or <c>.</c>/<c>..</c>;
-        /// <see cref="OWWorldArchiveReason.Name"/> for a colon or a control character; else the name check's own cause.
+        /// <see cref="OWWorldArchiveReason.Name"/> for a colon, a control character or the name check.
         /// </param>
-        internal static string UnsafeIdFault(string type, string id, string name, out string reason)
+        internal static string UnsafeIdFault(string type, string id, out string reason)
         {
             reason = OWWorldArchiveReason.UnsafePath;
             string why = null;
@@ -357,13 +359,12 @@ namespace OnlyWorlds.Sdk
             else if (id == "." || id == "..") why = "it is . or ..";
             else
             {
-                foreach (var file in new[] { ElementFilename(id, name), ElementFilenameFullId(id, name) })
+                var file = id + ".json";
+                var fault = OWWorldArchive.SegmentFault(file);
+                if (fault != null)
                 {
-                    var fault = OWWorldArchive.FileNameFault(file, out var cause);
-                    if (fault == null) continue;
-                    reason = cause;
-                    why = $"its file name {JsonConvert.ToString(file)} {fault}";
-                    break;
+                    reason = OWWorldArchiveReason.Name;
+                    why = $"as {JsonConvert.ToString(file)} it {fault}";
                 }
             }
 

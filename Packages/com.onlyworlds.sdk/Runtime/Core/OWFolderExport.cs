@@ -109,11 +109,12 @@ namespace OnlyWorlds.Sdk
     {
         /// <summary>
         /// The OW Folder Format version an export declares in <c>world.json</c>: the dist's folder lint's
-        /// <c>FORMAT_VERSION</c> (schema-dist serial 128). 0.3.23 points the in-prose reference line at the address profile,
+        /// <c>FORMAT_VERSION</c> (schema-dist serial 150). 0.3.23 points the in-prose reference line at the address profile,
         /// 0.3.24 says a multi-link names each element once, and 0.3.25 that a file nested past 200 is not read; none
-        /// changes a writer's bytes, and this package builds no link list of its own, so only this stamp moved.
+        /// changes a writer's bytes. 0.3.26 is the writers' naming rules: an id checked as <c>&lt;id&gt;.json</c> whatever
+        /// its name, the tail in code points.
         /// </summary>
-        public const string FormatVersion = "0.3.25";
+        public const string FormatVersion = "0.3.26";
 
         /// <summary>The name this package publishes under: the <c>tool</c> of the <c>producer</c> line it writes.</summary>
         public const string ProducerTool = "com.onlyworlds.sdk";
@@ -545,7 +546,7 @@ namespace OnlyWorlds.Sdk
                 var typeDirectory = Path.Combine(root, "elements", pair.Key);
                 foreach (var element in pair.Value)
                 {
-                    var unsafeId = OWFolderWriter.UnsafeIdFault(pair.Key, element.Key, NameOf(element.Value), out var reason);
+                    var unsafeId = OWFolderWriter.UnsafeIdFault(pair.Key, element.Key, out var reason);
                     if (unsafeId != null) throw new OWFolderFormatException(reason, unsafeId);
                     var outside = OWFolderWriter.OutsideFault(pair.Key, element.Key, typeDirectory, filenames[pair.Key][element.Key]);
                     if (outside != null) throw new OWFolderFormatException(OWWorldArchiveReason.UnsafePath, outside);

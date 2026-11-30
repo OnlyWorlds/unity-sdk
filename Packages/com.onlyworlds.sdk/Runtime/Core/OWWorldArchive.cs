@@ -1935,17 +1935,26 @@ namespace OnlyWorlds.Sdk
             => new OWFolderFormatException(reason, $"The archive's entry '{entryName}' {why}; refusing the archive.");
 
         /// <summary>
-        /// Why one file name is not one an archive holds, by the reader's own checks (<see cref="PathFault"/>, then
-        /// <see cref="NameFault"/>), in their words, or null; the cause in <paramref name="reason"/>. The folder writer
-        /// asks it of every file name it makes from an element id (folder spec §3.2).
+        /// Why one segment (one file or folder name) would not land on every disk, by the reader's own name check
+        /// (<see cref="NameFault"/>, OW-22), in the TypeScript SDK's words (its <c>segmentFault</c>), naming no segment,
+        /// or null: <c>holds a reserved or control character</c>, <c>ends in a dot or a space</c>, or <c>is a Windows
+        /// device name</c>. The folder writer asks it of <c>&lt;id&gt;.json</c> for every element id (folder spec §3.2),
+        /// so a folder that writes always packs.
         /// </summary>
-        internal static string FileNameFault(string fileName, out string reason)
+        internal static string SegmentFault(string segment)
         {
-            string fault;
-            if ((fault = PathFault(fileName)) != null) reason = OWWorldArchiveReason.UnsafePath;
-            else if ((fault = NameFault(fileName)) != null) reason = OWWorldArchiveReason.Name;
-            else reason = null;
-            return fault;
+            switch (SegmentFaultOf(segment, out _))
+            {
+                case SegmentFaultKind.Control:
+                case SegmentFaultKind.Refused:
+                    return "holds a reserved or control character";
+                case SegmentFaultKind.Ending:
+                    return "ends in a dot or a space";
+                case SegmentFaultKind.Device:
+                    return "is a Windows device name";
+                default:
+                    return null;
+            }
         }
 
         /// <summary>
@@ -2076,24 +2085,58 @@ namespace OnlyWorlds.Sdk
         {
             foreach (var segment in path.Split('/'))
             {
-                foreach (var c in segment)
+                switch (SegmentFaultOf(segment, out var c))
                 {
-                    if (c < 0x20 || (c >= 0x7F && c <= 0x9F))
+                    case SegmentFaultKind.Control:
                         return $"holds a control character (U+{(int)c:X4}), which no disk takes in a name";
-                    if (WindowsRefused.IndexOf(c) >= 0)
+                    case SegmentFaultKind.Refused:
                         return $"holds the character '{c}', which Windows refuses in a name";
+                    case SegmentFaultKind.Ending:
+                        return $"has a name ending in a {(c == '.' ? "dot" : "space")} ('{segment}'), which Windows drops";
+                    case SegmentFaultKind.Device:
+                        return $"has the Windows reserved name '{segment.Split('.')[0]}' ('{segment}'), a device on Windows "
+                               + "whatever its extension";
                 }
-
-                var last = segment[segment.Length - 1];
-                if (last == '.' || last == ' ')
-                    return $"has a name ending in a {(last == '.' ? "dot" : "space")} ('{segment}'), which Windows drops";
-
-                var stem = segment.Split('.')[0];
-                if (WindowsDevices.Contains(stem))
-                    return $"has the Windows reserved name '{stem}' ('{segment}'), a device on Windows whatever its extension";
             }
 
             return null;
+        }
+
+        /// <summary>What OW-22 refuses in one segment, the one check behind <see cref="NameFault"/> and <see cref="SegmentFault"/>.</summary>
+        private enum SegmentFaultKind
+        {
+            None,
+            Control,
+            Refused,
+            Ending,
+            Device,
+        }
+
+        /// <summary>
+        /// The first thing OW-22 refuses in one segment, in this order: a control character or one Windows refuses (the
+        /// first such character, in <paramref name="found"/>), a trailing dot or space (that character), a device name
+        /// before the first dot, in any case.
+        /// </summary>
+        private static SegmentFaultKind SegmentFaultOf(string segment, out char found)
+        {
+            found = '\0';
+            foreach (var c in segment)
+            {
+                found = c;
+                if (c < 0x20 || (c >= 0x7F && c <= 0x9F)) return SegmentFaultKind.Control;
+                if (WindowsRefused.IndexOf(c) >= 0) return SegmentFaultKind.Refused;
+            }
+
+            found = '\0';
+            if (segment.Length == 0) return SegmentFaultKind.None;
+            var last = segment[segment.Length - 1];
+            if (last == '.' || last == ' ')
+            {
+                found = last;
+                return SegmentFaultKind.Ending;
+            }
+
+            return WindowsDevices.Contains(segment.Split('.')[0]) ? SegmentFaultKind.Device : SegmentFaultKind.None;
         }
 
         /// <summary>The characters Windows refuses in a name (control characters aside).</summary>

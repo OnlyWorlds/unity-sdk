@@ -13,8 +13,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// <summary>
     /// An element id that cannot be one file name inside its type folder is refused by every writer that names a file
     /// from it, before anything is written (folder spec §3.2): the id is one non-empty segment (no <c>/</c>, no
-    /// <c>\</c>, not <c>.</c> or <c>..</c>) and the file name made from it passes the archive's own name checks (§4.7,
-    /// OW-16 and OW-22); then the resolved path lies inside the type folder.
+    /// <c>\</c>, not <c>.</c> or <c>..</c>) and <c>&lt;id&gt;.json</c> passes the archive's own name check (§4.7, OW-22),
+    /// whatever the element's name, so a device name is refused named too; then the resolved path lies inside the type
+    /// folder.
     /// </summary>
     /// <remarks>
     /// Each test writes into <c>box/world</c> two levels inside its own temporary folder, so a write that left the world
@@ -45,7 +46,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static readonly string[] Relative =
         {
             "../x", "../../../escaped", "a/b", "a\\b", "..", ".", "ctl\u0001id", "urn:uuid:" + Uuid, "a<b", "a|b",
-            "a?b", "a*b", "a\"b", "x\u0080", "x\u0085", "x\u009f",
+            "a?b", "a*b", "a\"b", "x\u0080", "x\u0085", "x\u009f", "con", "Con.txt", "lpt9",
         };
 
         /// <summary>Ids that name a drive or a root: on Windows the file would go outside the temporary folder too.</summary>
@@ -109,10 +110,15 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 Message("urn:uuid:" + Uuid, "Probe Name"), "the id is asked, though the short name is plain");
             Assert.AreEqual("character element id \"ctl\\u0001id\" cannot be a file name: it holds a control character.",
                 Message("ctl\u0001id"));
-            // Behind those rules, the archive's name checks, wider, in their own words.
-            StringAssert.StartsWith("character element id \"x\u007f\" cannot be a file name: its file name \"x\u007f.json\" holds a control character (U+007F)",
+            // Behind those rules, the archive's name check on <id>.json, whatever the name, in the TypeScript SDK's words.
+            Assert.AreEqual("character element id \"x\u007f\" cannot be a file name: as \"x\u007f.json\" it holds a reserved or control character.",
                 Message("x\u007f"));
-            StringAssert.Contains("con", Message("con"));
+            Assert.AreEqual("character element id \"a|b\" cannot be a file name: as \"a|b.json\" it holds a reserved or control character.",
+                Message("a|b", "Probe Name"), "a character Windows refuses, named");
+            Assert.AreEqual("character element id \"con\" cannot be a file name: as \"con.json\" it is a Windows device name.",
+                Message("con", "Bob"), "a device name, named: its file would be bob--con.json");
+            Assert.AreEqual("character element id \"NUL.x\" cannot be a file name: as \"NUL.x.json\" it is a Windows device name.",
+                Message("NUL.x"), "a device name before the first dot, any case");
             AssertNothingWritten();
         }
 
@@ -127,14 +133,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(OWWorldArchiveReason.Name, Reason("a:b"), "a colon, though a:b.json would name a drive");
             Assert.AreEqual(OWWorldArchiveReason.Name, Reason("ctl\u0001id"));
             Assert.AreEqual(OWWorldArchiveReason.Name, Reason("x\u007f"), "the archive's own name check");
+            Assert.AreEqual(OWWorldArchiveReason.Name, Reason("con"), "a device name, the archive's own name check");
         }
 
         [TestCase(Uuid, "")]
         [TestCase(Uuid, "Probe Name")]
         [TestCase("c-1", "")]
         [TestCase("c-1", "Probe Name")]
-        [TestCase("con", "Probe Name")]
         [TestCase("x ", "")]
+        [TestCase("x.", "Probe Name")]
+        [TestCase("console", "Probe Name")]
         public void AnIdThatIsOneFileName_IsWritten_InItsTypeFolder(string id, string name)
         {
             var path = OWFolderWriter.WriteElement(_folder, Body(id, name));

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -11,18 +10,18 @@ using NUnit.Framework;
 namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
-    /// The TypeScript SDK's and the Python package's shared case-collide cases
-    /// (<c>Fixtures/case-collide/case-collide.cases.json</c>, the same bytes, held by its sha256), each run through the
-    /// folder writer and the API export: a refused pair is refused before any file lands, in their words; a written
-    /// pair lands at their paths.
+    /// The folder writer's case-collide cases, as schema-dist publishes them
+    /// (<c>codegen/schema-dist/fixtures/folder-writer/case-collide.cases.json</c>, held to the vendored
+    /// <c>MANIFEST.json</c>; the same bytes as the TypeScript SDK's and the Python package's), each run through the folder
+    /// writer and the API export: a refused pair is refused before any file lands, in the TypeScript SDK's words; a
+    /// written pair lands at the case's paths.
     /// </summary>
     public class OWCaseCollideCasesTests
     {
-        /// <summary>The cases file's sha256, as the TypeScript and Python suites hold it (npm SDK 4.224.1).</summary>
-        private const string CasesSha256 = "7fec915c2207aa654c01587076883fbdd693dc9f2c5e604733360573ff838b12";
+        private const string CasesPath = "fixtures/folder-writer/case-collide.cases.json";
 
-        private const int RefusedCount = 14;
-        private const int WrittenCount = 9;
+        private const int RefusedCount = 16;
+        private const int WrittenCount = 10;
 
         private string _parent;
 
@@ -42,10 +41,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             get
             {
-                var root = TestPackage.Root();
-                Assert.IsNotNull(root, "the package's own path is how the cases are found");
-                var path = Path.Combine(root, "Tests", "Editor", "Fixtures", "case-collide", "case-collide.cases.json");
-                Assert.IsTrue(File.Exists(path), path);
+                var path = TestPackage.DistFile(CasesPath);
+                if (path == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
                 return path;
             }
         }
@@ -118,12 +115,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 .Select(e => $"{(string)e["type"]} {JsonConvert.ToString((string)e["id"])} name \"{(string)e["name"]}\""));
 
         [Test]
-        public void TheCasesFile_IsTheSharedBytes()
+        public void TheCasesFile_IsTheDists()
         {
-            using var sha = SHA256.Create();
-            var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(FixturePath))).Replace("-", "").ToLowerInvariant();
-            Assert.AreEqual(CasesSha256, hash,
-                "the vendored cases are not the packages' bytes: re-vendor them (a checkout's line endings change the bytes)");
+            var want = TestPackage.DistSha256(CasesPath);
+            Assert.IsNotNull(want, "MANIFEST.json records the cases file");
+            Assert.AreEqual(want, TestPackage.Sha256Of(FixturePath),
+                "the vendored cases are not the dist's bytes: re-vendor them (a checkout's line endings change the bytes)");
         }
 
         [Test]
