@@ -6,6 +6,21 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.61.5] - 2026-11-30
+
+The writer follows serial 150's rules: an id is checked as `<id>.json` whatever the element's name, and folders
+are stamped 0.3.26.
+
+### Changed
+
+- `world.json` is stamped `format_version` 0.3.26 by `OWFolderExport` (`OWFolderExport.FormatVersion`).
+- The writer's three case files are read from the vendored schema-dist (`codegen/schema-dist/fixtures/folder-writer/`
+  at the repository's root, each held to its `MANIFEST.json`), the same bytes as the TypeScript SDK's and the Python
+  package's: `unsafe-ids.cases.json` (24 refused, 5 written), `case-collide.cases.json` (16 and 10, the final sigma
+  beside a sigma refused and a code point order pair among the new ones) and `id-tail.cases.json` (9, new as a test,
+  `OWIdTailCasesTests`, in place of its hand rows). The copies under `Tests/Editor/Fixtures/` are removed; in an
+  installed copy of the package, which has no vendored dist, the three tests are ignored.
+
 ### Fixed
 
 - **A new element's id is checked as `<id>.json`, whatever the element's name** (folder format 0.3.26, schema-dist
@@ -18,16 +33,6 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   "con.json" it is a Windows device name.` (before, `its file name "con.json" has the Windows reserved name 'con'
   …`). An empty id keeps the writer's own no-id refusal, which says what to do. An element already written under
   such a name is refused when it is written again.
-
-### Changed
-
-- `world.json` is stamped `format_version` 0.3.26 by `OWFolderExport` (`OWFolderExport.FormatVersion`).
-- The writer's three case files are read from the vendored schema-dist (`codegen/schema-dist/fixtures/folder-writer/`
-  at the repository's root, each held to its `MANIFEST.json`), the same bytes as the TypeScript SDK's and the Python
-  package's: `unsafe-ids.cases.json` (24 refused, 5 written), `case-collide.cases.json` (16 and 10, the final sigma
-  beside a sigma refused and a code point order pair among the new ones) and `id-tail.cases.json` (9, new as a test,
-  `OWIdTailCasesTests`, in place of its hand rows). The copies under `Tests/Editor/Fixtures/` are removed; in an
-  installed copy of the package, which has no vendored dist, the three tests are ignored.
 
 ## [0.61.4] - 2026-11-30
 
