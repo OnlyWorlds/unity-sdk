@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 149;
+        public const int DistSerial = 150;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.149";
+        public const string Tag = "v0.34.1-dist.150";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -569,9 +569,15 @@ namespace OnlyWorlds.Sdk
         /// longer than 2^53 - 1 is not a calendar, and a date whose step, year index plus an offset, or shown year lies
         /// outside the safe integers is a plain number. The fixture reaches 191 cases; the 91 earlier ones unchanged.
         /// </para>
+        /// <para>
+        /// <b>149 -> 150 (2026-11-30)</b>: canonical unchanged. The folder format is 0.3.26, for writers: a new element's
+        /// id is checked as <c>&lt;id&gt;.json</c> whatever its name, two ids whose file names fold to one are refused,
+        /// and the id's tail is its last eight code points. Three case files for writers in
+        /// <c>fixtures/folder-writer/</c>. A folder stamped 0.3.25 is read as before.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "5d71d4c9bae2c8e7b55ada9c88093769059d677f56e08c6aaa5e4c063c599dda";
+            "6f3d6733bb1c46707b1545188306931d31419f71901998ea29dc9276bf4c6b8f";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -585,7 +591,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-11-27";
+        public const string PinnedOn = "2026-11-30";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
