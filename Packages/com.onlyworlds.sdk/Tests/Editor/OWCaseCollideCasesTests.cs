@@ -19,10 +19,10 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     public class OWCaseCollideCasesTests
     {
         /// <summary>The cases file's sha256, as the TypeScript and Python suites hold it (npm SDK 4.224.1).</summary>
-        private const string CasesSha256 = "e3992a35b1389188edd6c95aec24a727920644d01fff802eb243c01f0ff9f427";
+        private const string CasesSha256 = "7fec915c2207aa654c01587076883fbdd693dc9f2c5e604733360573ff838b12";
 
         private const int RefusedCount = 14;
-        private const int WrittenCount = 7;
+        private const int WrittenCount = 9;
 
         private string _parent;
 

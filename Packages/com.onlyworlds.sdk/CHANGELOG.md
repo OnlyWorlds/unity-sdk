@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The TypeScript SDK's and the Python package's shared case-collide cases are followed at their 4.225.0 and 0.159.0
+  bytes: 23 cases, two new written ones among them (a final sigma beside a sigma in otherwise different ids, and the
+  Kelvin sign beside a k).
+
 ### Fixed
 
 - **Two elements whose ids differ only in case are no longer written over one another.** `OWFolderWriter.Write`,
