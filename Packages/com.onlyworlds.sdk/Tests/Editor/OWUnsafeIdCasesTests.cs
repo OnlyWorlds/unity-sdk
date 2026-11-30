@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -10,22 +9,23 @@ using NUnit.Framework;
 namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
-    /// The TypeScript SDK's and the Python package's shared unsafe-id cases
-    /// (<c>Fixtures/unsafe-ids/unsafe-ids.cases.json</c>, the same bytes, held by its sha256), each run through the
-    /// folder writer: a refused id is refused before any file lands, in their words; a written id lands at their path.
+    /// The folder writer's unsafe-id cases, as schema-dist publishes them
+    /// (<c>codegen/schema-dist/fixtures/folder-writer/unsafe-ids.cases.json</c>, held to the vendored <c>MANIFEST.json</c>;
+    /// the same bytes as the TypeScript SDK's and the Python package's), each run through the folder writer: a refused id
+    /// is refused before any file lands, in the TypeScript SDK's words; a written id lands at its path. An id is checked
+    /// as <c>&lt;id&gt;.json</c>, whatever the element's name, so <c>con</c> named Bob is refused though its file would be
+    /// <c>bob--con.json</c>.
     /// </summary>
     /// <remarks>
-    /// Two cases part from the packages on purpose. An empty id meets the writer's own no-id refusal first, which names
-    /// what a maker has to do; the packages' <c>it is empty</c> is never reached from a write. And <c>"c-\u007f"</c>,
-    /// which the packages write, is refused: the archive's name check behind their rules takes a control character as
-    /// general category Cc (folder spec §4.7, OW-22), U+007F among them.
+    /// One case parts from the packages on purpose. An empty id meets the writer's own no-id refusal first, which tells a
+    /// maker what to do (set an id; a writer mints none): the dist's page binds no writer's words, and the packages'
+    /// <c>it is empty</c> is their guard's word for the same refusal.
     /// </remarks>
     public class OWUnsafeIdCasesTests
     {
-        /// <summary>The cases file's sha256, as the TypeScript and Python suites hold it (npm SDK 4.224.0).</summary>
-        private const string CasesSha256 = "cc6c0c016b441c0ebdc2840304f28c69e05a7ddf6eb0a333b343188717eb5581";
+        private const string CasesPath = "fixtures/folder-writer/unsafe-ids.cases.json";
 
-        private const int RefusedCount = 19;
+        private const int RefusedCount = 24;
         private const int WrittenCount = 5;
 
         private string _parent;
@@ -46,10 +46,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             get
             {
-                var root = TestPackage.Root();
-                Assert.IsNotNull(root, "the package's own path is how the cases are found");
-                var path = Path.Combine(root, "Tests", "Editor", "Fixtures", "unsafe-ids", "unsafe-ids.cases.json");
-                Assert.IsTrue(File.Exists(path), path);
+                var path = TestPackage.DistFile(CasesPath);
+                if (path == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
                 return path;
             }
         }
@@ -81,16 +79,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static string Label(JObject c) => $"{JsonConvert.ToString((string)c["id"])}, name \"{(string)c["name"]}\"";
 
         [Test]
-        public void TheCasesFile_IsTheSharedBytes()
+        public void TheCasesFile_IsTheDists()
         {
-            using var sha = SHA256.Create();
-            var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(FixturePath))).Replace("-", "").ToLowerInvariant();
-            Assert.AreEqual(CasesSha256, hash,
-                "the vendored cases are not the packages' bytes: re-vendor them (a checkout's line endings change the bytes)");
+            var want = TestPackage.DistSha256(CasesPath);
+            Assert.IsNotNull(want, "MANIFEST.json records the cases file");
+            Assert.AreEqual(want, TestPackage.Sha256Of(FixturePath),
+                "the vendored cases are not the dist's bytes: re-vendor them (a checkout's line endings change the bytes)");
         }
 
         [Test]
-        public void EveryRefusedCase_IsRefused_InThePackagesWords_AndNothingIsWritten()
+        public void EveryRefusedCase_IsRefused_InTheTypeScriptSdksWords_AndNothingIsWritten()
         {
             var refused = Doc()["refused"].Cast<JObject>().ToList();
             Assert.AreEqual(RefusedCount, refused.Count, "the shared cases' count");
@@ -109,8 +107,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
                 if (id.Length == 0)
                 {
-                    // By design: an empty id keeps the writer's no-id refusal, which runs first and tells a maker what
-                    // to do; the packages' "it is empty" is their guard's word for the same refusal.
+                    // By design: an empty id keeps the writer's no-id refusal, which runs first and tells a maker what to
+                    // do (set an id; a writer mints none). The dist's page binds no writer's words; the packages' "it is
+                    // empty" is their guard's word for the same refusal.
                     if (!e.Message.StartsWith("Cannot write an element with no id.", StringComparison.Ordinal))
                         off.Add($"{Label(c)}: {e.Message}");
                     continue;
@@ -124,7 +123,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void EveryWrittenCase_LandsAtThePackagesPath()
+        public void EveryWrittenCase_LandsAtItsPath()
         {
             var written = Doc()["written"].Cast<JObject>().ToList();
             Assert.AreEqual(WrittenCount, written.Count, "the shared cases' count");
@@ -132,19 +131,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var number = 0;
             foreach (var c in written)
             {
-                var id = (string)c["id"];
                 var e = Write(c, number++, out var files);
-                if (id == "c-\u007f")
-                {
-                    // By design: the archive's name check, behind the packages' rules, refuses U+007F (general
-                    // category Cc, folder spec §4.7, OW-22), where the packages refuse U+0000 to U+001F only.
-                    if (e == null || !e.Message.StartsWith("character element id \"c-\u007f\" cannot be a file name: its file name ",
-                            StringComparison.Ordinal))
-                        off.Add($"{Label(c)}: wanted the name check's refusal, got {e?.Message ?? "a write"}");
-                    if (files.Count > 0) off.Add($"{Label(c)}: wrote {string.Join(", ", files)}");
-                    continue;
-                }
-
                 var want = new List<string> { "box/world/" + (string)c["path"] };
                 if (e != null) off.Add($"{Label(c)}: refused: {e.Message}");
                 else if (!files.SequenceEqual(want)) off.Add($"{Label(c)}: wanted {want[0]}, wrote {string.Join(", ", files)}");

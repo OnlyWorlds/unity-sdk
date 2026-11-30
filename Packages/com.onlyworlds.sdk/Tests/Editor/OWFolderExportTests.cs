@@ -66,7 +66,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// too; v0.3.17 with the package's 0.38.0, the four world cases re-run 2026-10-23: only <c>format_version</c>
     /// changed; v0.3.18 with the package's 0.42.0, the same four the same day: only <c>format_version</c>
     /// changed; v0.3.19, the six world cases re-run 2026-10-27 against the package's <c>world_for_disk</c> at
-    /// <c>FORMAT_VERSION</c> 0.3.19: only <c>format_version</c> changed; v0.3.20 with the package's 0.82.0, the six re-run 2026-10-28: only <c>format_version</c> changed; v0.3.21 with the package's 0.88.0, the six world cases re-run 2026-10-29: only <c>format_version</c> changed; v0.3.22 with the package's 0.119.0, read in its diff 2026-11-12, not re-run: only <c>FORMAT_VERSION</c> moved; v0.3.25 with the package's 0.126.0, four world cases re-run 2026-11-14 through its <c>world_for_disk</c>: only <c>format_version</c> changed, and its folder module's diff from 0.125.0 is <c>FORMAT_VERSION</c> and the spec line alone), not what this SDK happens to write. Its known-of stubs (v0.3.10) are <see cref="OWKnownOfTests"/>.
+    /// <c>FORMAT_VERSION</c> 0.3.19: only <c>format_version</c> changed; v0.3.20 with the package's 0.82.0, the six re-run 2026-10-28: only <c>format_version</c> changed; v0.3.21 with the package's 0.88.0, the six world cases re-run 2026-10-29: only <c>format_version</c> changed; v0.3.22 with the package's 0.119.0, read in its diff 2026-11-12, not re-run: only <c>FORMAT_VERSION</c> moved; v0.3.25 with the package's 0.126.0, four world cases re-run 2026-11-14 through its <c>world_for_disk</c>: only <c>format_version</c> changed, and its folder module's diff from 0.125.0 is <c>FORMAT_VERSION</c> and the spec line alone; v0.3.26 with schema-dist serial 150, ahead of the package, which stamps 0.3.25 until its next release: only <c>format_version</c> differs from its comments below), not what this SDK happens to write. Its known-of stubs (v0.3.10) are <see cref="OWKnownOfTests"/>.
     /// </summary>
     public class OWFolderExportTests
     {
@@ -125,7 +125,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // package: {'id': 'w', 'name': 'n', 'time_current': 3, 'x': 1, 'format_version': '0.3.25'}
             CollectionAssert.AreEqual(new[] { "id", "name", "time_current", "x", "format_version" }, Keys(disk));
             Assert.AreEqual(3, (int)disk["time_current"]);
-            Assert.AreEqual("0.3.25", (string)disk["format_version"]);
+            Assert.AreEqual("0.3.26", (string)disk["format_version"]);
         }
 
         [Test]
@@ -309,7 +309,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 + "    \"world\": \"0695db52-0000-7000-8000-000000000001\",\n    \"at\": \"2026-10-19T21:00:00.005Z\"\n  },\n"
                 + "  \"producer\": {\n    \"tool\": \"com.onlyworlds.sdk\",\n    \"version\": \"" + OWFolderExport.ProducerVersion + "\",\n"
                 + "    \"input\": \"server\"\n  },\n"
-                + "  \"format_version\": \"0.3.25\"\n}\n",
+                + "  \"format_version\": \"0.3.26\"\n}\n",
                 Text(Path.Combine(_folder, "world.json")));
 
             Assert.AreEqual(

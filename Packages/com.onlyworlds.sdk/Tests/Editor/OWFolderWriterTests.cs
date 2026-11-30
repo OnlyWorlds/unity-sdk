@@ -986,21 +986,6 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEqual(plainBytes, Bytes(plain), "a refused batch writes nothing");
         }
 
-        // The tail counted in code points, the dash rule as ruled for serial 150 (folder spec section 3.2 draft): the
-        // id's last eight code points, cut again from the id without its dashes when the cut starts with a dash or
-        // holds two. An emoji is two UTF-16 units and one code point.
-        [TestCase("a1234567\U0001F600", "bob--1234567\U0001F600.json")]
-        [TestCase("a\U0001F6001234567", "bob--\U0001F6001234567.json")]
-        [TestCase("ab-cd-ef-gh1", "bob--d-ef-gh1.json")]
-        [TestCase("abcd-efghijk", "bob--defghijk.json")]
-        [TestCase("abc--defghij", "bob--cdefghij.json")]
-        [TestCase("a--b", "bob--a--b.json")]
-        [TestCase("-a", "bob---a.json")]
-        [TestCase("zzzza--bcdef", "bob--zzabcdef.json")]
-        [TestCase("ab------cdef", "bob--abcdef.json")]
-        public void ElementFilename_TakesTheIdsLastEightCodePoints(string id, string expected)
-        {
-            Assert.AreEqual(expected, OWFolderWriter.ElementFilename(id, "Bob"));
-        }
+        // The tail's own cases (code points, the dash rule) are the dist's id-tail.cases.json: OWIdTailCasesTests.
     }
 }
