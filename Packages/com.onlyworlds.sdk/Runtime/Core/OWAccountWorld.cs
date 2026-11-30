@@ -119,6 +119,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The world's keys, never in full: every key on an owned world, only the account's own member keys on a shared one.
+        /// Null when the row carries no keys field, which is how keel serves the list to a sign-in that reads worlds only;
+        /// check it before counting.
         /// </summary>
         [JsonProperty("keys")]
         public List<OWAccountWorldKey> Keys;

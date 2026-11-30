@@ -134,6 +134,22 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.IsEmpty(await Make(t).ListAccountWorldsAsync(), "no data: no rows");
         }
 
+        // A token given to a client that registered itself is served the rows with no keys field at all (keel D296,
+        // Keel #2517): the field is optional in keel's document. The row reads whole, and Keys is null, not empty.
+        [Test]
+        public async Task ListAccountWorlds_ARowWithNoKeysField_ReadsWhole_WithKeysNull()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""data"":[{""id"":""w1"",""name"":""Ostvik"",""role"":""owner"",""public_read"":true}]}"
+            };
+            var worlds = await Make(t).ListAccountWorldsAsync();
+
+            Assert.AreEqual(1, worlds.Count);
+            Assert.AreEqual(("w1", "Ostvik", "owner", true), (worlds[0].Id, worlds[0].Name, worlds[0].Role, worlds[0].PublicRead));
+            Assert.IsNull(worlds[0].Keys, "absent, not an empty list");
+        }
+
         // -- MintWorldKeyAsync ------------------------------------------------------------------------------
 
         private const string MintedBody =
