@@ -10,9 +10,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 - The TypeScript SDK's and the Python package's shared case-collide cases are followed at their 4.225.0 and 0.159.0
   bytes: 23 cases, two new written ones among them (a final sigma beside a sigma in otherwise different ids, and the
-  Kelvin sign beside a k).
+  Kelvin sign beside a k), and all pass.
 
 ### Fixed
+
+- **An element id that ends near a character above U+FFFF (an emoji) is named by its last eight code points.** A world
+  folder's file name takes the id's last eight characters, and `OWFolderWriter.IdTail` counted UTF-16 units: an emoji
+  counted twice, so `a1234567😀` was written as `bob--234567😀.json`, and an id such as `a😀1234567` cut the emoji in
+  half and gave a file name with a lone surrogate in it. The folder format now rules the tail in code points (its
+  next serial), as the Python package and the Godot and Unreal SDKs count it.
 
 - **Two elements whose ids differ only in case are no longer written over one another.** `OWFolderWriter.Write`,
   `OWFolderWriter.WriteElement` and `OWFolderExport` wrote two elements of one type such as `Ab1` and `ab1` (or `Ä1` and

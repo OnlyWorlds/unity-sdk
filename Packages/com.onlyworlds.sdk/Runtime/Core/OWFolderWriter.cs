@@ -593,7 +593,8 @@ namespace OnlyWorlds.Sdk
             return slug;
         }
 
-        /// <summary>Trailing fragment of an id, safe to place after the separator.</summary>
+        /// <summary>Trailing fragment of an id, safe to place after the separator: its last <see cref="IdTailLength"/>
+        /// code points (a character above U+FFFF is one, never cut in half).</summary>
         /// <param name="id">Element id.</param>
         /// <returns>The fragment, which is the whole id when the id is short enough.</returns>
         /// <remarks>
@@ -604,9 +605,10 @@ namespace OnlyWorlds.Sdk
         public static string IdTail(string id)
         {
             if (string.IsNullOrEmpty(id)) return string.Empty;
-            if (id.Length <= IdTailLength) return id;
+            var start = TailStart(id, IdTailLength);
+            if (start == 0) return id;
 
-            var raw = id.Substring(id.Length - IdTailLength);
+            var raw = id.Substring(start);
             if (raw.IndexOf(SlugIdSeparator, StringComparison.Ordinal) < 0
                 && !raw.StartsWith("-", StringComparison.Ordinal))
             {
@@ -614,9 +616,21 @@ namespace OnlyWorlds.Sdk
             }
 
             var compact = id.Replace("-", string.Empty);
-            return compact.Length <= IdTailLength
-                ? compact
-                : compact.Substring(compact.Length - IdTailLength);
+            return compact.Substring(TailStart(compact, IdTailLength));
+        }
+
+        // Where the last n code points of s begin, a surrogate pair counted once (folder spec section 3.2: the tail is
+        // counted in code points, never UTF-16 units, so a pair is never cut in half); 0 when s holds n or fewer.
+        private static int TailStart(string s, int n)
+        {
+            var i = s.Length;
+            while (i > 0 && n > 0)
+            {
+                i--;
+                if (char.IsLowSurrogate(s[i]) && i > 0 && char.IsHighSurrogate(s[i - 1])) i--;
+                n--;
+            }
+            return n > 0 ? 0 : i;
         }
 
         /// <summary>
