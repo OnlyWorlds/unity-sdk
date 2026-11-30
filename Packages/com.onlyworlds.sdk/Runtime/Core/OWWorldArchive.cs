@@ -1934,17 +1934,22 @@ namespace OnlyWorlds.Sdk
         private static OWFolderFormatException Hostile(string reason, string entryName, string why)
             => new OWFolderFormatException(reason, $"The archive's entry '{entryName}' {why}; refusing the archive.");
 
+        /// <summary>A lone half of a surrogate pair in a name, in the TypeScript SDK's words (4.227.1), for both name checks.</summary>
+        private const string SurrogateWords = "is not well-formed Unicode: it holds half of a surrogate pair";
+
         /// <summary>
         /// Why one segment (one file or folder name) would not land on every disk, by the reader's own name check
         /// (<see cref="NameFault"/>, OW-22), in the TypeScript SDK's words (its <c>segmentFault</c>), naming no segment,
-        /// or null: <c>holds a reserved or control character</c>, <c>ends in a dot or a space</c>, or <c>is a Windows
-        /// device name</c>. The folder writer asks it of <c>&lt;id&gt;.json</c> for every element id (folder spec §3.2),
-        /// so a folder that writes always packs.
+        /// or null: <c>is not well-formed Unicode: it holds half of a surrogate pair</c>, <c>holds a reserved or control
+        /// character</c>, <c>ends in a dot or a space</c>, or <c>is a Windows device name</c>. The folder writer asks it of
+        /// <c>&lt;id&gt;.json</c> for every element id (folder spec §3.2), so a folder that writes always packs.
         /// </summary>
         internal static string SegmentFault(string segment)
         {
             switch (SegmentFaultOf(segment, out _))
             {
+                case SegmentFaultKind.Surrogate:
+                    return SurrogateWords;
                 case SegmentFaultKind.Control:
                 case SegmentFaultKind.Refused:
                     return "holds a reserved or control character";
@@ -2087,6 +2092,8 @@ namespace OnlyWorlds.Sdk
             {
                 switch (SegmentFaultOf(segment, out var c))
                 {
+                    case SegmentFaultKind.Surrogate:
+                        return SurrogateWords;
                     case SegmentFaultKind.Control:
                         return $"holds a control character (U+{(int)c:X4}), which no disk takes in a name";
                     case SegmentFaultKind.Refused:
@@ -2106,6 +2113,7 @@ namespace OnlyWorlds.Sdk
         private enum SegmentFaultKind
         {
             None,
+            Surrogate,
             Control,
             Refused,
             Ending,
@@ -2113,12 +2121,25 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// The first thing OW-22 refuses in one segment, in this order: a control character or one Windows refuses (the
+        /// The first thing OW-22 refuses in one segment, in this order: half of a surrogate pair, alone (that half, in
+        /// <paramref name="found"/>), a control character or one Windows refuses (the
         /// first such character, in <paramref name="found"/>), a trailing dot or space (that character), a device name
         /// before the first dot, in any case.
         /// </summary>
         private static SegmentFaultKind SegmentFaultOf(string segment, out char found)
         {
+            // Half of a surrogate pair, alone: a name that is not well-formed Unicode, which no archive name (UTF-8) can
+            // carry; written out it would become another name (U+FFFD). First, as the TypeScript SDK asks it.
+            for (var i = 0; i < segment.Length; i++)
+            {
+                if (char.IsHighSurrogate(segment[i]) && i + 1 < segment.Length && char.IsLowSurrogate(segment[i + 1])) i++;
+                else if (char.IsSurrogate(segment[i]))
+                {
+                    found = segment[i];
+                    return SegmentFaultKind.Surrogate;
+                }
+            }
+
             found = '\0';
             foreach (var c in segment)
             {

@@ -364,11 +364,43 @@ namespace OnlyWorlds.Sdk
                 if (fault != null)
                 {
                     reason = OWWorldArchiveReason.Name;
-                    why = $"as {JsonConvert.ToString(file)} it {fault}";
+                    why = $"as {QuoteId(file)} it {fault}";
                 }
             }
 
-            return why == null ? null : $"{type} element id {JsonConvert.ToString(id)} cannot be a file name: {why}.";
+            return why == null ? null : $"{type} element id {QuoteId(id)} cannot be a file name: {why}.";
+        }
+
+        /// <summary>
+        /// <see cref="JsonConvert.ToString(string)"/>, with a lone half of a surrogate pair written as its escape
+        /// (<c>\ud800</c>), as <c>JSON.stringify</c> writes it, so the refusal's words are the TypeScript SDK's and hold
+        /// no character a log would turn into U+FFFD. Newtonsoft writes a lone half raw.
+        /// </summary>
+        private static string QuoteId(string value)
+        {
+            var quoted = JsonConvert.ToString(value);
+            StringBuilder builder = null;
+            for (var i = 0; i < quoted.Length; i++)
+            {
+                var c = quoted[i];
+                if (char.IsHighSurrogate(c) && i + 1 < quoted.Length && char.IsLowSurrogate(quoted[i + 1]))
+                {
+                    builder?.Append(c).Append(quoted[i + 1]);
+                    i++;
+                    continue;
+                }
+
+                if (!char.IsSurrogate(c))
+                {
+                    builder?.Append(c);
+                    continue;
+                }
+
+                if (builder == null) builder = new StringBuilder(quoted, 0, i, quoted.Length + 8);
+                builder.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+            }
+
+            return builder == null ? quoted : builder.ToString();
         }
 
         /// <summary>
