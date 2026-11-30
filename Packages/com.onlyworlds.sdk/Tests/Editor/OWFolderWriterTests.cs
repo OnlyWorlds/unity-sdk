@@ -994,6 +994,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [TestCase("ab-cd-ef-gh1", "bob--d-ef-gh1.json")]
         [TestCase("abcd-efghijk", "bob--defghijk.json")]
         [TestCase("abc--defghij", "bob--cdefghij.json")]
+        [TestCase("a--b", "bob--a--b.json")]
+        [TestCase("-a", "bob---a.json")]
+        [TestCase("zzzza--bcdef", "bob--zzabcdef.json")]
         public void ElementFilename_TakesTheIdsLastEightCodePoints(string id, string expected)
         {
             Assert.AreEqual(expected, OWFolderWriter.ElementFilename(id, "Bob"));
