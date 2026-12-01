@@ -626,6 +626,87 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(1, _keel.Exchanges);
         }
 
+        private static OWResponse Answered(int status, string body)
+            => new OWResponse { Status = status, Body = body, Headers = new Dictionary<string, string>() };
+
+        /// <summary>The DELETEs the fake keel has seen, after waiting up to <paramref name="ms"/> for <paramref name="atLeast"/> of them.</summary>
+        private async Task<List<OWRequest>> Revokes(int atLeast, int ms = 5000)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (_keel.Calls.Count(c => c.Method == "DELETE") < atLeast && clock.ElapsedMilliseconds < ms) await Task.Delay(20);
+            return _keel.Calls.Where(c => c.Method == "DELETE").ToList();
+        }
+
+        // The claim clears the timer: keel's answer may come after the sign-in's timeout and is still the sign-in's.
+        // Kills: a timeout that ends a claimed sign-in and drops the token keel minted.
+        [Test]
+        public async Task TheTimeoutLandingWhileTheExchangeIsInFlight_EndsNothing_TheLateAnswerSignsIn()
+        {
+            var gate = new TaskCompletionSource<OWResponse>();
+            _keel.Exchange = Held(gate);
+            var run = Start(r =>
+            {
+                var o = Options(r);
+                o.Timeout = TimeSpan.FromSeconds(1);
+                return o;
+            });
+
+            Assert.AreEqual(Done, Browse(run.Port, Return(run)));
+            await Task.Delay(1600);
+            Assert.IsFalse(run.Task.IsCompleted, "past the timeout, the claimed sign-in still waits for keel");
+
+            gate.SetResult(Answered(200, TokenBody));
+            var result = await Within(run.Task);
+            Assert.AreEqual(Token, result.Token);
+            CollectionAssert.IsEmpty(await Revokes(0, 300), "a token handed back is never revoked");
+        }
+
+        // A stop still ends the sign-in at once; the token keel mints afterwards is the game's to end, so the SDK sends
+        // one revoke with it as its own Bearer and reads nothing back. Kills: a stop that waits for keel, a stop that
+        // drops a minted token (one more "A game" row on the person's account page), a second revoke.
+        [Test]
+        public async Task AStopLandingWhileTheExchangeIsInFlight_IsStoppedAtOnce_AndTheLateTokenIsRevokedOnce()
+        {
+            var gate = new TaskCompletionSource<OWResponse>();
+            _keel.Exchange = Held(gate);
+            var cts = new CancellationTokenSource();
+            var run = Start(ct: cts.Token);
+
+            Assert.AreEqual(Done, Browse(run.Port, Return(run)));
+            cts.Cancel();
+            var e = await Fails(run);
+            Assert.AreEqual(OWSignInReason.Stopped, e.Reason);
+            Assert.IsFalse(gate.Task.IsCompleted, "stopped before keel answered");
+            CollectionAssert.IsEmpty(_keel.Calls.Where(c => c.Method == "DELETE"));
+
+            gate.TrySetResult(Answered(200, TokenBody));
+            var revokes = await Revokes(1);
+            Assert.AreEqual(1, revokes.Count, "one revoke for the late token");
+            Assert.AreEqual(Base + "/account/tokens/t1", revokes[0].Url);
+            CollectionAssert.AreEqual(new[] { "Authorization" }, revokes[0].Headers.Keys.ToArray());
+            Assert.AreEqual("Bearer " + Token, revokes[0].Headers["Authorization"]);
+            Assert.IsNull(revokes[0].Body);
+            Assert.AreEqual(1, (await Revokes(2, 300)).Count, "never a second");
+        }
+
+        [TestCase(400, @"{""error"":{""code"":""invalid_grant""}}")]
+        [TestCase(200, NoScopeNoIdBody)]
+        public async Task AStopWhileTheExchangeIsInFlight_ALateAnswerWithNoTokenId_SendsNoRevoke(int status, string body)
+        {
+            var gate = new TaskCompletionSource<OWResponse>();
+            _keel.Exchange = Held(gate);
+            var cts = new CancellationTokenSource();
+            var run = Start(ct: cts.Token);
+
+            Browse(run.Port, Return(run));
+            cts.Cancel();
+            Assert.AreEqual(OWSignInReason.Stopped, (await Fails(run)).Reason);
+
+            gate.TrySetResult(Answered(status, body));
+            await Task.Delay(300);
+            CollectionAssert.IsEmpty(await Revokes(1, 500));
+        }
+
         [Test]
         public void AlreadyCancelled_IsStopped_NothingBoundOrOpened()
         {
