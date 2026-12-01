@@ -88,8 +88,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         // staging on a cold cache (2026-10-22). Each call states its own expectation for a prefixed key, so the
         // test does not re-derive the rule from the method it checks.
 
-        // `Any`: an account token with World set sends it too (the world reads, and the two lens routes it also sends since
-        // the TypeScript SDK 4.94.0); every other call is a world key's.
+        // `Any`: an account token with World set sends it too (the world reads, the two lens routes it also sends since
+        // the TypeScript SDK 4.94.0, and the feed since 4.229.0); every other call is a world key's.
         private static readonly (string Name, string Verb, bool Pin, bool Any, System.Func<OWClient, Task> Run)[] PinCalls =
         {
             // the one call served with no credential: on every client, and no key, PIN or Bearer on any
@@ -102,8 +102,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 Ids = new[] { "l1" }, CreatedBy = "owner", Expand = new[] { "zone" }, ViewAs = "public",
             })),
             ("get", "GET", false, true, c => c.GetAsync<JObject>("location", "l1")),
-            ("changes", "GET", false, false, c => c.ChangesAsync()),
-            ("changes head", "GET", false, false, c => c.ChangesAsync(headOnly: true)),
+            ("changes", "GET", false, true, c => c.ChangesAsync()),
+            ("changes head", "GET", false, true, c => c.ChangesAsync(headOnly: true)),
             ("world", "GET", false, true, c => c.GetWorldAsync()),
             ("world lenses", "GET", false, true, c => c.WorldLensesAsync("w1", resolve: true)),
             ("members", "GET", false, true, c => c.GetMembersAsync()),
@@ -316,8 +316,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public async Task ApiPin_AccountToken_Never_EvenWithAPinConfigured_BearerAndNoApiKey()
         {
             var all = await PinSweep("ow_a_acct", "1234", "w1");
-            Assert.AreEqual(33, all.Count,
-                "the health pulse, the world reads (the draught's two and the escape hatch's among them), the two lens routes, the roster, the "
+            Assert.AreEqual(35, all.Count,
+                "the health pulse, the world reads (the draught's two and the escape hatch's among them), the two lens routes, the roster, "
+                + "the feed's page and tip read, the "
                 + "account routes, the AI routes and the two sign-ins sent");
             foreach (var (name, _, sent) in all)
             {
@@ -2409,6 +2410,50 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var keyless = Assert.ThrowsAsync<InvalidOperationException>(() => Make(t, null, null, "w1").GetMembersAsync());
             StringAssert.Contains("needs a key", keyless.Message);
             Assert.AreEqual(calls, t.Calls.Count, "neither refused call was sent");
+        }
+
+        // The TypeScript SDK's feed on an account token (4.229.0, its vector, test/changes-account.test.mjs): keel serves
+        // GET /changes to an account token with world=<id>, read as the token's grant there. The page and the tip read send
+        // the Bearer alone and world=<id> from World beside their own parameters; without World it is refused, nothing
+        // sent; a world key sends no world= (keel answers world= beside a key with a 422). Kills: world= left off, sent
+        // unescaped or sent from a world key, a PIN or API-Key on the account token's request, or an account token
+        // without World reaching the transport.
+        [Test]
+        public async Task Changes_OnAnAccountTokenWithWorld_SendsWorldAndTheBearer_RefusedWithoutWorld_AWorldKeyUnchanged()
+        {
+            var t = new FakeTransport { ResponseBody = @"{""changes"":[],""cursor"":7,""has_more"":false,""head"":7}" };
+            var page = await Make(t, "ow_a_acct", "1234", "w 1").ChangesAsync("3");
+            Assert.AreEqual("7", page.Cursor);
+            Assert.AreEqual(1, t.Calls.Count);
+            var u = new Uri(t.Last.Url);
+            Assert.AreEqual("/api/v2/changes/", u.AbsolutePath);
+            StringAssert.Contains("since=3", u.Query);
+            StringAssert.Contains("world=w%201", u.Query);
+            CollectionAssert.AreEqual(new[] { "Authorization" }, t.Last.Headers.Keys.ToArray());
+            Assert.AreEqual("Bearer ow_a_acct", t.Last.Headers["Authorization"]);
+
+            t.ResponseBody = @"{""head"":7,""cursor"":7}";
+            t.ResponseHeaders = new Dictionary<string, string> { ["ETag"] = "W/\"h7\"" };
+            var tip = await Make(t, "ow_a_acct", "1234", "w1").ChangesAsync(headOnly: true);
+            Assert.AreEqual((7L, "7", false), (tip.Head, tip.Cursor, tip.Unchanged));
+            var head = new Uri(t.Last.Url).Query;
+            StringAssert.Contains("head=true", head);
+            StringAssert.Contains("world=w1", head);
+            Assert.AreEqual("Bearer ow_a_acct", t.Last.Headers["Authorization"]);
+
+            var calls = t.Calls.Count;
+            var page0 = Assert.ThrowsAsync<InvalidOperationException>(() => Make(t, "ow_a_acct", null).ChangesAsync());
+            StringAssert.Contains("World", page0.Message);
+            StringAssert.Contains("Nothing was sent", page0.Message);
+            var tip0 = Assert.ThrowsAsync<InvalidOperationException>(() => Make(t, "ow_a_acct", null).ChangesAsync(headOnly: true));
+            StringAssert.Contains("World", tip0.Message);
+            Assert.AreEqual(calls, t.Calls.Count, "neither refused call was sent");
+
+            t.ResponseBody = @"{""changes"":[],""cursor"":7,""has_more"":false,""head"":7}";
+            t.ResponseHeaders = null;
+            await Make(t, "ow_r_test", null).ChangesAsync();
+            Assert.IsFalse(new Uri(t.Last.Url).Query.Contains("world="), "a world key names its world: no world=");
+            CollectionAssert.AreEqual(new[] { "API-Key" }, t.Last.Headers.Keys.ToArray());
         }
 
         [Test]

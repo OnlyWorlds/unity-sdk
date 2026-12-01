@@ -3418,6 +3418,14 @@ namespace OnlyWorlds.Sdk
         /// it, so the next tip read is a full 200. A 304 while no tag is held is an <see cref="OWApiError"/> with
         /// status 304: the client never makes up a head.
         /// </para>
+        /// <para>
+        /// An account token reads the feed of the world <see cref="World"/> names, sending <c>world=&lt;id&gt;</c> and its
+        /// Bearer, as its grant there: a guest's or a contributor's slice as for their key, a world it cannot read a 404.
+        /// Without <see cref="World"/> set it is an <see cref="InvalidOperationException"/>, and nothing is sent. A world
+        /// key sends no <c>world</c> (keel answers one beside a key with a 422); a keyless client is refused. The cursor
+        /// and the tip read's tag belong to one world and one signed-in person: keep them per client, never shared.
+        /// Mirrors the TypeScript SDK's <c>changes</c> and <c>changesHead</c> on an account token (4.229.0).
+        /// </para>
         /// </remarks>
         public async Task<OWChangesPage> ChangesAsync(
             string cursor = null, bool headOnly = false, CancellationToken ct = default, DateTimeOffset? after = null)
@@ -3455,7 +3463,8 @@ namespace OnlyWorlds.Sdk
             {
                 (page, response) = await RequestWithResponseAsync<OWChangesPage>(
                     "GET", "/changes/", query: string.Join("&", query), ct: ct,
-                    ifNoneMatch: held?.Tag, notModified: headOnly).ConfigureAwait(OWAwait.OnCaller);
+                    ifNoneMatch: held?.Tag, notModified: headOnly, accountToken: OWAccountTokenRoute.World)
+                    .ConfigureAwait(OWAwait.OnCaller);
             }
             catch (OWApiError e) when (e.IsResyncRequired)
             {
@@ -3651,7 +3660,7 @@ namespace OnlyWorlds.Sdk
                 {
                     throw new InvalidOperationException(
                         $"{method} {path} needs a world key: an account token sends the /account routes, "
-                        + $"WorldLensesAsync, SetMyLensesAsync and GetMembersAsync, and with World set reads a world through {WorldReads} "
+                        + $"WorldLensesAsync, SetMyLensesAsync, GetMembersAsync and ChangesAsync, and with World set reads a world through {WorldReads} "
                         + "only. Nothing was sent.");
                 }
 

@@ -6,6 +6,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The change feed on an account token.** `ChangesAsync`, its page and its tip read (`headOnly`), on a client holding
+  an account token (`ow_a_`) with `World` set reads that world's feed as the token's grant there, sending the Bearer
+  and `world=<id>`: a guest's or a contributor's slice as for their key, a world it cannot read a 404. Without `World`
+  it is an `InvalidOperationException`, and nothing is sent; a world key sends as before, with no `world`. `OWSync`
+  follows, as it reads through `ChangesAsync`. Keep a cursor per world and per signed-in person. Parity with the
+  TypeScript SDK 4.229.0, its test vector ported.
+
 ### Fixed
 
 - **A name that holds half of a surrogate pair is refused.** The archive's name check, and so `OWWorldArchive.Pack`
