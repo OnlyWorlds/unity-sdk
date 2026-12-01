@@ -786,6 +786,19 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(1, _keel.Calls.Count, "no revoke");
         }
 
+        [Test]
+        public async Task NotReadOnly_WithATokenIdThatIsNoPathSegment_SendsNoRevoke_AndSaysItCouldNotEndIt()
+        {
+            _keel.Exchange = Json(200, NoScopeBody.Replace(@"""token_id"":""t1""", @"""token_id"":""../t1"""));
+            var run = Start();
+            Browse(run.Port, Return(run));
+            var e = await Fails(run);
+
+            Assert.AreEqual(OWSignInReason.NotReadOnly, e.Reason);
+            StringAssert.Contains("could not end it", e.Message);
+            Assert.AreEqual(1, _keel.Calls.Count, "no revoke");
+        }
+
         [TestCase("a 500")]
         [TestCase("a throw")]
         [TestCase("no answer")]

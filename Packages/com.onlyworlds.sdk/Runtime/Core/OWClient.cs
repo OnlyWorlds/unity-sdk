@@ -2935,7 +2935,18 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         private async Task RefuseNotReadOnlyAsync(OWSignInResult result, TimeSpan deadline, CancellationToken ct)
         {
-            var asked = !string.IsNullOrEmpty(result.TokenId);
+            // An id that is no path segment is never sent, and the words then say the game could not end the token.
+            string url = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(result.TokenId)) url = BaseUrl + "/account/tokens/" + Seg("tokenId", result.TokenId);
+            }
+            catch (ArgumentException)
+            {
+                url = null;
+            }
+
+            var asked = url != null;
             if (asked)
             {
                 var cut = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -2945,7 +2956,7 @@ namespace OnlyWorlds.Sdk
                     var send = _transport.SendAsync(new OWRequest
                     {
                         Method = "DELETE",
-                        Url = BaseUrl + "/account/tokens/" + Uri.EscapeDataString(result.TokenId),
+                        Url = url,
                         Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + result.Token },
                     }, cut.Token);
 
