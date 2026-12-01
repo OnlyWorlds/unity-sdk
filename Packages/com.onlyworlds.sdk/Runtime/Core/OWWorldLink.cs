@@ -88,6 +88,14 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         [JsonProperty("note")]
         public string Note;
+
+        /// <summary>
+        /// An agent link only: true makes it a visit, a seat that ends by itself 7 days after the AI joins (its key stops
+        /// working then). A visit is a guest or a contributor, so with role <c>co_builder</c> it is refused. Sent as given,
+        /// false too; null: not sent, and the seat stays until it is removed.
+        /// </summary>
+        [JsonProperty("visit")]
+        public bool? Visit;
     }
 
     /// <summary>
@@ -171,6 +179,13 @@ namespace OnlyWorlds.Sdk
         /// <summary>Where the link opens: <c>site</c> or <c>dashboard</c> (<see cref="OWWorldLinkCreate.LandsOn"/>).</summary>
         [JsonProperty("lands_on")]
         public string LandsOn;
+
+        /// <summary>
+        /// An agent link only: true when it is a visit, a seat that ends by itself 7 days after the AI joins
+        /// (<see cref="OWWorldLinkCreate.Visit"/>). False on every other link.
+        /// </summary>
+        [JsonProperty("visit")]
+        public bool Visit;
 
         /// <summary>A party link: more than one player joins by it.</summary>
         [JsonIgnore]

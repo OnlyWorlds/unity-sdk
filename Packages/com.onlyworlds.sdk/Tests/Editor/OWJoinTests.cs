@@ -243,6 +243,28 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsNull(p.Characters);
         }
 
+        // The TypeScript SDK's OwJoinPreview.visit_days and the agent join's seat.ends_at (4.230.0): an AI's link that is a
+        // visit previews how many days the seat lasts, and its join answer says when the seat ends; null for a seat that
+        // stays, and absent from a server that does not send them. Kills: either key unmapped or misspelt, or null read as 0.
+        [Test]
+        public async Task AVisit_PreviewsItsDays_AndItsJoinSaysWhenTheSeatEnds()
+        {
+            var visit = @"{""reader"":""agent"",""world"":{""name"":""Moppetopia"",""description"":""A demo""},""invited_by"":""Sam"",
+                ""note"":null,""owner_character"":null,""role"":""contributor"",""with_character"":false,
+                ""expires_at"":""2026-12-08T14:00:00+00:00"",""glimpse"":null,""visit_days"":7}";
+            Assert.AreEqual(7, (await OWJoin.PreviewAsync(Code, new FakeTransport { ResponseBody = visit }, Base)).VisitDays);
+            var stays = visit.Replace(@"""visit_days"":7", @"""visit_days"":null");
+            Assert.IsNull((await OWJoin.PreviewAsync(Code, new FakeTransport { ResponseBody = stays }, Base)).VisitDays, "a seat that stays");
+            Assert.IsNull((await OWJoin.PreviewAsync(Code, new FakeTransport { ResponseBody = Preview }, Base)).VisitDays, "absent: null");
+
+            var joined = AgentJoined.Replace(@"""agent_name"":""Scribe""}", @"""agent_name"":""Scribe"",""ends_at"":""2026-12-08T19:00:00+00:00""}");
+            Assert.AreNotEqual(AgentJoined, joined, "the seat's ends_at was planted");
+            var seat = (await OWJoin.RedeemAsync(Code, new FakeTransport { Status = 201, ResponseBody = joined }, agentName: "Scribe", baseUrl: Base)).Seat;
+            Assert.AreEqual("2026-12-08T19:00:00+00:00", seat.EndsAt);
+            var older = (await OWJoin.RedeemAsync(Code, new FakeTransport { Status = 201, ResponseBody = AgentJoined }, agentName: "Scribe", baseUrl: Base)).Seat;
+            Assert.IsNull(older.EndsAt, "absent: null");
+        }
+
         // The TypeScript SDK's OwJoinPreview.note (4.188.0): a string or null. Kills: the note left unread, read under
         // another key, or its line break lost.
         [Test]
