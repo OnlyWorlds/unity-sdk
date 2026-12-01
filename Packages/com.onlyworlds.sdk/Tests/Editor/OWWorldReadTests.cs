@@ -251,8 +251,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         // -- Every public method, by what it does ------------------------------------
         //
         // `Read` sends world= (the Bearer on an account client, nothing on a keyless one), `Named` sends world= and the
-        // Bearer on an account client (SetMyLensesAsync, the one write that names its world so, and GetMembersAsync, the
-        // roster) and is refused on a keyless one, `Path` sends the Bearer to a world route whose path names the world,
+        // Bearer on an account client (SetMyLensesAsync, the one write that names its world so, GetMembersAsync, the
+        // roster, and ChangesAsync, the feed) and is refused on a keyless one, `Path` sends the Bearer to a world route whose path names the world,
         // without world= (WorldLensesAsync), `Account` sends the Bearer to an /account route, `Open` sends no credential
         // and no world= on any client (HealthAsync), `SignIn` sends no credential of the client's and no world= on any
         // client (the sign-ins: its answers are scripted elsewhere, so a refusal of the answer here is swallowed),
@@ -352,7 +352,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                     Assert.AreEqual(OWSignInReason.Stopped, e.Reason);
                     await Task.CompletedTask;
                 }),
-                ["ChangesAsync"] = (Does.Refused, c => c.ChangesAsync()),
+                ["ChangesAsync"] = (Does.Named, c => c.ChangesAsync()),
                 // The escape hatch as a world read; its other rules are OWRequestRouteTests'.
                 ["RequestAsync"] = (Does.Read, c => c.RequestAsync("GET", "/world/", new OWRequestOptions { WorldRead = true })),
             };
@@ -384,6 +384,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static readonly Dictionary<string, string> AccountTokenOnly = new Dictionary<string, string>
         {
             ["GET /api/v2/members"] = "the roster: keel's security lists no keyless reader there",
+            ["GET /api/v2/changes"] = "the feed: ApiKey and AccountToken, no {} (read from the live document, 2026-12-01)",
         };
 
         // The class read from the document, as the TypeScript bay's wire gate holds it (its 2w): every call a world key

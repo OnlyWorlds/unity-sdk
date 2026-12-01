@@ -36,6 +36,24 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   screen. It opens no browser until its Open Browser box is ticked; the address is shown to open by hand.
 - The README's new section, "Signing a player in", says when to open the browser (only on the player's own press),
   how to keep the token, and how to sign out.
+- **The change feed on an account token.** `ChangesAsync`, its page and its tip read (`headOnly`), on a client holding
+  an account token (`ow_a_`) with `World` set reads that world's feed as the token's grant there, sending the Bearer
+  and `world=<id>`: a guest's or a contributor's slice as for their key, a world it cannot read a 404. Without `World`
+  it is an `InvalidOperationException`, and nothing is sent; a world key sends as before, with no `world`. `OWSync`
+  follows, as it reads through `ChangesAsync`. Keep a cursor per world and per signed-in person. Parity with the
+  TypeScript SDK 4.229.0, its test vector ported.
+- **The front door carries the Charter's own text.** `OWFrontDoor.CharterText` and `CharterTextMore`, on `GET /me`
+  (`OWFrontDoor.Of`) and an AI's join answer (`OWJoined.FrontDoor`): the Charter's description as reading the Law
+  serves it to that key, cut to its first 20,000 code points, and true when it was cut (read the rest from the Law).
+  `""` and false for an empty description; both null where `Charter` is, and from a server that does not send them.
+  Parity with the TypeScript SDK's `OwFrontDoor` (after 4.228.1), its keys held to the server's document.
+- **A visit of seven days.** An AI link can be a visit: its seat ends by itself seven days after the AI joins, and its
+  key stops working then. `OWWorldLinkCreate.Visit` (an agent link only; true makes it a visit, refused with role
+  `co_builder`; sent as given, false too, and left out when null). The answers say so: `OWWorldLink.Visit` (and so
+  `OWWorldLinkCreated.Visit`), `OWJoinPreview.VisitDays`, `OWJoinSeat.EndsAt` on an AI's join answer, and
+  `OWSeat.EndsAt` on `ListSeatsAsync`'s rows. `GetMeAsync` and `GetMembersAsync` hand on `ends_at` as served. A seat
+  whose visit has ended reads active on the roster until the nightly run removes it: read `ends_at`. Parity with the
+  TypeScript SDK 4.230.0, its test vector ported.
 
 ### Changed
 

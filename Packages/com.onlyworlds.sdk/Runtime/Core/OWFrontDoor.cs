@@ -125,6 +125,21 @@ namespace OnlyWorlds.Sdk
         public List<OWFrontDoorElement> CharterSkillElements = new List<OWFrontDoorElement>();
 
         /// <summary>
+        /// The Charter's own text: its <c>description</c> exactly as reading the Law serves it to this key, cut to its first
+        /// 20,000 code points (up to 40,000 UTF-16 chars). <c>""</c> for a Charter with an empty description. Null where
+        /// <see cref="Charter"/> is, and on a keel from before it.
+        /// </summary>
+        [JsonProperty("charter_text")]
+        public string CharterText;
+
+        /// <summary>
+        /// True when <see cref="CharterText"/> was cut, so the rest is read from the Law itself; false when it is whole. Null
+        /// where <see cref="Charter"/> is, and on a keel from before it.
+        /// </summary>
+        [JsonProperty("charter_text_more")]
+        public bool? CharterTextMore;
+
+        /// <summary>
         /// The front door in a <c>GET /me</c> answer (<see cref="OWClient.GetMeAsync"/>), or null when it carries
         /// none (an older keel).
         /// </summary>

@@ -69,6 +69,13 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         [JsonProperty("follows_sponsor")]
         public bool FollowsSponsor;
+
+        /// <summary>
+        /// A seat made by a visit link (<see cref="OWWorldLinkCreate.Visit"/>): when its visit ends (ISO 8601, UTC, as
+        /// served); its key stops working then, and the seat is removed in the nightly run after. Null for one that stays.
+        /// </summary>
+        [JsonProperty("ends_at")]
+        public string EndsAt;
     }
 
     /// <summary>

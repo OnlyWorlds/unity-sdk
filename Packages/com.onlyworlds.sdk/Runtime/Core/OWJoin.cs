@@ -66,6 +66,13 @@ namespace OnlyWorlds.Sdk
 
         [JsonProperty("agent_name")]
         public string AgentName;
+
+        /// <summary>
+        /// A visit's seat (<see cref="OWWorldLinkCreate.Visit"/>): when it ends (ISO 8601, UTC, as served), after which its
+        /// key no longer works. Null for a seat that stays until it is removed.
+        /// </summary>
+        [JsonProperty("ends_at")]
+        public string EndsAt;
     }
 
     /// <summary>One thing in a join preview's glimpse: its name and its element type (<c>character</c>, <c>location</c>, ...). It carries no id.</summary>
@@ -214,6 +221,13 @@ namespace OnlyWorlds.Sdk
         /// <summary>The Characters to pick from, in the owner's order; empty when <see cref="NameRequired"/>, null on a link for one.</summary>
         [JsonProperty("characters")]
         public List<OWJoinPick> Characters;
+
+        /// <summary>
+        /// An AI's link that is a visit: how many days the seat lasts after joining, then its key stops working. Null for a
+        /// seat that stays until it is removed, and on every other link.
+        /// </summary>
+        [JsonProperty("visit_days")]
+        public int? VisitDays;
 
         /// <summary>A party link: more than one player joins by it, each as a picked or a fresh Character.</summary>
         [JsonIgnore]

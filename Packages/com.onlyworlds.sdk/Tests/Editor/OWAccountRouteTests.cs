@@ -551,6 +551,41 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(3, t.Calls.Count);
         }
 
+        // The TypeScript SDK's createWorldLink() visit (4.230.0, its vector): sent as visit, true and false as given, and
+        // no key at all when it is left unset; the answer's row says whether the link is a visit. npm's fourth assertion,
+        // a misspelt option refused by name, is the compiler's here. Kills: visit dropped, sent under another name, a
+        // false left out as if it were null, a null sent as null, or the answer's visit misread.
+        [Test]
+        public async Task CreateWorldLink_Visit_IsSentAsGiven_FalseToo_AndLeftOutWhenUnset()
+        {
+            var t = new FakeTransport { Status = 201, ResponseBody = CreatedLinkBody.Replace(@"""reader"":""player""", @"""visit"":true,""reader"":""agent""") };
+            var made = await Make(t).CreateWorldLinkAsync("w1", new OWWorldLinkCreate { Reader = "agent", Visit = true });
+            Assert.IsTrue(JToken.DeepEquals(new JObject { ["reader"] = "agent", ["visit"] = true }, JObject.Parse(t.Calls[0].Body)), t.Calls[0].Body);
+            Assert.IsTrue(made.Visit, "the answer's row: a visit");
+
+            await Make(t).CreateWorldLinkAsync("w1", new OWWorldLinkCreate { Reader = "agent", Visit = false });
+            Assert.IsTrue(JToken.DeepEquals(new JObject { ["reader"] = "agent", ["visit"] = false }, JObject.Parse(t.Calls[1].Body)),
+                "false is sent as given: " + t.Calls[1].Body);
+
+            await Make(t).CreateWorldLinkAsync("w1", new OWWorldLinkCreate { Reader = "agent" });
+            Assert.AreEqual(@"{""reader"":""agent""}", t.Calls[2].Body, "left out: no visit key");
+            Assert.AreEqual(3, t.Calls.Count);
+        }
+
+        // keel's link rows carry visit on every link since its document of 2026-12-01: true on an AI link that is a visit,
+        // false on every other. Kills: visit unmapped or misspelt, so a visit link reads as one that stays.
+        [Test]
+        public async Task ListWorldLinks_ReadsWhetherAnAiLinkIsAVisit()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""data"":[{""id"":""l1"",""reader"":""agent"",""role"":""contributor"",""uses"":0,""status"":""pending"",""visit"":true},"
+                    + @"{""id"":""l2"",""reader"":""person"",""role"":""guest"",""uses"":0,""status"":""pending"",""visit"":false}]}",
+            };
+            var links = await Make(t).ListWorldLinksAsync("w1");
+            Assert.AreEqual((true, false), (links[0].Visit, links[1].Visit));
+        }
+
         // Kills: a link with no reader (keel's 422) or no options at all reaching the transport.
         [Test]
         public void CreateWorldLink_NoLink_OrNoReader_IsRefused_NothingSent()
@@ -789,6 +824,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             t.ResponseBody = "{}";
             CollectionAssert.IsEmpty(await Make(t).ListSeatsAsync("w1"), "no data: no rows");
+        }
+
+        // The TypeScript SDK's OwSeat.ends_at (4.230.0): a seat made by a visit link says when it ends; null for one that
+        // stays, and absent from a server that does not send it. Kills: ends_at unmapped or misspelt.
+        [Test]
+        public async Task ListSeats_ReadsWhenAVisitEnds_NullForASeatThatStays()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""data"":[{""id"":""s1"",""name"":""Scout"",""kind"":""agent"",""ends_at"":""2026-12-08T19:00:00+00:00""},"
+                    + @"{""id"":""s2"",""name"":""Tally"",""kind"":""agent"",""ends_at"":null},{""id"":""s3"",""name"":""Old"",""kind"":""agent""}]}",
+            };
+            var seats = await Make(t).ListSeatsAsync("w1");
+            Assert.AreEqual(("2026-12-08T19:00:00+00:00", (string)null, (string)null), (seats[0].EndsAt, seats[1].EndsAt, seats[2].EndsAt));
         }
 
         // The TypeScript SDK's rekeySeat() (4.29.0): POST /account/worlds/{id}/seats/{seat_id}/key with no body, the
