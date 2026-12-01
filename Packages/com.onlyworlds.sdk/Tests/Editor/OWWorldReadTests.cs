@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -344,6 +345,13 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                     var pending = c.SignInWithOnlyWorlds("atlas", "https://atlas.example.test/cb");
                     return c.CompleteSignInAsync(pending, "https://atlas.example.test/cb?code=c1&state=" + pending.State);
                 })),
+                // The games' sign-in, stopped before it binds a port or opens a browser: it sends nothing until a return.
+                ["SignInForGameAsync"] = (Does.Nothing, async c =>
+                {
+                    var e = Assert.ThrowsAsync<OWSignInError>(() => c.SignInForGameAsync(null, new CancellationToken(true)));
+                    Assert.AreEqual(OWSignInReason.Stopped, e.Reason);
+                    await Task.CompletedTask;
+                }),
                 ["ChangesAsync"] = (Does.Refused, c => c.ChangesAsync()),
                 // The escape hatch as a world read; its other rules are OWRequestRouteTests'.
                 ["RequestAsync"] = (Does.Read, c => c.RequestAsync("GET", "/world/", new OWRequestOptions { WorldRead = true })),
@@ -580,7 +588,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 () => new OWClient(new OWClientConfig { Transport = new FakeTransport(), BaseUrl = Api }).ListAsync<JObject>("location"));
             Assert.AreEqual(
                 "GET /location/ needs a key, and this client holds none: without one, only HealthAsync, SignInWithPasswordAsync, "
-                + "SignInWithOnlyWorlds and CompleteSignInAsync work (and OWJoin's PreviewAsync and RedeemAsync, which take no "
+                + "SignInWithOnlyWorlds, CompleteSignInAsync and SignInForGameAsync work (and OWJoin's PreviewAsync and RedeemAsync, which take no "
                 + "client), and ListAsync, ListAllAsync, GetAsync, GetWorldAsync and DraughtAsync with World set. Nothing was sent.",
                 refused.Message);
         }

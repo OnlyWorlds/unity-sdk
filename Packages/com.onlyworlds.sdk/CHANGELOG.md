@@ -6,6 +6,43 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Sign in with OnlyWorlds for a desktop game, whole: `OWClient.SignInForGameAsync`.** A game's player presses Sign
+  in, their browser opens on onlyworlds.com, they press Continue, and the game gets a token that reads their worlds
+  (the list of worlds, a world, its elements) and nothing else, for 30 days. The call listens on `127.0.0.1` only, on a
+  port the system picks, signs in as OnlyWorlds' one entry for games (`OWSignIn.GamesClientId`, `worlds-only-games`,
+  returning to `http://127.0.0.1:<port>/signin/callback`, `OWSignIn.GamesReturnPath`), and asks `world:read` always.
+  Only the browser's return that carries this sign-in's state ends the wait; every other request to the port is
+  answered 404 and the wait goes on, and a repeat of the return gets the same page with no second exchange, since the
+  server ends a token whose code is traded twice. `OWGameSignInOptions`: `OnListening` (the address, shown before the
+  browser opens, to open by hand), `OnBrowserFailed`, `OpenUrl` (a launcher that can report a failure;
+  `Application.OpenURL` cannot), `Port`, `Timeout` (5 minutes; 1 second to 30 minutes). Cancelling the call's token
+  stops it. The player's name is `Account.Username` in the answer.
+- **The sign-in's new reasons**: `OWSignInReason.TimedOut`, `Stopped`, `NoListener` (WebGL, Android and iOS answer it
+  at once: a web game signs in through the TypeScript SDK in its page), `NoBrowser`, and `NotReadOnly`: an answer that
+  is not read-only is never handed back; the call asks the server once to end that token (the token as its own
+  Bearer, at most 10 seconds) and fails whatever the server answers.
+- **Run In Background is on while the games' sign-in waits**, and the game's own value comes back at every end: the
+  exchange goes through Unity's main thread, which a player that pauses in the background does not run while the
+  player is in the browser, and the sign-in's code lives 60 seconds.
+- `OWSignInResult.ExpiresAtUnix` and `IsExpired(now)`: the token's end as Unix seconds, read from `expires_at` with any
+  offset and fractions of a second; check it before using a token kept between runs. `OWSignInResult.ToString()`
+  names the account's username and the end, never the token or any part of it.
+- `OWApiError.NeedsSignIn`: 401 `key_revoked` or `invalid_credentials`, a signed-in token that is over (ended or
+  revoked): offer the sign-in again and keep what was already read. Narrower than `IsAuthError`, which also takes
+  `world_gone`.
+- **A Sign In sample** (Package Manager, Samples): a whole sign-in and a sign-out that revokes the token, on one
+  screen. It opens no browser until its Open Browser box is ticked; the address is shown to open by hand.
+- The README's new section, "Signing a player in", says when to open the browser (only on the player's own press),
+  how to keep the token, and how to sign out.
+
+### Changed
+
+- `OWSignInResult.ExpiresAt` and `Scope` say that a game's token (`worlds-only-games`) always ends 720 hours after
+  the exchange and is always read-only, as for a client that registered itself (the TypeScript SDK's 4.228.1).
+- A keyless client's refusal names `SignInForGameAsync` among the calls that work without a key.
+
 ### Fixed
 
 - **A name that holds half of a surrogate pair is refused.** The archive's name check, and so `OWWorldArchive.Pack`

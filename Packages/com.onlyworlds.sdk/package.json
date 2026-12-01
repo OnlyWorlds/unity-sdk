@@ -24,6 +24,11 @@
       "displayName": "Quick Start",
       "description": "Read a world at runtime, from the API or from a cache asset. Shows nullable handling, link resolution and typed error handling.",
       "path": "Samples~/QuickStart"
+    },
+    {
+      "displayName": "Sign In",
+      "description": "Sign a player in with OnlyWorlds from a desktop game: the address shown, the browser opened on a button press, the player's name and when the sign-in ends, and a Sign out that revokes the token. Opens no browser until you tick it.",
+      "path": "Samples~/SignIn"
     }
   ],
   "keywords": [

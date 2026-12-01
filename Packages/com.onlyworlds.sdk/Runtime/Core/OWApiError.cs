@@ -54,6 +54,14 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         public bool IsAuthError => Code == "invalid_credentials" || Code == "key_revoked" || Code == "world_gone";
 
+        /// <summary>
+        /// A signed-in token is over: 401 <c>key_revoked</c> (expired or revoked, which the server tells apart to no one)
+        /// or 401 <c>invalid_credentials</c> (a token it no longer knows). Offer the sign-in again
+        /// (<see cref="OWClient.SignInForGameAsync"/>); keep what was already read. Narrower than <see cref="IsAuthError"/>,
+        /// which also takes <c>world_gone</c>, a world gone, which a new sign-in does not mend.
+        /// </summary>
+        public bool NeedsSignIn => StatusCode == 401 && Code == "key_revoked" || StatusCode == 401 && Code == "invalid_credentials";
+
         /// <summary>404 <c>not_found</c>: no such element or route. A 404 without the code (a proxy's) is not this.</summary>
         public bool IsNotFound => StatusCode == 404 && Code == "not_found";
 

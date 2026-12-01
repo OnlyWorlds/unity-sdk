@@ -4,6 +4,7 @@
 // oauth.ts (4.31.0, 4.46.0).
 
 using System;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -45,6 +46,33 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>Any other refusal; the message is the server's when it gave one that holds no secret.</summary>
         public const string Failed = "failed";
+
+        /// <summary>
+        /// <see cref="OWClient.SignInForGameAsync"/>: no return reached the game before the timeout (the page was left
+        /// open, or the tab closed). Nothing was shared; offer the sign-in again.
+        /// </summary>
+        public const string TimedOut = "timed_out";
+
+        /// <summary><see cref="OWClient.SignInForGameAsync"/>: the game cancelled the sign-in (its cancellation token).</summary>
+        public const string Stopped = "stopped";
+
+        /// <summary>
+        /// <see cref="OWClient.SignInForGameAsync"/>: the game cannot listen for the return here (a web player, a phone,
+        /// a port it named that is taken). Nothing was opened; do not offer this sign-in on this platform.
+        /// </summary>
+        public const string NoListener = "no_listener";
+
+        /// <summary>
+        /// <see cref="OWClient.SignInForGameAsync"/>: no browser could be opened, and the game gave no
+        /// <see cref="OWGameSignInOptions.OnListening"/> to show the address to open by hand.
+        /// </summary>
+        public const string NoBrowser = "no_browser";
+
+        /// <summary>
+        /// <see cref="OWClient.SignInForGameAsync"/>: OnlyWorlds answered with a token that is not read-only, which the
+        /// games' sign-in never takes. The game did not get it; the message says whether it asked OnlyWorlds to end it.
+        /// </summary>
+        public const string NotReadOnly = "not_read_only";
     }
 
     /// <summary>
@@ -148,6 +176,15 @@ namespace OnlyWorlds.Sdk
         /// <see cref="OWClient.CompleteSignInAsync"/> reads it to refuse AI uses beside a read-only sign-in.
         /// </summary>
         public string Scope;
+
+        /// <summary>
+        /// Set by <see cref="OWClient.SignInForGameAsync"/> alone: the completion refuses an answer that is not read-only,
+        /// ends that token, and hands back none.
+        /// </summary>
+        internal bool RequireReadOnly;
+
+        /// <summary>How long that refusal waits for its one revoke before it fails anyway.</summary>
+        internal TimeSpan RevokeDeadline = TimeSpan.FromSeconds(10);
     }
 
     /// <summary>
@@ -169,11 +206,31 @@ namespace OnlyWorlds.Sdk
         public string TokenId;
 
         /// <summary>
-        /// When the token stops working (ISO 8601, as served), for a tool whose registration asks for a lifetime; null for
-        /// one with none, whose token works until it is revoked, and from a server that does not send it.
+        /// When the token stops working (ISO 8601, as served), for a tool whose registration asks for a lifetime, and 720
+        /// hours after the exchange for a client that registered itself (<c>dyn-…</c>) or a game
+        /// (<c>worlds-only-games</c>, <see cref="OWClient.SignInForGameAsync"/>); null for another listed tool with none,
+        /// whose token works until it is revoked, and from a server that does not send it.
         /// </summary>
         [JsonProperty("expires_at")]
         public string ExpiresAt;
+
+        /// <summary>
+        /// <see cref="ExpiresAt"/> as Unix seconds (any offset it was written with, fractions of a second dropped); null
+        /// when there is none or it does not read as a date and time.
+        /// </summary>
+        [JsonIgnore]
+        public long? ExpiresAtUnix => OWSignIn.ParseExpiry(ExpiresAt)?.ToUnixTimeSeconds();
+
+        /// <summary>
+        /// True when <paramref name="now"/> is at or past <see cref="ExpiresAt"/>: the token no longer works, so offer
+        /// the sign-in again rather than send with it. False when there is no end. No margin is built in: pass
+        /// <c>now + margin</c> for one.
+        /// </summary>
+        public bool IsExpired(DateTimeOffset now)
+        {
+            var end = OWSignIn.ParseExpiry(ExpiresAt);
+            return end != null && now >= end.Value;
+        }
 
         /// <summary><c>bearer</c>.</summary>
         [JsonProperty("token_type")]
@@ -184,7 +241,9 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// <see cref="OWSignIn.ReadScope"/> (<c>world:read</c>) when the server granted a read-only token (the sign-in
-        /// asked it): every write but revoking the token itself is refused with 403 <c>permission_error</c>. Null when the
+        /// asked it, and always for a client that registered itself, <c>dyn-…</c>, or a game, <c>worlds-only-games</c>,
+        /// whose token reads worlds only): every write but revoking the token itself is refused with 403
+        /// <c>permission_error</c>. Null when the
         /// answer carries no scope: the token writes as the account does, which is also what a server that does not know
         /// scopes answers, so a tool that asked for read-only reads here what it holds.
         /// </summary>
@@ -198,6 +257,10 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         [JsonProperty("ai_token")]
         public OWAiToken AiToken;
+
+        /// <summary>Who is signed in and until when; never the token, nor any part of it.</summary>
+        public override string ToString()
+            => $"OWSignInResult({Account?.Username ?? ""}, until {(string.IsNullOrEmpty(ExpiresAt) ? "no end" : ExpiresAt)})";
     }
 
     /// <summary>The account a sign-in's token belongs to.</summary>
@@ -224,6 +287,37 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         public const string ReadScope = "world:read";
 
+        /// <summary>
+        /// The client id every game made with the engine packages signs in as (<see cref="OWClient.SignInForGameAsync"/>):
+        /// OnlyWorlds' one entry for games, whose token reads the person's worlds and nothing else, for 30 days.
+        /// </summary>
+        public const string GamesClientId = "worlds-only-games";
+
+        /// <summary>
+        /// The path of the games' return address, <c>http://127.0.0.1:&lt;port&gt;/signin/callback</c> on the port the game
+        /// bound for the sign-in.
+        /// </summary>
+        public const string GamesReturnPath = "/signin/callback";
+
+        /// <summary>The page the game's listener serves to the browser after a return with a code. It says nothing of success: the game does.</summary>
+        internal const string ReturnPageDone =
+            "<!doctype html><html><head><meta charset=\"utf-8\"><title>OnlyWorlds</title></head>"
+            + "<body><p>Back to the game: you can close this tab.</p></body></html>";
+
+        /// <summary>The page the game's listener serves after keel's Cancel.</summary>
+        internal const string ReturnPageCancelled =
+            "<!doctype html><html><head><meta charset=\"utf-8\"><title>OnlyWorlds</title></head>"
+            + "<body><p>Sign-in cancelled. Nothing was shared. You can close this tab.</p></body></html>";
+
+        /// <summary>An <c>expires_at</c> as served (ISO 8601 with an offset, fractions of a second allowed), or null.</summary>
+        internal static DateTimeOffset? ParseExpiry(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return null;
+            return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var end)
+                ? end
+                : (DateTimeOffset?)null;
+        }
+
         /// <summary>Base64url without padding (RFC 4648 §5), as PKCE wants it.</summary>
         public static string Base64Url(byte[] bytes)
         {
@@ -247,6 +341,26 @@ namespace OnlyWorlds.Sdk
             var buffer = new byte[bytes];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(buffer);
             return Base64Url(buffer);
+        }
+
+        /// <summary>
+        /// Random bytes in base64url from <paramref name="source"/> (the platform's own when null), or null when the
+        /// source fails or answers another length: a state or a verifier is never made from less.
+        /// </summary>
+        internal static string RandomToken(int bytes, Func<int, byte[]> source)
+        {
+            if (source == null) return RandomToken(bytes);
+            byte[] drawn;
+            try
+            {
+                drawn = source(bytes);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+
+            return drawn != null && drawn.Length == bytes ? Base64Url(drawn) : null;
         }
 
         // The return addresses keel takes at authorize (its accounts/signin.py: uri_problem, native_uri_problem and

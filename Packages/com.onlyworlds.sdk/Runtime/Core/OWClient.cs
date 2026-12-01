@@ -2647,7 +2647,8 @@ namespace OnlyWorlds.Sdk
         /// <c>scope</c> when one was asked, written as a browser's <c>URLSearchParams</c> writes them; the verifier never
         /// goes in it. The site is <see cref="BaseUrl"/>'s origin. The TypeScript SDK also keeps the record in a storage
         /// and sends the browser itself; here the answer is the record (the scope asked included, as
-        /// <see cref="OWSignInBegun.Scope"/>), and opening the URL is the caller's (<c>Application.OpenURL</c>). Mirrors
+        /// <see cref="OWSignInBegun.Scope"/>), and opening the URL is the caller's (<c>Application.OpenURL</c>; a desktop
+        /// game's whole sign-in, listener and browser included, is <see cref="SignInForGameAsync"/>). Mirrors
         /// the TypeScript SDK's <c>signInWithOnlyWorlds</c> (4.46.0; <c>scope</c> from 4.164.0).
         /// </remarks>
         public OWSignInBegun SignInWithOnlyWorlds(string clientId, string redirectUri, string scope = null)
@@ -2671,9 +2672,13 @@ namespace OnlyWorlds.Sdk
                     + "with the port it bound, or its own scheme, <scheme>://<path>", nameof(redirectUri));
             }
 
-            var state = OWSignIn.RandomToken(32);
-            var verifier = OWSignIn.RandomToken(32); // 43 characters of base64url: within PKCE's 43 to 128
+            // 43 characters of base64url each: within PKCE's 43 to 128
+            return Begin(clientId, redirectUri, scope, OWSignIn.RandomToken(32), OWSignIn.RandomToken(32));
+        }
 
+        /// <summary>The authorize URL and the pending record for a checked client id, return address and scope.</summary>
+        internal OWSignInBegun Begin(string clientId, string redirectUri, string scope, string state, string verifier)
+        {
             var url = new Uri(BaseUrl).GetLeftPart(UriPartial.Authority) + "/signin/authorize"
                 + "?client_id=" + OWSignIn.FormEncode(clientId)
                 + "&redirect_uri=" + OWSignIn.FormEncode(redirectUri)
@@ -2688,6 +2693,41 @@ namespace OnlyWorlds.Sdk
                 Scope = scope,
             };
         }
+
+        /// <summary>
+        /// Sign a player in with OnlyWorlds from a desktop game, whole: listen on 127.0.0.1, open the person's browser on
+        /// onlyworlds.com, take the return, and trade its code once. Answers a token that reads the person's worlds and
+        /// nothing else, for 30 days (<see cref="OWSignInResult.ExpiresAt"/>), and the account's
+        /// <see cref="OWSignInAccount.Username"/> to show. Call it only when the person presses your Sign in button.
+        /// </summary>
+        /// <param name="options">The port, the timeout, and what the game shows while it waits; null for the defaults.</param>
+        /// <param name="ct">Cancels the sign-in (a Cancel button): <see cref="OWSignInReason.Stopped"/>.</param>
+        /// <exception cref="ArgumentOutOfRangeException">A port outside 0 to 65535 or a timeout outside 1 s to 30 min; nothing bound or opened.</exception>
+        /// <exception cref="OWSignInError">
+        /// <c>cancelled</c> (Cancel on onlyworlds.com), <c>timed_out</c>, <c>stopped</c>, <c>no_listener</c> (a web
+        /// player, a phone, or a port named that is taken), <c>no_browser</c> (no browser and no
+        /// <see cref="OWGameSignInOptions.OnListening"/>), <c>not_read_only</c>, <c>invalid_grant</c>,
+        /// <c>rate_limited</c>, <c>offline</c>, <c>failed</c>.
+        /// </exception>
+        /// <remarks>
+        /// <para>
+        /// The steps, in order: bind 127.0.0.1 (port 0: the system picks one), begin with
+        /// <see cref="OWSignIn.GamesClientId"/>, <c>http://127.0.0.1:&lt;port&gt;/signin/callback</c> and
+        /// <c>world:read</c>, call <see cref="OWGameSignInOptions.OnListening"/> with the address, open the browser
+        /// (<see cref="OWGameSignInOptions.OpenUrl"/>, by default <c>Application.OpenURL</c>), wait for the one return that
+        /// carries this sign-in's state, answer the browser a small page, and complete it at once with
+        /// <see cref="CompleteSignInAsync"/>: keel's code lives 60 seconds. An answer that is not read-only is refused
+        /// (<c>not_read_only</c>) after one bounded request to end that token.
+        /// </para>
+        /// <para>
+        /// While it waits, <c>Application.runInBackground</c> is on, so the exchange is sent while the person is still in
+        /// the browser; the game's own value comes back at every end. The SDK keeps no token: keep it between runs where
+        /// you keep a credential, check <see cref="OWSignInResult.IsExpired"/> before using it, and revoke it on sign-out
+        /// with <see cref="RevokeAccountTokenAsync"/>. Web players, Android and iOS answer <c>no_listener</c> at once.
+        /// </para>
+        /// </remarks>
+        public Task<OWSignInResult> SignInForGameAsync(OWGameSignInOptions options = null, CancellationToken ct = default)
+            => OWGameSignIn.RunAsync(this, options, ct);
 
         /// <summary>
         /// Finish Sign in with OnlyWorlds: check the return's <c>state</c> against the pending sign-in and its page against
@@ -2865,7 +2905,7 @@ namespace OnlyWorlds.Sdk
 
             string NonEmpty(JToken v) => v?.Type == JTokenType.String && (string)v != "" ? (string)v : null;
 
-            return new OWSignInResult
+            var result = new OWSignInResult
             {
                 Token = token,
                 TokenId = NonEmpty(answer["token_id"]),
@@ -2879,6 +2919,54 @@ namespace OnlyWorlds.Sdk
                 Scope = answer["scope"]?.Type == JTokenType.String && (string)answer["scope"] == OWSignIn.ReadScope ? OWSignIn.ReadScope : null,
                 AiToken = ai.ContainsKey("ai_uses") ? ReadAiToken(answer["ai_token"]) : null,
             };
+
+            // The games' sign-in takes only a read-only token (SignInForGameAsync).
+            if (pending.RequireReadOnly && result.Scope != OWSignIn.ReadScope)
+                await RefuseNotReadOnlyAsync(result, pending.RevokeDeadline, ct).ConfigureAwait(OWAwait.OnCaller);
+            return result;
+        }
+
+        /// <summary>
+        /// An answer the games' sign-in may not take: one request to end that token (DELETE /account/tokens/{id}, the
+        /// token as its own Bearer, no retry, bounded by <paramref name="deadline"/>), whatever it answers, then
+        /// <see cref="OWSignInReason.NotReadOnly"/>. Nothing of the token, the answer or the revoke's reply escapes. Sent
+        /// on the transport, not through <see cref="RevokeAccountTokenAsync"/>, so an answer whose token is malformed is
+        /// still ended by its id.
+        /// </summary>
+        private async Task RefuseNotReadOnlyAsync(OWSignInResult result, TimeSpan deadline, CancellationToken ct)
+        {
+            var asked = !string.IsNullOrEmpty(result.TokenId);
+            if (asked)
+            {
+                var cut = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                try
+                {
+                    cut.CancelAfter(deadline);
+                    var send = _transport.SendAsync(new OWRequest
+                    {
+                        Method = "DELETE",
+                        Url = BaseUrl + "/account/tokens/" + Uri.EscapeDataString(result.TokenId),
+                        Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + result.Token },
+                    }, cut.Token);
+
+                    // Its failure, whenever it comes, is observed here and dropped.
+                    _ = send.ContinueWith(x => x.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                    await Task.WhenAny(send, Task.Delay(System.Threading.Timeout.Infinite, cut.Token)).ConfigureAwait(OWAwait.OnCaller);
+                }
+                catch (Exception)
+                {
+                    // Swallowed on purpose: the outcome is not_read_only whatever the revoke did.
+                }
+                finally
+                {
+                    cut.Cancel();
+                    cut.Dispose();
+                }
+            }
+
+            throw new OWSignInError(OWSignInReason.NotReadOnly,
+                "OnlyWorlds answered a sign-in that is not read-only. The game did not take it "
+                + (asked ? "and asked OnlyWorlds to end it." : "and could not end it: it can be ended on your account page."));
         }
 
         /// <summary>The longest list of AI uses one AI door token names (keel's <c>USES_MAX</c>).</summary>
@@ -3641,7 +3729,7 @@ namespace OnlyWorlds.Sdk
             {
                 throw new InvalidOperationException(
                     $"{method} {path} needs a key, and this client holds none: without one, only HealthAsync, "
-                    + "SignInWithPasswordAsync, SignInWithOnlyWorlds and CompleteSignInAsync work (and OWJoin's PreviewAsync "
+                    + "SignInWithPasswordAsync, SignInWithOnlyWorlds, CompleteSignInAsync and SignInForGameAsync work (and OWJoin's PreviewAsync "
                     + $"and RedeemAsync, which take no client), and {WorldReads} with World set. Nothing was sent.");
             }
 

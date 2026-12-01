@@ -96,6 +96,65 @@ var client = new OWClient(new OWClientConfig { ApiKey = joined.Key, Transport = 
 
 `OWJoin.PreviewAsync(code, transport)` says who invites, to which world, without spending the code.
 
+## Signing a player in
+
+A desktop game can let its player sign in with OnlyWorlds and read their own worlds: the game opens the player's
+browser on onlyworlds.com, the player presses Continue, and the game gets a token that reads their worlds and nothing
+else, for 30 days. No key or PIN is pasted.
+
+**Open the browser only when the player presses your Sign in button**, never at start-up, on a timer or after an error.
+The page on onlyworlds.com cannot tell which game is asking, so it tells the player to press Cancel if they did not
+just start signing in themselves; a game that opens it unasked teaches them to press Continue anyway.
+
+```csharp
+var client = new OWClient(new OWClientConfig { Transport = new UnityWebRequestTransport() });
+var cancel = new CancellationTokenSource();          // a Cancel button calls cancel.Cancel()
+
+try
+{
+    var signedIn = await client.SignInForGameAsync(new OWGameSignInOptions
+    {
+        // Shown before the browser opens: the address to open by hand if no browser appears.
+        OnListening = url => ShowAddress(url),
+    }, cancel.Token);
+
+    ShowSignedIn(signedIn.Account.Username);           // the name to show; never call /account with this token
+    SaveCredential(signedIn.Token, signedIn.TokenId, signedIn.ExpiresAt);
+}
+catch (OWSignInError e) when (e.Reason == OWSignInReason.Cancelled)
+{
+    ShowLine("Sign-in cancelled. Nothing was shared.");
+}
+catch (OWSignInError e)
+{
+    ShowLine(e.Message);                               // timed_out, stopped, offline, rate_limited, ...
+}
+```
+
+Then read with the token like any account token: `ListAccountWorldsAsync()` lists the player's worlds, and a client
+with `World = <id>` reads that world (`GetWorldAsync`, `ListAsync`, `ListAllAsync`, `GetAsync`). The token writes
+nothing: a game that writes uses a key the player gives it, or an invite (`OWJoin`).
+
+- **Keep the token between runs** where you keep a credential (the SDK keeps none), and before using a kept one check
+  `IsExpired(DateTimeOffset.UtcNow)`: past it, show the Sign in button again. There is no refresh.
+- **A token that has ended or was revoked while the game runs** answers `OWApiError.NeedsSignIn`: keep what you already
+  read, show "Your OnlyWorlds sign-in has ended" and the Sign in button. Never open the browser for the player.
+- **Sign out revokes the token**, or every sign-in leaves a row named "A game" on the player's account page:
+  ```csharp
+  var signedInClient = new OWClient(new OWClientConfig { ApiKey = token, Transport = new UnityWebRequestTransport() });
+  await signedInClient.RevokeAccountTokenAsync(tokenId);
+  ```
+- **Run In Background** is switched on while the sign-in waits and put back after: the player is in the browser when
+  the return arrives, and a player that pauses in the background would hold the exchange past the 60 seconds its code
+  lives.
+- It listens on `127.0.0.1` only, on a port the system picks. `Application.OpenURL` cannot report a failure; pass
+  `OpenUrl` (a `Func<string, bool>`) for a launcher that can, and `OnBrowserFailed` hears it while the sign-in keeps
+  waiting.
+- **Desktop players and the Editor only.** WebGL, Android and iOS answer `no_listener` at once: a web game signs in
+  through the TypeScript SDK in its page.
+
+The Sign In sample (Package Manager → OnlyWorlds SDK → Samples) is a whole sign-in and sign-out on one screen.
+
 ## What's in it
 
 | Part | Assembly | What it does |
