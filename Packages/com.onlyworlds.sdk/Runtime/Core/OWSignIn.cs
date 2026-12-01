@@ -185,6 +185,9 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>How long that refusal waits for its one revoke before it fails anyway.</summary>
         internal TimeSpan RevokeDeadline = TimeSpan.FromSeconds(10);
+
+        /// <summary>The read-only refusal, once the completion has decided it: a stop during its revoke ends as it.</summary>
+        internal OWSignInError Refused;
     }
 
     /// <summary>

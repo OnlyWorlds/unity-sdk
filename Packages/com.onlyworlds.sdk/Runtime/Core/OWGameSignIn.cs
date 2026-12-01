@@ -138,15 +138,22 @@ namespace OnlyWorlds.Sdk
                 // 6. Wait for the right request, the timeout or the game's stop.
                 var url = await listener.WaitAsync(options.Timeout, ct).ConfigureAwait(OWAwait.OnCaller);
 
-                // 7, 8. Claimed: complete at once (keel's code lives 60 s), exactly once.
-                try
+                // 7, 8. Claimed: complete at once (keel's code lives 60 s), exactly once. The claim has cleared the
+                // timer. A stop does not cancel the exchange: keel may be minting a token when the stop lands, and that
+                // token must be ended, not dropped. The stop still ends the sign-in at once.
+                async Task<OWSignInResult> Complete() =>
+                    await client.CompleteSignInAsync(begun, url, CancellationToken.None).ConfigureAwait(OWAwait.OnCaller);
+
+                var exchange = Complete();
+                var stop = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using (ct.Register(() => stop.TrySetResult(true)))
                 {
-                    return await client.CompleteSignInAsync(begun, url, ct).ConfigureAwait(OWAwait.OnCaller);
+                    if (await Task.WhenAny(exchange, stop.Task).ConfigureAwait(OWAwait.OnCaller) == exchange)
+                        return await exchange.ConfigureAwait(OWAwait.OnCaller);
                 }
-                catch (OperationCanceledException)
-                {
-                    throw Stopped();
-                }
+
+                client.RevokeLateAnswer(exchange, begun.RevokeDeadline);
+                throw begun.Refused ?? Stopped();
             }
             finally
             {

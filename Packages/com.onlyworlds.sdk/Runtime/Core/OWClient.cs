@@ -2922,62 +2922,92 @@ namespace OnlyWorlds.Sdk
 
             // The games' sign-in takes only a read-only token (SignInForGameAsync).
             if (pending.RequireReadOnly && result.Scope != OWSignIn.ReadScope)
-                await RefuseNotReadOnlyAsync(result, pending.RevokeDeadline, ct).ConfigureAwait(OWAwait.OnCaller);
+                await RefuseNotReadOnlyAsync(pending, result, ct).ConfigureAwait(OWAwait.OnCaller);
             return result;
         }
 
         /// <summary>
-        /// An answer the games' sign-in may not take: one request to end that token (DELETE /account/tokens/{id}, the
-        /// token as its own Bearer, no retry, bounded by <paramref name="deadline"/>), whatever it answers, then
-        /// <see cref="OWSignInReason.NotReadOnly"/>. Nothing of the token, the answer or the revoke's reply escapes. Sent
-        /// on the transport, not through <see cref="RevokeAccountTokenAsync"/>, so an answer whose token is malformed is
-        /// still ended by its id.
+        /// An answer the games' sign-in may not take: one request to end that token (<see cref="RevokeQuietlyAsync"/>),
+        /// whatever it answers, then <see cref="OWSignInReason.NotReadOnly"/>. The refusal is kept on
+        /// <paramref name="pending"/> before the revoke goes, so a game's stop during it still ends as this refusal.
         /// </summary>
-        private async Task RefuseNotReadOnlyAsync(OWSignInResult result, TimeSpan deadline, CancellationToken ct)
+        private async Task RefuseNotReadOnlyAsync(OWSignInBegun pending, OWSignInResult result, CancellationToken ct)
         {
-            // An id that is no path segment is never sent, and the words then say the game could not end the token.
-            string url = null;
+            var url = RevokeUrl(result.TokenId);
+            var refusal = new OWSignInError(OWSignInReason.NotReadOnly,
+                "OnlyWorlds answered a sign-in that is not read-only. The game did not take it "
+                + (url != null ? "and asked OnlyWorlds to end it." : "and could not end it: it can be ended on your account page."));
+            pending.Refused = refusal;
+            if (url != null) await RevokeQuietlyAsync(url, result.Token, pending.RevokeDeadline, ct).ConfigureAwait(OWAwait.OnCaller);
+            throw refusal;
+        }
+
+        /// <summary>
+        /// A games' sign-in stopped while its exchange was in flight: when keel's late answer carries a token and its id,
+        /// that token is ended (one revoke, the token as its own Bearer, read back by no one); any other end of the
+        /// exchange is observed and dropped.
+        /// </summary>
+        internal void RevokeLateAnswer(Task<OWSignInResult> exchange, TimeSpan deadline)
+        {
+            exchange.ContinueWith(t =>
+            {
+                if (t.Status != TaskStatus.RanToCompletion)
+                {
+                    _ = t.Exception;
+                    return;
+                }
+
+                var url = RevokeUrl(t.Result.TokenId);
+                if (url != null) _ = RevokeQuietlyAsync(url, t.Result.Token, deadline, CancellationToken.None);
+            }, TaskContinuationOptions.ExecuteSynchronously);
+        }
+
+        /// <summary>DELETE /account/tokens/{id}'s address, or null for no id or an id that is no path segment (never sent).</summary>
+        private string RevokeUrl(string tokenId)
+        {
+            if (string.IsNullOrEmpty(tokenId)) return null;
             try
             {
-                if (!string.IsNullOrEmpty(result.TokenId)) url = BaseUrl + "/account/tokens/" + Seg("tokenId", result.TokenId);
+                return BaseUrl + "/account/tokens/" + Seg("tokenId", tokenId);
             }
             catch (ArgumentException)
             {
-                url = null;
+                return null;
             }
+        }
 
-            var asked = url != null;
-            if (asked)
+        /// <summary>
+        /// One request to end a token (DELETE /account/tokens/{id}, the token as its own Bearer, no retry), waited for at
+        /// most <paramref name="deadline"/> or until <paramref name="ct"/>; its answer is not read and every failure is
+        /// dropped. Sent on the transport, not through <see cref="RevokeAccountTokenAsync"/>, so a malformed token is
+        /// still ended by its id and nothing of it reaches an exception.
+        /// </summary>
+        private async Task RevokeQuietlyAsync(string url, string token, TimeSpan deadline, CancellationToken ct)
+        {
+            var cut = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            try
             {
-                var cut = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                try
+                cut.CancelAfter(deadline);
+                var send = _transport.SendAsync(new OWRequest
                 {
-                    cut.CancelAfter(deadline);
-                    var send = _transport.SendAsync(new OWRequest
-                    {
-                        Method = "DELETE",
-                        Url = url,
-                        Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + result.Token },
-                    }, cut.Token);
+                    Method = "DELETE",
+                    Url = url,
+                    Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + token },
+                }, cut.Token);
 
-                    // Its failure, whenever it comes, is observed here and dropped.
-                    _ = send.ContinueWith(x => x.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-                    await Task.WhenAny(send, Task.Delay(System.Threading.Timeout.Infinite, cut.Token)).ConfigureAwait(OWAwait.OnCaller);
-                }
-                catch (Exception)
-                {
-                    // Swallowed on purpose: the outcome is not_read_only whatever the revoke did.
-                }
-                finally
-                {
-                    cut.Cancel();
-                    cut.Dispose();
-                }
+                // Its failure, whenever it comes, is observed here and dropped.
+                _ = send.ContinueWith(x => x.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+                await Task.WhenAny(send, Task.Delay(System.Threading.Timeout.Infinite, cut.Token)).ConfigureAwait(OWAwait.OnCaller);
             }
-
-            throw new OWSignInError(OWSignInReason.NotReadOnly,
-                "OnlyWorlds answered a sign-in that is not read-only. The game did not take it "
-                + (asked ? "and asked OnlyWorlds to end it." : "and could not end it: it can be ended on your account page."));
+            catch (Exception)
+            {
+                // Swallowed on purpose: whatever the revoke did changes no outcome.
+            }
+            finally
+            {
+                cut.Cancel();
+                cut.Dispose();
+            }
         }
 
         /// <summary>The longest list of AI uses one AI door token names (keel's <c>USES_MAX</c>).</summary>
