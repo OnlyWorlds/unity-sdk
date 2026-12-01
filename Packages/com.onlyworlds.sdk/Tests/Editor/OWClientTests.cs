@@ -1025,6 +1025,36 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsEmpty(older.CharterSkillElements);
         }
 
+        // The TypeScript SDK's OwFrontDoor.charter_text and charter_text_more (keel's front door of 2026-12-01): the
+        // Charter's own text, cut to its first 20,000 code points, and whether it was cut; "" and false for an empty
+        // description; both null where charter is, and on a keel from before them. Kills: either key unmapped or
+        // misspelt, the text trimmed or its line break rewritten, a cut read as whole, or null read as "" or false.
+        [Test]
+        public void Me_CarriesTheChartersOwnText_AndWhetherItWasCut_NullWhereCharterIs()
+        {
+            OWFrontDoor Door(string tail) => OWFrontDoor.Of(JObject.Parse(
+                @"{""front_door"":{""sponsor"":null,""sponsor_character"":null,""my_character"":null,""charter"":""law-1"",""charter_skill"":[]"
+                + tail + "}}"));
+
+            var whole = Door(@",""charter_text"":""Be kind to the harbour.\nAsk before you burn a ship."",""charter_text_more"":false");
+            Assert.AreEqual("Be kind to the harbour.\nAsk before you burn a ship.", whole.CharterText, "as served, its line break kept");
+            Assert.AreEqual(false, whole.CharterTextMore);
+
+            var cut = Door(@",""charter_text"":""The first part"",""charter_text_more"":true");
+            Assert.AreEqual(("The first part", (bool?)true), (cut.CharterText, cut.CharterTextMore), "cut: the rest is read from the Law");
+
+            var empty = Door(@",""charter_text"":"""",""charter_text_more"":false");
+            Assert.AreEqual(("", (bool?)false), (empty.CharterText, empty.CharterTextMore), "an empty description is \"\", never null");
+
+            var none = OWFrontDoor.Of(JObject.Parse(
+                @"{""front_door"":{""sponsor"":null,""sponsor_character"":null,""my_character"":null,""charter"":null,""charter_skill"":[],
+                    ""charter_text"":null,""charter_text_more"":null}}"));
+            Assert.AreEqual(((string)null, (bool?)null), (none.CharterText, none.CharterTextMore), "null where charter is");
+
+            var older = Door("");
+            Assert.AreEqual(((string)null, (bool?)null), (older.CharterText, older.CharterTextMore), "a keel from before them");
+        }
+
         // -- Errors -----------------------------------------------------------
 
         // -- The reading aids beside it -------------------------------------

@@ -14,6 +14,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   it is an `InvalidOperationException`, and nothing is sent; a world key sends as before, with no `world`. `OWSync`
   follows, as it reads through `ChangesAsync`. Keep a cursor per world and per signed-in person. Parity with the
   TypeScript SDK 4.229.0, its test vector ported.
+- **The front door carries the Charter's own text.** `OWFrontDoor.CharterText` and `CharterTextMore`, on `GET /me`
+  (`OWFrontDoor.Of`) and an AI's join answer (`OWJoined.FrontDoor`): the Charter's description as reading the Law
+  serves it to that key, cut to its first 20,000 code points, and true when it was cut (read the rest from the Law).
+  `""` and false for an empty description; both null where `Charter` is, and from a server that does not send them.
+  Parity with the TypeScript SDK's `OwFrontDoor` (after 4.228.1), its keys held to the server's document.
 
 ### Fixed
 
