@@ -134,8 +134,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.IsEmpty(await Make(t).ListAccountWorldsAsync(), "no data: no rows");
         }
 
-        // A token given to a client that registered itself is served the rows with no keys field at all (keel D296,
-        // Keel #2517): the field is optional in keel's document. The row reads whole, and Keys is null, not empty.
+        // A token given to a client that registered itself is served the rows with no keys field at all: the field is
+        // optional in keel's document. The row reads whole, and Keys is null, not empty.
         [Test]
         public async Task ListAccountWorlds_ARowWithNoKeysField_ReadsWhole_WithKeysNull()
         {
