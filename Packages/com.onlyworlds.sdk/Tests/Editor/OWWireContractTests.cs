@@ -762,6 +762,19 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void TheSeatsTalk_IsTheObjectKeelDocuments()
+        {
+            // The fixture lists a list row's keys one level down, so a seat's talk stops at data[].talk (OWSeat reads it, by
+            // the list-row check above). Its keys are held to keel's document at 71b2f8607fc3, the one this fixture reduces:
+            // SeatTalk, read off it by hand 2026-12-02, requires talk_with, ends_at and ended, as the TypeScript SDK's
+            // OwSeatTalk (4.231.0) types them. When the fixture reaches them, this fails: check OWSeatTalk against it then.
+            var rows = Wire["paths"]["/api/v2/account/worlds/{world_id}/seats"]["GET"]["response"].Values<string>().ToList();
+            Assert.That(rows, Does.Contain("data[].talk").And.Not.Contains("data[].talk.talk_with"),
+                "the fixture names a seat's talk's keys now: check OWSeatTalk against them");
+            CollectionAssert.AreEquivalent(new[] { "talk_with", "ends_at", "ended" }, MappedKeys(typeof(OWSeatTalk)));
+        }
+
+        [Test]
         public void TheSignInService_IsWhatKeelLeavesUndocumented_AndTheTokenMintsBody_IsTheName()
         {
             // The password sign-in's first and last requests go to allauth's app API under the base URL, which keel's

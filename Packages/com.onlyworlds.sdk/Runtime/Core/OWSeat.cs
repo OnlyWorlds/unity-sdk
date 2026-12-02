@@ -76,6 +76,38 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         [JsonProperty("ends_at")]
         public string EndsAt;
+
+        /// <summary>
+        /// On the seat a talk address made (POST /account/worlds/{world_id}/talks): who it talks with, until when, and
+        /// whether it has ended; null on every other seat. The talk ends at its next answer when this seat is no longer as
+        /// the talk was made. The SDK has no call that makes a talk address.
+        /// </summary>
+        [JsonProperty("talk")]
+        public OWSeatTalk Talk;
+    }
+
+    /// <summary>
+    /// A seat's <see cref="OWSeat.Talk"/> (keel's <c>SeatTalk</c>; npm's <c>OwSeatTalk</c>): the talk a talk address made
+    /// for it.
+    /// </summary>
+    [Serializable]
+    public class OWSeatTalk
+    {
+        /// <summary>The other side's seat: its membership id.</summary>
+        [JsonProperty("talk_with")]
+        public string TalkWith;
+
+        /// <summary>When the talk ends by time (ISO 8601, UTC, as served).</summary>
+        [JsonProperty("ends_at")]
+        public string EndsAt;
+
+        /// <summary>
+        /// True once the talk has ended: by time, by removal, or because something it stands on changed (the world opened
+        /// to public reading, a key made for this seat, either seat's role, Character or who answers for it, or its maker
+        /// no longer the owner or a co-builder). Its address then answers 410 for good.
+        /// </summary>
+        [JsonProperty("ended")]
+        public bool Ended;
     }
 
     /// <summary>

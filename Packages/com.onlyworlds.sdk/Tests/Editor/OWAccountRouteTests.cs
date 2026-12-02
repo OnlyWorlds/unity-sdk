@@ -840,6 +840,28 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(("2026-12-08T19:00:00+00:00", (string)null, (string)null), (seats[0].EndsAt, seats[1].EndsAt, seats[2].EndsAt));
         }
 
+        // The TypeScript SDK's OwSeat.talk and OwSeatTalk (4.231.0): the seat a talk address made says who it talks with,
+        // until when and whether the talk has ended; null on every other seat, and absent from a server that does not send
+        // it. Kills: talk unmapped or misspelt, a key of the talk misread, or ended left at its default.
+        [Test]
+        public async Task ListSeats_ReadsASeatsTalk_NullOnEveryOtherSeat()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""data"":[{""id"":""s1"",""name"":""Scout"",""kind"":""agent"",""talk"":{""talk_with"":""s9"","
+                    + @"""ends_at"":""2026-12-09T23:00:00+00:00"",""ended"":true}},"
+                    + @"{""id"":""s2"",""name"":""Tally"",""kind"":""agent"",""talk"":{""talk_with"":""s8"",""ends_at"":""2026-12-10T08:00:00+00:00"",""ended"":false}},"
+                    + @"{""id"":""s3"",""name"":""Plain"",""kind"":""agent"",""talk"":null},{""id"":""s4"",""name"":""Old"",""kind"":""agent""}]}",
+            };
+            var seats = await Make(t).ListSeatsAsync("w1");
+
+            Assert.IsNotNull(seats[0].Talk, "the talk a talk address made is read");
+            Assert.AreEqual(("s9", "2026-12-09T23:00:00+00:00", true), (seats[0].Talk.TalkWith, seats[0].Talk.EndsAt, seats[0].Talk.Ended));
+            Assert.AreEqual(("s8", "2026-12-10T08:00:00+00:00", false), (seats[1].Talk.TalkWith, seats[1].Talk.EndsAt, seats[1].Talk.Ended),
+                "both talks read, ended not left at its default");
+            Assert.AreEqual(((OWSeatTalk)null, (OWSeatTalk)null), (seats[2].Talk, seats[3].Talk), "null, and absent, read as no talk");
+        }
+
         // The TypeScript SDK's rekeySeat() (4.29.0): POST /account/worlds/{id}/seats/{seat_id}/key with no body, the
         // Bearer alone, answered as a created seat. Kills: the wrong path (the seat itself, which is the removal's), either
         // id unescaped, a body or a Content-Type sent (keel's document declares none), or the new key misread.

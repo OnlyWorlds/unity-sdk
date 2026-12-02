@@ -54,6 +54,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   `OWSeat.EndsAt` on `ListSeatsAsync`'s rows. `GetMeAsync` and `GetMembersAsync` hand on `ends_at` as served. A seat
   whose visit has ended reads active on the roster until the nightly run removes it: read `ends_at`. Parity with the
   TypeScript SDK 4.230.0, its test vector ported.
+- **A seat's talk.** `OWSeat.Talk` on `ListSeatsAsync`'s rows: on the seat a talk address made, who it talks with,
+  until when, and whether the talk has ended (`OWSeatTalk`: `TalkWith`, `EndsAt`, `Ended`); null on every other seat,
+  and from a server that does not send it. A talk address lets a world's owner or a co-builder open one conversation
+  between a visitor and one of their own AI seats for seven days; the SDK has no call that makes one. Parity with the
+  TypeScript SDK 4.231.0, its test vector ported.
 
 ### Changed
 
