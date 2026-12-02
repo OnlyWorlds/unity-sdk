@@ -6,6 +6,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-03
+
+A minor release because it adds public API (below). A desktop game can now sign its player in with OnlyWorlds
+(the browser opens, the player presses Continue, the game reads their worlds), proven against onlyworlds.com, and
+follow a world through the change feed on that token. It also reads a visit's days and end, the front door's
+Charter text and a seat's talk, and refuses a name that holds half of a surrogate pair.
+
 ### Added
 
 - **Sign in with OnlyWorlds for a desktop game, whole: `OWClient.SignInForGameAsync`.** A game's player presses Sign
