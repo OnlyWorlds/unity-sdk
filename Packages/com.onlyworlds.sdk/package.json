@@ -5,7 +5,7 @@
   "description": "OnlyWorlds for Unity: a world's characters, locations and laws as typed objects in your game. An API client, world folders and .owworld files on disk, C# models for all 22 element types, and a world cache you can browse in the Editor.",
   "unity": "6000.0",
   "license": "MIT",
-  "documentationUrl": "https://onlyworlds.github.io",
+  "documentationUrl": "https://docs.onlyworlds.com/docs/development/unity",
   "changelogUrl": "https://github.com/OnlyWorlds/unity-sdk/blob/main/Packages/com.onlyworlds.sdk/CHANGELOG.md",
   "licensesUrl": "https://github.com/OnlyWorlds/unity-sdk/blob/main/LICENSE",
   "homepage": "https://github.com/OnlyWorlds/unity-sdk#readme",

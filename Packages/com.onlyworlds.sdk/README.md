@@ -65,7 +65,7 @@ once, so copy it then.
 
 - **`ow_r_`** reads, with no PIN. This is the key to ship in a game.
 - **`ow_w_`** reads and writes. Writes also send a secret in `ApiPin`. For code, use an
-  [agent seat](https://onlyworlds.github.io/docs/development/agents): it has its own key and secret (`ow_s_…`),
+  [agent seat](https://docs.onlyworlds.com/docs/development/agents): it has its own key and secret (`ow_s_…`),
   works in one world, and the world's owner can remove it at any time. The account PIN works too, but it opens every
   world on the account.
 
@@ -338,7 +338,7 @@ network.
 
 ## More
 
-- [The Unity page](https://onlyworlds.github.io/docs/development/unity) and [games and engines](https://onlyworlds.github.io/docs/development/games) in the OnlyWorlds docs
+- [The Unity page](https://docs.onlyworlds.com/docs/development/unity) and [games and engines](https://docs.onlyworlds.com/docs/development/games) in the OnlyWorlds docs
 - [The OnlyWorlds standard](https://github.com/OnlyWorlds/OnlyWorlds)
 - Questions and bugs: [issues on this repository](https://github.com/OnlyWorlds/unity-sdk/issues), read and answered
   by its maintainer ([who writes it](https://github.com/OnlyWorlds/unity-sdk#readme))

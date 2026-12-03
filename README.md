@@ -24,7 +24,7 @@ account. The [CHANGELOG](Packages/com.onlyworlds.sdk/CHANGELOG.md) lists what ea
 package keeps to this while it is 0.x. A name that will go is marked deprecated first, saying since which release,
 what to use instead and the release it leaves in; it stays at least six months after that release and goes only in
 1.0. It is the same promise as on the docs'
-[Stability page](https://onlyworlds.github.io/docs/development/api/stability#the-standard-the-packages-and-this-site), and a check in CI
+[Stability page](https://docs.onlyworlds.com/docs/development/api/stability#the-standard-the-packages-and-this-site), and a check in CI
 holds the public names to it on every change; it reads names, not a call's parameters or what it does.
 
 ## Working on the SDK
