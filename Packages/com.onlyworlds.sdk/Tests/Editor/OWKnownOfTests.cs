@@ -388,7 +388,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             Status = status,
             ResponseBody = "{\"error\":{\"type\":\"invalid_request\",\"code\":\"" + code + "\",\"message\":\"" + code
-                           + "\",\"param\":\"" + param + "\",\"doc_url\":\"https://onlyworlds.github.io/api/errors#" + code + "\"}}",
+                           + "\",\"param\":\"" + param + "\",\"doc_url\":\"https://docs.onlyworlds.com/api/errors#" + code + "\"}}",
         };
 
         private static OWApiError Thrown(int status, string code, string param)

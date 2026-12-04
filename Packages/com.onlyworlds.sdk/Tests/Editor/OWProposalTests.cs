@@ -56,7 +56,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var body = new JObject
             {
                 ["error"] = new JObject { ["type"] = type, ["code"] = code, ["message"] = code, ["param"] = null,
-                    ["doc_url"] = "https://onlyworlds.github.io/api/errors#" + code },
+                    ["doc_url"] = "https://docs.onlyworlds.com/api/errors#" + code },
             };
             if (extra != null) foreach (var p in extra.Properties()) body[p.Name] = p.Value;
             return body.ToString();

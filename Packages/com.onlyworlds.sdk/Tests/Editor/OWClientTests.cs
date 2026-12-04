@@ -786,7 +786,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         private const string Fix412 = @"{""error"":{""type"":""invalid_request"",""code"":""precondition_failed"",
             ""message"":""The element has changed since change_seq 41 (now 44)."",""param"":""If-Match"",
-            ""doc_url"":""https://onlyworlds.github.io/api/errors/#precondition_failed""},
+            ""doc_url"":""https://docs.onlyworlds.com/api/errors/#precondition_failed""},
             ""current"":{""type"":""character"",""id"":""x"",""name"":""Theirs"",""change_seq"":44}}";
 
         [Test]
@@ -1162,7 +1162,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 Status = 422,
                 ResponseBody = @"{""error"":{""type"":""invalid_request"",""code"":""invalid_link"",
                     ""message"":""bad link"",""param"":""location"",
-                    ""doc_url"":""https://onlyworlds.github.io/api/errors#invalid_link""}}",
+                    ""doc_url"":""https://docs.onlyworlds.com/api/errors#invalid_link""}}",
             };
 
             var ex = Assert.ThrowsAsync<OWApiError>(async () =>
@@ -2501,7 +2501,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         // list cut to four names (npm 4.179.0's vector).
         private static JObject FieldsRefused() => JObject.Parse(@"{""error"":{""type"":""invalid_request"",""code"":""invalid_request"",
             ""message"":""Unknown fields in ?fields: story, hidden, narrator, nonsuch"",""param"":""fields"",
-            ""doc_url"":""https://onlyworlds.github.io/api/errors/#invalid_request"",
+            ""doc_url"":""https://docs.onlyworlds.com/api/errors/#invalid_request"",
             ""unknown_fields"":[""story"",""hidden"",""narrator"",""nonsuch""],
             ""types_with_field"":{""story"":[""narrative""],""narrator"":[""narrative""]},
             ""allowed_fields"":[""id"",""name"",""description"",""supertype""]}}");

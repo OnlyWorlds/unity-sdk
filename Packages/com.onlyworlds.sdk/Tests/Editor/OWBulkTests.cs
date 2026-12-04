@@ -55,7 +55,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                  ""error"":{""type"":""invalid_request"",""code"":""invalid_link"",
                             ""message"":""location references Location which does not exist"",
                             ""param"":""location"",
-                            ""doc_url"":""https://onlyworlds.github.io/api/errors#invalid_link""}}
+                            ""doc_url"":""https://docs.onlyworlds.com/api/errors#invalid_link""}}
             ]}";
 
         // -- Request shape ----------------------------------------------------

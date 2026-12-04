@@ -10,6 +10,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 - `AGENTS.md` in the package: for an AI working in a project that uses it, what the package is, how to try it with no account, where to read next and what not to invent. The README's docs links and `documentationUrl` now point at docs.onlyworlds.com.
 
+### Changed
+
+- The tests' error bodies carry each error's `doc_url` at docs.onlyworlds.com, as the API now serves it.
+
 ## [0.62.0] - 2026-12-03
 
 A minor release because it adds public API (below). A desktop game can now sign its player in with OnlyWorlds
