@@ -368,12 +368,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             var loop = new[]
             {
-                J("{'id': 'a', 'parent_narrative': 'b', 'created_at': '2026-10-26T09:00:00Z'}"),
-                J("{'id': 'b', 'parent_narrative': 'a', 'created_at': '2026-10-26T09:01:00Z'}"),
-                J("{'id': 'c', 'parent_narrative': 'a', 'created_at': '2026-10-26T09:02:00Z'}"),
+                J("{" + Msg + "'id': 'a', 'parent_narrative': 'b', 'created_at': '2026-10-26T09:00:00Z'}"),
+                J("{" + Msg + "'id': 'b', 'parent_narrative': 'a', 'created_at': '2026-10-26T09:01:00Z'}"),
+                J("{" + Msg + "'id': 'c', 'parent_narrative': 'a', 'created_at': '2026-10-26T09:02:00Z'}"),
             };
             CollectionAssert.IsEmpty(OWMessage.ThreadOf(loop, "r"));
             CollectionAssert.AreEqual(new[] { "a", "b", "c" }, IdList(OWMessage.ThreadOf(loop, "a")));
+
+            // Only messages are listed (serial 151): the same chain with no pair on its bodies is no thread at all.
+            var bare = new[]
+            {
+                J("{'id': 'a', 'parent_narrative': 'b', 'created_at': '2026-10-26T09:00:00Z'}"),
+                J("{'id': 'b', 'parent_narrative': 'a', 'created_at': '2026-10-26T09:01:00Z'}"),
+            };
+            CollectionAssert.IsEmpty(OWMessage.ThreadOf(bare, "a"));
         }
 
         [Test]

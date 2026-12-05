@@ -385,12 +385,13 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// The thread of a root message: every message whose chain of <c>parent_narrative</c> reaches the root, the root
-        /// included, in <c>created_at</c> order (equal times keep the list's order). A walk stops at an id it has
-        /// already visited, so a loop in the chain ends it; a parent not in the list ends the chain unless it is the root,
-        /// and so does a <c>parent_narrative</c> that is not a string id (a number, null, an object). A Note is in no
-        /// thread: it is never listed, though a chain walks through its <c>parent_narrative</c> like any other (a reply
-        /// to a Note that answers the root is in the thread).
+        /// The thread of a root: every message whose chain of <c>parent_narrative</c> reaches the root, and the root
+        /// itself only when it is a message (<see cref="IsMessage"/>), in <c>created_at</c> order (equal times keep the
+        /// list's order). Only messages are listed: the thread of a board entry is the messages under it, never the
+        /// entry, and a Note, a report or any other Narrative under the root is walked through (a chain climbs every
+        /// parent the list holds, whatever it is) and left out (serial 151). A walk stops at an id it has already
+        /// visited, so a loop in the chain ends it; a parent not in the list ends the chain unless it is the root, and so
+        /// does a <c>parent_narrative</c> that is not a string id (a number, null, an object).
         /// </summary>
         public static IReadOnlyList<JObject> ThreadOf(IEnumerable<JToken> messages, string rootId)
         {
@@ -420,7 +421,7 @@ namespace OnlyWorlds.Sdk
                 return false;
             }
 
-            return InCreatedOrder(listed.Where(m => !IsNote(m) && Reaches(m)));
+            return InCreatedOrder(listed.Where(m => IsMessage(m) && Reaches(m)));
         }
 
         /// <summary>

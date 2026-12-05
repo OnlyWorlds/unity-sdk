@@ -22,6 +22,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   field or type moved, so the generated models change only in their header lines. The serial rules what a line in a
   world's room hangs on: the test copies of the message, room and views fixtures follow the dist (the message
   fixture's two new thread cases and one addressed case; the room fixture's `hang_cases`, not read here yet).
+- **`OWMessage.ThreadOf` lists messages only**, as the message profile reads at serial 151: the root is in its own
+  thread only when it is a message, so the thread of a board entry is the messages under it, and a report or any other
+  Narrative under the root is walked through and left out (a Note already was). Parity with the published fixture of
+  schema-dist dist.151, its two new thread cases the vector, and with the TypeScript SDK 4.232.0.
 
 ## [0.62.0] - 2026-12-03
 
