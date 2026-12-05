@@ -18,6 +18,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   so on an element `OWOpeners.For` offers its world's link with the state "Opens the world" (on every element type,
   since it skips nothing). Eight rows, where there were seven (tools.json sha256 `0c8ac504…`), the same pin as the
   TypeScript SDK 4.231.3 and the Python package 0.160.3.
+- Schema pin to `v0.34.1-dist.151` (`dc3939a`); canonical 00.34.01 unchanged (`OWSchemaPin.DistSerial` 151). No
+  field or type moved, so the generated models change only in their header lines. The serial rules what a line in a
+  world's room hangs on: the test copies of the message, room and views fixtures follow the dist (the message
+  fixture's two new thread cases and one addressed case; the room fixture's `hang_cases`, not read here yet).
 
 ## [0.62.0] - 2026-12-03
 
