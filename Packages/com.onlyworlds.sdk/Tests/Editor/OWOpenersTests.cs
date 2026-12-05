@@ -382,7 +382,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var pin = new JObject { ["id"] = Element, ["type"] = "pin", ["name"] = "A pin" };
             var rows = OWOpeners.For(OWTools.All, OWOpeners.Element, World, "pin", Element, new OWOpenerSurface { Audience = OWOpenerSurface.Member },
                 new OWOpenersOptions { Element = pin });
-            CollectionAssert.AreEqual(new[] { OWOpeners.SiteId, "atlas", "lantern" }, rows.Select(r => r.Id).ToList());
+            // The Parlor (56f7b5c) skips nothing, so a Pin offers it too, as its world's link.
+            CollectionAssert.AreEqual(new[] { OWOpeners.SiteId, "atlas", "lantern", "parlor" }, rows.Select(r => r.Id).ToList());
         }
 
         [Test]
@@ -529,6 +530,42 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var location = new JObject { ["id"] = Element, ["type"] = "location", ["name"] = "A harbour" };
             Assert.IsTrue(OWOpeners.For(OWTools.All, OWOpeners.Element, World, "location", Element, member,
                 new OWOpenersOptions { Element = location }).Any(r => r.Id == "mapper"));
+        }
+
+        [Test]
+        public void TheBakedList_OffersTheParlor_OnAWorldWithAnAccount_AndOnAnElementAsTheWorld()
+        {
+            // The list at 56f7b5c: OnlyWorlds Parlor, a chat room inside a world. It has a world link and no element link,
+            // needs an account and opens no public world, so a public page names its need; on an element it is offered as
+            // its world's link that says so.
+            var parlor = OWTools.All.Single(t => t.Id == "parlor");
+            Assert.AreEqual("OnlyWorlds Parlor", parlor.Name);
+            Assert.AreEqual("https://parlor.onlyworlds.com", parlor.Url);
+            Assert.AreEqual("parlor", parlor.Client);
+            Assert.AreEqual(OWTool.Listed, parlor.Rung);
+            Assert.AreEqual("https://parlor.onlyworlds.com/#/w/{world}", parlor.Open.World);
+            Assert.IsNull(parlor.Open.Element, "no element link");
+            Assert.AreEqual(OWToolOpen.Account, parlor.Open.Needs);
+            CollectionAssert.IsEmpty(parlor.Open.ElementSkips);
+            Assert.IsNull(parlor.Open.ElementTypes);
+            Assert.IsFalse(parlor.Open.OpensPublic, "a public world still needs an account");
+
+            var worldHref = $"https://parlor.onlyworlds.com/#/w/{World}";
+            var member = new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true };
+            var visitor = new OWOpenerSurface { Audience = OWOpenerSurface.Public };
+            var mine = OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, member).Single(r => r.Id == "parlor");
+            Assert.AreEqual(worldHref, mine.Href);
+            Assert.IsNull(mine.State, "a member's world menu offers it live");
+            var theirs = OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, visitor).Single(r => r.Id == "parlor");
+            Assert.AreEqual(OWOpenerState.NeedsAnAccount, theirs.State, "the public's world menu names its need");
+            foreach (var type in OWElementTypes.Slugs)
+            {
+                var row = OWOpeners.For(OWTools.All, OWOpeners.Element, World, type, Element, member).Single(r => r.Id == "parlor");
+                Assert.AreEqual(worldHref, row.Href, type + ": the world's link");
+                Assert.AreEqual(OWOpenerState.OpensTheWorld, row.State, type);
+                var open = OWOpeners.For(OWTools.All, OWOpeners.Element, World, type, Element, visitor).Single(r => r.Id == "parlor");
+                Assert.AreEqual(OWOpenerState.NeedsAnAccount, open.State, "public: " + type);
+            }
         }
 
         [TestCase("[\"character\", \"character\"]")]

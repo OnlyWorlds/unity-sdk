@@ -13,6 +13,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 ### Changed
 
 - The tests' error bodies carry each error's `doc_url` at docs.onlyworlds.com, as the API now serves it.
+- **`OWTools` repinned at the tools list's `56f7b5c`: OnlyWorlds Parlor listed**, a chat room inside your world. It
+  opens a world and needs an account, so a public page's world menu says "Needs an account"; it has no element link,
+  so on an element `OWOpeners.For` offers its world's link with the state "Opens the world" (on every element type,
+  since it skips nothing). Eight rows, where there were seven (tools.json sha256 `0c8ac504…`), the same pin as the
+  TypeScript SDK 4.231.3 and the Python package 0.160.3.
 
 ## [0.62.0] - 2026-12-03
 
