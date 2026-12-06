@@ -16,13 +16,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   `ViewAs`. It reads as `ListAsync` does: a world key, or with `World` set an account token or no key on an open
   world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
 - **`OWElementTypes.IsOwnField(slug, key)`: whether a key in an element body is one of the world's own fields**, the
-  rule schema-dist states from serial 153: the base fields and the type's fields, each under the key it has in a body,
-  and any key with an extension prefix; never `world`, a key the server adds, or a mark, whatever its prefix. A tool
-  that shows or publishes an element's fields asks it of each key. Beside it, generated from the distribution's
-  `server_fields.json`: `ServerFields` (the nine keys the server adds), `Marks` (`hidden`, `known_of`,
-  `x_served_trimmed`) and `ExtensionPrefixes` (`x_`, `atlas_`, `shadow_`); and `SchemaBaseFieldNames`, the base
-  fields alone. `BaseFieldNames` is unchanged: the base fields and eight of the server's keys (all but `doors`).
-  Held to the distribution's 14 own-fields cases.
+  rule schema-dist states from serial 153: the fields the schema lists for the type, each under the key it has in a
+  body, and any key with an extension prefix, matched as written; never `world`, a key the server adds, or a mark
+  (`hidden`, `known_of`, `x_served_trimmed`), whatever its prefix. A type the schema does not know has only its
+  prefixed keys. A tool that shows or publishes an element's fields asks it of each key. Beside it, generated from
+  the distribution's `server_fields.json`: `ServerFields` (the nine keys the server adds) and `ExtensionPrefixes`
+  (`x_`, `atlas_`, `shadow_`). `BaseFieldNames` is unchanged: the base fields and eight of the server's keys (all but
+  `doors`). Held to the distribution's 14 own-fields cases. Parity with the TypeScript SDK 4.236.0 (`isOwnField`,
+  `SERVER_FIELDS`, `EXTENSION_PREFIXES`).
 - `AGENTS.md` in the package: for an AI working in a project that uses it, what the package is, how to try it with no account, where to read next and what not to invent. The README's docs links and `documentationUrl` now point at docs.onlyworlds.com.
 
 ### Changed

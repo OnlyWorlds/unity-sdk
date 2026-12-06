@@ -702,8 +702,6 @@
   "OnlyWorlds.Sdk.OWElementTypes.IsTextField": {},
   "OnlyWorlds.Sdk.OWElementTypes.LinkTarget": {},
   "OnlyWorlds.Sdk.OWElementTypes.LinkTargets": {},
-  "OnlyWorlds.Sdk.OWElementTypes.Marks": {},
-  "OnlyWorlds.Sdk.OWElementTypes.SchemaBaseFieldNames": {},
   "OnlyWorlds.Sdk.OWElementTypes.ServerFields": {},
   "OnlyWorlds.Sdk.OWElementTypes.SlugFor": {},
   "OnlyWorlds.Sdk.OWElementTypes.SlugFor`1": {},

@@ -87,13 +87,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void AnUnknownSlug_HasItsBaseFieldsAndExtensionKeysOnly()
+        public void AnUnknownSlug_HasOnlyItsPrefixedKeys()
         {
-            Assert.IsTrue(OWElementTypes.IsOwnField("spaceship", "name"));
-            Assert.IsTrue(OWElementTypes.IsOwnField("spaceship", "x_crew"));
-            Assert.IsFalse(OWElementTypes.IsOwnField("spaceship", "crew"));
-            Assert.IsFalse(OWElementTypes.IsOwnField(null, "physicality"));
-            Assert.IsTrue(OWElementTypes.IsOwnField("Character", "physicality"), "the slug without case");
+            var keys = new[] { "id", "name", "x_crew" };
+            CollectionAssert.AreEqual(new[] { "x_crew" }, keys.Where(k => OWElementTypes.IsOwnField("starship", k)).ToArray(),
+                "a type the schema does not know has only its prefixed keys, as the TypeScript SDK's isOwnField");
+            Assert.IsFalse(OWElementTypes.IsOwnField(null, "name"), "no slug");
+            Assert.IsFalse(OWElementTypes.IsOwnField("Character", "physicality"), "the slug as written");
+            Assert.IsTrue(OWElementTypes.IsOwnField("character", "physicality"));
             Assert.IsFalse(OWElementTypes.IsOwnField("character", null));
             Assert.IsFalse(OWElementTypes.IsOwnField("character", ""));
         }

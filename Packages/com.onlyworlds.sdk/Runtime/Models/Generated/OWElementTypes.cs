@@ -146,7 +146,7 @@ namespace OnlyWorlds.Sdk
         /// <c>codegen/generate_models.py</c> beside <see cref="OWElement"/>, never here.
         /// It sits next to the generated per-type lists so a caller can ask "does this
         /// model know this key?" in one place.
-        /// It mixes two lists: <see cref="SchemaBaseFieldNames"/> and eight of the nine
+        /// It mixes two lists: the base fields (<c>world</c> among them) and eight of the nine
         /// <see cref="ServerFields"/> (not <c>doors</c>). To ask whether a key is one of an element's own
         /// fields, use <see cref="IsOwnField"/>.
         /// </remarks>
@@ -161,8 +161,9 @@ namespace OnlyWorlds.Sdk
         /// The base fields every element has, as <c>schema.json</c>'s <c>base</c> lists them, and nothing else:
         /// <see cref="BaseFieldNames"/> without the server's keys. <c>world</c> is among them; it names the
         /// element's world, a served body does not carry it, and it is not one of the element's own fields.
+        /// Internal: <see cref="IsOwnField"/> and the tests read it.
         /// </summary>
-        public static readonly string[] SchemaBaseFieldNames =
+        internal static readonly string[] SchemaBaseFieldNames =
         {
             "id", "name", "description", "supertype", "subtype", "image_url",
             "world",
@@ -182,9 +183,10 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The marks the server sets on an element it serves (<c>server_fields.json</c>'s <c>marks</c>): a hidden
         /// element, a stub the reader knows of, the names served with ids left out. A reader shows them as marks;
-        /// none is a field of the world, whatever its prefix (<c>x_served_trimmed</c>).
+        /// none is a field of the world, whatever its prefix (<c>x_served_trimmed</c>). Internal, as the
+        /// TypeScript SDK keeps it: <see cref="IsOwnField"/> and the tests read it.
         /// </summary>
-        public static readonly string[] Marks =
+        internal static readonly string[] Marks =
         {
             "hidden", "known_of", "x_served_trimmed",
         };
@@ -205,24 +207,23 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// Own fields are the base fields and the type's fields, each under the key it has in a body (a Pin's
         /// generic link is <c>element_type</c> and <c>element_id</c>, never <c>element</c>), and any key that
-        /// starts with one of <see cref="ExtensionPrefixes"/>. Not fields: <c>world</c>, every key in
-        /// <see cref="ServerFields"/> or <see cref="Marks"/> whatever its prefix, and any other key, whether a
-        /// list names it or not (another type's field, a tool's folder key). A field is matched as written,
-        /// case included (<c>STR</c> on a Character, never <c>str</c>); the slug without case, as
-        /// <see cref="FieldNames"/> is. A slug that is not one of the 22 has its base fields and its
-        /// extension keys only. The rule is about keys: a field with an unset value is still a field.
+        /// starts with one of <see cref="ExtensionPrefixes"/>. Not fields: <c>world</c> (a field of no
+        /// element), every key in <see cref="ServerFields"/> or among the marks (<c>hidden</c>,
+        /// <c>known_of</c>, <c>x_served_trimmed</c>) whatever its prefix, and any other key, whether a list
+        /// names it or not (another type's field, a tool's folder key). The key and the slug are matched as
+        /// written, case included (<c>STR</c> on a Character, never <c>str</c>). A slug that is not one of
+        /// <see cref="Slugs"/> has only its prefixed keys. The rule is about keys: a field with an unset
+        /// value is still a field. The TypeScript SDK's <c>isOwnField</c>.
         /// </remarks>
         public static bool IsOwnField(string slug, string key)
         {
             if (string.IsNullOrEmpty(key)) return false;
             if (Array.IndexOf(ServerFields, key) >= 0 || Array.IndexOf(Marks, key) >= 0) return false;
-            if (key == "world") return false;
             foreach (var prefix in ExtensionPrefixes)
                 if (key.StartsWith(prefix, StringComparison.Ordinal)) return true;
-            if (Array.IndexOf(SchemaBaseFieldNames, key) >= 0) return true;
-            return !string.IsNullOrEmpty(slug)
-                && FieldNames.TryGetValue(slug, out var own)
-                && Array.IndexOf(own, key) >= 0;
+            if (string.IsNullOrEmpty(slug) || Array.IndexOf(Slugs, slug) < 0) return false;
+            if (key == "world") return false;
+            return Array.IndexOf(SchemaBaseFieldNames, key) >= 0 || Array.IndexOf(FieldNames[slug], key) >= 0;
         }
 
         /// <summary>
