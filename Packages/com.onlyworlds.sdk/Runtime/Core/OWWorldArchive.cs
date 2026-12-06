@@ -403,7 +403,7 @@ namespace OnlyWorlds.Sdk
         /// <param name="includePrivateRecords">As the overload above.</param>
         /// <param name="includeHidden">
         /// Carry element files marked hidden (folder spec §4.8). On by default in every overload: a world file is a copy,
-        /// as keel's own download keeps an owner's hidden elements, and a file is also how a person moves or backs up their
+        /// as the server's own download keeps an owner's hidden elements, and a file is also how a person moves or backs up their
         /// own world. A tool that makes the file to hand to someone else passes <c>false</c>, and then nothing under
         /// <c>elements/</c> or the legacy <c>spatial/</c> travels but a file the folder reader serves as an element with
         /// no mark. A served element carrying a mark or a doubt (<see cref="OWPayload.IsHidden"/>) is left out whole and

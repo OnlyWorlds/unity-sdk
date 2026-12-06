@@ -2,7 +2,7 @@
 // with the mark x_room_of (schema-dist profiles/room.md, serial 45; "trimmed and without regard to case" defined once
 // at serial 47; the ninth pair, relation/Take, at serial 66; the tenth, narrative/Report, at serial 112, the report
 // profile's; a talk on an Object or a Construct, the lines that name it, at serial 135). The reading aids beside them (the charter, its guide and its domains, by their pair and the mark
-// x_charter_of) at serial 82: room.md's "Not in the room" line and the lens profile's rule 4. Both marks are read by one rule, keel's: present and not null, a string only when something is left after
+// x_charter_of) at serial 82: room.md's "Not in the room" line and the lens profile's rule 4. Both marks are read by one rule, the server's: present and not null, a string only when something is left after
 // trimming White_Space (x_charter_of since isCharterElement, 4.98.0; x_room_of since serial 83's ruling).
 //
 // Ported from @onlyworlds/sdk src/room.ts (4.55.0, ca15043; the trim of 4.57.2), isRoomElement. The conformance

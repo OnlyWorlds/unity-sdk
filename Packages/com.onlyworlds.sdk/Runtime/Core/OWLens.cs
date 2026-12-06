@@ -4,7 +4,7 @@
 // reading aids, changed_within and a stub lens read as nothing at serial 82).
 //
 // Written from the profile and its conformance fixture, profiles/lens.fixture.json, which is this file's own test
-// (OWLensTests); keel's reference reader replays the same cases. The packages' reader is resolveLens(world, lens,
+// (OWLensTests); the server's reference reader replays the same cases. The packages' reader is resolveLens(world, lens,
 // reader) (the Python package's resolve_lens): here OWLens.Resolve. It leans on what the SDK already reads: the room
 // profile's pairs and trim (OWRoom, OWProfileText), the hidden and proposed marks (OWPayload), the message profile's
 // read mark, unread rule and verified sender (OWMessage), the generated models' link fields in the schema's order, and
@@ -151,7 +151,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// A contributor: the world less the hidden and the proposed, plus the hidden elements it made, given in
-        /// <paramref name="whole"/> (keel serves a contributor its own hidden creations whole).
+        /// <paramref name="whole"/> (the server serves a contributor its own hidden creations whole).
         /// </summary>
         public static OWLensReader Contributor(string character = null, IEnumerable<string> whole = null) =>
             new OWLensReader(OWLensRung.Contributor, character, whole, null, false);
@@ -392,7 +392,7 @@ namespace OnlyWorlds.Sdk
         private static readonly string[] MailValues = { "unread_full_read_titles", "all", "none" };
 
         /// <summary>
-        /// The keys every known-of stub keeps, beside its type's public fields (<see cref="StubPublicFields"/>): keel's
+        /// The keys every known-of stub keeps, beside its type's public fields (<see cref="StubPublicFields"/>): the server's
         /// base (<c>KNOWN_OF_BASE</c>). Every other field a stub serves at its unset value.
         /// </summary>
         private static readonly string[] StubKeys =
@@ -400,12 +400,12 @@ namespace OnlyWorlds.Sdk
             "type", "id", "name", "description", "supertype", "subtype", "image_url", "created_at", "updated_at", "change_seq",
         };
 
-        /// <summary>The server's hands, which a known-of stub serves as null (keel's <c>_known_of_value</c>).</summary>
+        /// <summary>The server's hands, which a known-of stub serves as null (the server's <c>_known_of_value</c>).</summary>
         private static readonly string[] Hands = { "created_by", "changed_by", "changed_via", "changed_client" };
 
         /// <summary>
         /// Each type's public fields, the ones the platform shows on a known-of element: the presentation sidecar's
-        /// <c>types.&lt;type&gt;.public</c> (<c>Runtime/Resources/ow-presentation.json</c>, keel's field tag). A type not
+        /// <c>types.&lt;type&gt;.public</c> (<c>Runtime/Resources/ow-presentation.json</c>, the server's field tag). A type not
         /// named has none. OWLensParityTests holds this table to the sidecar.
         /// </summary>
         private static readonly Dictionary<string, string[]> PublicFields = new Dictionary<string, string[]>
@@ -415,7 +415,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The fields a known-of stub of this type keeps beside <see cref="StubKeys"/>: its public fields, a public link
-        /// among them as the reader is served it (keel's <c>KNOWN_OF_KEEPS</c>; the profile's ruling 7).
+        /// among them as the reader is served it (the server's <c>KNOWN_OF_KEEPS</c>; the profile's ruling 7).
         /// </summary>
         internal static IReadOnlyList<string> StubPublicFields(string type)
         {
@@ -497,7 +497,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <param name="membership">
         /// The membership's chosen lens ids; null when there is no membership (a folder world), and then the Character's
-        /// <see cref="UsesField"/> is read. A keel membership that never chose is not this reading's case: keel starts that
+        /// <see cref="UsesField"/> is read. A server membership that never chose is not this reading's case: the server starts that
         /// seat with its Titles' lenses and never reads <see cref="UsesField"/> (the lens profile, serial 112).
         /// </param>
         /// <param name="characterUses">The Character's <see cref="UsesField"/>; null when absent.</param>
@@ -637,7 +637,7 @@ namespace OnlyWorlds.Sdk
             var cut = part.Cut;
             Anchors(view, lens, out var anchors, out var children, out var unseen);
             part.Anchors.UnionWith(anchors);
-            // Every anchor the reader cannot see is counted, a lens's own id under a field of another type among them (keel
+            // Every anchor the reader cannot see is counted, a lens's own id under a field of another type among them (the server
             // keys an anchor by its field's type, so that is no lens of the reading; the profile's ruling 3).
             if (view.OwnerCounts)
             {
@@ -673,7 +673,7 @@ namespace OnlyWorlds.Sdk
                 known.UnionWith(visited);
                 known.UnionWith(unseen);
                 // A child not yet entered is not excluded from this lens's hop: one the hop reaches is kept (or cut) as an
-                // element, then entered as a child all the same (keel's known set).
+                // element, then entered as a child all the same (the server's known set).
                 var frontier = read.Where(i => HopsOut(view, i, r, reading.AsOf)).ToList();
                 var reached = new List<string>();
                 for (var depth = 1; depth <= r.Depth; depth++)
@@ -684,7 +684,7 @@ namespace OnlyWorlds.Sdk
                     {
                         foreach (var i in ring)
                         {
-                            // A room element or a reading aid that types would not keep is not counted (keel's reader).
+                            // A room element or a reading aid that types would not keep is not counted (the server's reader).
                             if (!view.StandsApart(i) || Admitted(view, i, r)) SetDefault(cut, i, OWLensCut.HopsNotServed);
                         }
                     }
@@ -1093,7 +1093,7 @@ namespace OnlyWorlds.Sdk
             public readonly HashSet<string> Proposed = new HashSet<string>();
 
             /// <summary>
-            /// The ids a served body keeps a link or a note to, as keel's <c>scoped</c> answers them (the visibility
+            /// The ids a served body keeps a link or a note to, as the server's <c>scoped</c> answers them (the visibility
             /// module): the reader's view and, but for the public reader, what is proposed in it. A proposed element is
             /// never kept, hopped to or counted, yet a contributor and a guest are served the links to it.
             /// </summary>
@@ -1172,7 +1172,7 @@ namespace OnlyWorlds.Sdk
                     }
 
                     // The review profile's rule for a reader that hands a world on: a mark or a doubt, any value but null or an empty one (serial 87).
-                    // Keel's public rung alone leaves it out of what a body links to (without_proposed).
+                    // The server's public rung alone leaves it out of what a body links to (without_proposed).
                     var proposed = OWPayload.IsProposedOrInDoubt(e);
                     if ((whole || knownOf) && !(proposed && reader.Rung == OWLensRung.Public)) Scoped.Add(id);
                     if (proposed)
@@ -1252,7 +1252,7 @@ namespace OnlyWorlds.Sdk
             /// <summary>
             /// Every id the element's own body links to, in the schema's field order (each field's list in order). A link
             /// reaches only an element of its field's target type, and the generic pair only when its <c>element_type</c>
-            /// is one of the 22 slugs as stored (<see cref="PairType"/>; the profile's rulings 1 and 2, keel's reading): a
+            /// is one of the 22 slugs as stored (<see cref="PairType"/>; the profile's rulings 1 and 2, the server's reading): a
             /// wrongly typed id, or one no element holds, is no link.
             /// </summary>
             public List<string> LinksOf(string i)
@@ -1303,7 +1303,7 @@ namespace OnlyWorlds.Sdk
             }
 
             /// <summary>
-            /// The body this reader is served, a copy, as keel serves it (<c>elements/serialize.py</c>, the visibility
+            /// The body this reader is served, a copy, as the server serves it (<c>elements/serialize.py</c>, the visibility
             /// module's <c>redact</c>): the owner's body as stored; for any other reader, the whole body trimmed
             /// (<see cref="Trim"/>); a known-of element as its stub (<see cref="ToKnownOf"/>); the hidden mark as
             /// <c>hidden: true</c>, so a <c>full</c> row of a hidden element carries it for a reader who sees it.
@@ -1312,10 +1312,10 @@ namespace OnlyWorlds.Sdk
             {
                 var body = (JObject)Els[i].DeepClone();
                 // x_served_trimmed is the server's key, never a stored one: a body that stores it serves none of it, to
-                // any reader (keel pops it before the trim). Only a key's served bodies carry the server's own mark.
+                // any reader (the server pops it before the trim). Only a key's served bodies carry the server's own mark.
                 if (Rung != OWLensRung.Served) body.Remove(OWMessage.ServedTrimmedKey);
                 // A keeper (the owner reading as itself, or a co-builder) is served what is stored, a link to a
-                // proposed element too: nothing is trimmed and nothing marked (keel's reader with no view). The owner
+                // proposed element too: nothing is trimmed and nothing marked (the server's reader with no view). The owner
                 // reading as another reader gets theirs.
                 if (Rung != OWLensRung.Owner && Rung != OWLensRung.CoBuilder) Trim(body, TypeOf(i));
                 var served = KnownOf.Contains(i) ? ToKnownOf(body, TypeOf(i)) : body;
@@ -1328,7 +1328,7 @@ namespace OnlyWorlds.Sdk
             }
 
             /// <summary>
-            /// A served body as its known-of stub (keel's <c>known_of</c>, the visibility module; the profile's ruling 7):
+            /// A served body as its known-of stub (the server's <c>known_of</c>, the visibility module; the profile's ruling 7):
             /// <see cref="StubKeys"/> and the type's public fields kept (a public link as the trim left it), every other
             /// field at its unset value (a scalar string <c>""</c>, a number or a single link null, a list <c>[]</c>, the
             /// generic pair <c>""</c> and null, the server's hands null), every other key dropped (an extension, the
@@ -1357,7 +1357,7 @@ namespace OnlyWorlds.Sdk
 
             /// <summary>
             /// True when a link to <paramref name="id"/> stays in a served body: it is in the reader's
-            /// <see cref="Scoped"/> and of the field's <paramref name="target"/> type (keel asks per target type; null for
+            /// <see cref="Scoped"/> and of the field's <paramref name="target"/> type (the server asks per target type; null for
             /// no target). A hop does not read this: it follows the link as stored.
             /// </summary>
             internal bool ServedAs(string id, string target) =>
@@ -1584,7 +1584,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The type a body's generic pair names: its <c>element_type</c> when that is one of the 22 slugs exactly as stored,
-        /// nothing trimmed or folded (keel's <c>et in _TYPES</c>; the profile's owner, ahead of its next serial); null
+        /// nothing trimmed or folded (the server's <c>et in _TYPES</c>; the profile's owner, ahead of its next serial); null
         /// otherwise, so a stored <c>"Character"</c> or <c>" character "</c> names no type and links nothing.
         /// </summary>
         private static string PairType(JObject body) =>

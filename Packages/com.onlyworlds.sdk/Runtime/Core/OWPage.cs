@@ -83,7 +83,7 @@ namespace OnlyWorlds.Sdk
         /// and an empty value lists the rows with none (<c>parent_location=</c>). The Pin list also takes
         /// <c>{"element": id}</c> (served since 2026-11-12): the Pins that place that element, of any type, so
         /// <c>Filter = {"element": id}</c> with <see cref="Expand"/> <c>["map"]</c> gives an element its maps in one
-        /// call, and <c>{"element": ""}</c> lists the Pins placing nothing. Keel answers 422 for a malformed id or
+        /// call, and <c>{"element": ""}</c> lists the Pins placing nothing. The server answers 422 for a malformed id or
         /// a field the type does not filter on, naming every filter it takes; a container the reader cannot see gives
         /// an empty page. Sent in field order, after the named filters above. <c>world</c> is no filter: an
         /// <see cref="ArgumentException"/> before sending (the client's <see cref="OWClientConfig.World"/> names it). A key
@@ -155,7 +155,7 @@ namespace OnlyWorlds.Sdk
         /// On a delete: why the element left this reader's view. <c>deleted</c>: it is gone, and a GET answers 410.
         /// <c>hidden</c>: the world's owner or a co-builder hid it from this reader; it still exists, a GET answers
         /// 404, and an unhide brings it back through a 409 <c>resync_required</c>. <c>out_of_view</c>: declared by
-        /// keel, sent by nothing yet. Remove the element from the local copy in every case. Null on an upsert, and
+        /// the server, sent by nothing yet. Remove the element from the local copy in every case. Null on an upsert, and
         /// when the row carries none.
         /// </summary>
         [JsonProperty("reason")]
@@ -219,7 +219,7 @@ namespace OnlyWorlds.Sdk
         public long? Epoch;
 
         /// <summary>
-        /// Why <see cref="Epoch"/> last moved (only while keel's hidden mark is on; null when the epoch is null,
+        /// Why <see cref="Epoch"/> last moved (only while the server's hidden mark is on; null when the epoch is null,
         /// and on an <see cref="Unchanged"/> tip read): <c>role</c> (this key's own role or membership moved: keep what
         /// the local copy holds that a walk from the start no longer names) or <c>view</c> (something left its view:
         /// drop it; also <c>view</c> for an epoch that never moved). It names the last move only: when the epoch moved
@@ -230,7 +230,7 @@ namespace OnlyWorlds.Sdk
         public string EpochReason;
 
         /// <summary>
-        /// On a tip read (<c>headOnly</c>): keel answered 304 Not Modified to the tag the client held, so
+        /// On a tip read (<c>headOnly</c>): the server answered 304 Not Modified to the tag the client held, so
         /// <see cref="Head"/>, <see cref="Cursor"/> and <see cref="Epoch"/> are the last 200's, handed back. Nothing
         /// moved since this client's last tip read, which is not the same as since your last walk: compare
         /// <see cref="Head"/> and <see cref="Epoch"/> with what you applied. False on every 200. Never on the wire.

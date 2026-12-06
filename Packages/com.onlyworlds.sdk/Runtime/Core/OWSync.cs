@@ -202,7 +202,7 @@ namespace OnlyWorlds.Sdk
             {
                 ct.ThrowIfCancellationRequested();
 
-                // A 409 resync_required resets only from a feed page: keel names it for the feed (param since). The
+                // A 409 resync_required resets only from a feed page: the server names it for the feed (param since). The
                 // read by id below answers its own error as it is, a 409 too, the copy and its cursor unmoved.
                 OWChangesPage page;
                 try

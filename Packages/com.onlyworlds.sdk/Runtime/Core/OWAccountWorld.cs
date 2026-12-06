@@ -10,14 +10,14 @@ namespace OnlyWorlds.Sdk
     /// npm's <c>OwCreateAccountWorldInput</c>). Only <see cref="Name"/> is required; a member left null is not sent.
     /// </summary>
     /// <remarks>
-    /// keel reads a key left out and a key sent as <c>null</c> alike on this route (<c>accounts/api.py</c>
+    /// The server reads a key left out and a key sent as <c>null</c> alike on this route (<c>accounts/api.py</c>
     /// <c>create_world</c>: <c>payload.get</c> for each), so null here means "not sent" and the client never sends a JSON
-    /// null. The npm SDK sends a <c>null</c> it is given; the world keel makes is the same.
+    /// null. The npm SDK sends a <c>null</c> it is given; the world the server makes is the same.
     /// </remarks>
     [Serializable]
     public class OWAccountWorldCreate
     {
-        /// <summary>The world's name: 1 to 255 characters, not blank (keel trims it).</summary>
+        /// <summary>The world's name: 1 to 255 characters, not blank (the server trims it).</summary>
         [JsonProperty("name")]
         public string Name;
 
@@ -31,8 +31,8 @@ namespace OnlyWorlds.Sdk
         public string Pin;
 
         /// <summary>
-        /// A name for the world's write key, as the website's key list shows it: 1 to 80 characters once keel trims it,
-        /// sent as given. Null: no name. Blank or longer is refused before sending, as keel answers either with a 422.
+        /// A name for the world's write key, as the website's key list shows it: 1 to 80 characters once the server trims it,
+        /// sent as given. Null: no name. Blank or longer is refused before sending, as the server answers either with a 422.
         /// </summary>
         [JsonProperty("key_name")]
         public string KeyName;
@@ -54,7 +54,7 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>
-    /// <see cref="OWClient.CreateAccountWorldAsync"/>'s 201 (keel's <c>AccountWorldCreated</c>): the world's row as the
+    /// <see cref="OWClient.CreateAccountWorldAsync"/>'s 201 (the server's <c>AccountWorldCreated</c>): the world's row as the
     /// account's world list shows it, plus the full write key, once, in <see cref="Key"/>.
     /// </summary>
     [Serializable]
@@ -119,7 +119,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The world's keys, never in full: every key on an owned world, only the account's own member keys on a shared one.
-        /// Null when the row carries no keys field, which is how keel serves the list to a sign-in that reads worlds only;
+        /// Null when the row carries no keys field, which is how the server serves the list to a sign-in that reads worlds only;
         /// check it before counting.
         /// </summary>
         [JsonProperty("keys")]
@@ -181,14 +181,14 @@ namespace OnlyWorlds.Sdk
         public JObject Member;
 
         /// <summary>
-        /// True when the key is kept across a sign-out: no revoke of the token that minted it takes it. keel sets it on a
+        /// True when the key is kept across a sign-out: no revoke of the token that minted it takes it. The server sets it on a
         /// mint that asked for it (<see cref="OWClient.MintWorldKeyAsync"/>'s <c>keep</c>).
         /// </summary>
         [JsonProperty("kept")]
         public bool Kept;
     }
 
-    /// <summary>A world's key as the account's world list shows it (keel's <c>AccountWorldKey</c>): never the key itself.</summary>
+    /// <summary>A world's key as the account's world list shows it (the server's <c>AccountWorldKey</c>): never the key itself.</summary>
     [Serializable]
     public class OWAccountWorldKey
     {
@@ -230,7 +230,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("last4")]
         public string Last4;
 
-        /// <summary>When the token was last used, as keel sends it; null when never.</summary>
+        /// <summary>When the token was last used, as the server sends it; null when never.</summary>
         [JsonProperty("last_used_at")]
         public string LastUsedAt;
 
@@ -260,7 +260,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("ai_uses")]
         public List<string> AiUses;
 
-        /// <summary>On an <c>mcp</c> token only: the client's name, as it registered itself, or its id when it is no longer registered.</summary>
+        /// <summary>On an <c>mcp</c> token only: the client's name, as it registered itself, or its id when it is no longer registered. A registrant's own words: a screen that shows it shows them.</summary>
         [JsonProperty("client")]
         public string Client;
 

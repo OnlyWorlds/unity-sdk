@@ -17,7 +17,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>A wrong email, username or password.</summary>
         public const string InvalidCredentials = "invalid_credentials";
 
-        /// <summary><see cref="OWClient.CompleteSignInAsync"/>: keel's 400, the code used, expired, or another tool's. Start again.</summary>
+        /// <summary><see cref="OWClient.CompleteSignInAsync"/>: the server's 400, the code used, expired, or another tool's. Start again.</summary>
         public const string InvalidGrant = "invalid_grant";
 
         /// <summary>
@@ -159,7 +159,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>The state the return must carry back, 32 random bytes in base64url.</summary>
         public string State;
 
-        /// <summary>The <c>client_id</c> keel's registry lists the tool under.</summary>
+        /// <summary>The <c>client_id</c> the server's registry lists the tool under.</summary>
         public string ClientId;
 
         /// <summary>The registered return address, as given.</summary>
@@ -279,7 +279,7 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>
-    /// Sign in with OnlyWorlds' pieces that send nothing: PKCE (RFC 7636) and the return addresses keel takes at
+    /// Sign in with OnlyWorlds' pieces that send nothing: PKCE (RFC 7636) and the return addresses the server takes at
     /// authorize. The TypeScript SDK exports the first two as <c>base64url</c> and <c>pkceChallenge</c>.
     /// </summary>
     public static class OWSignIn
@@ -307,7 +307,7 @@ namespace OnlyWorlds.Sdk
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>OnlyWorlds</title></head>"
             + "<body><p>Back to the game: you can close this tab.</p></body></html>";
 
-        /// <summary>The page the game's listener serves after keel's Cancel.</summary>
+        /// <summary>The page the game's listener serves after the server's Cancel.</summary>
         internal const string ReturnPageCancelled =
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>OnlyWorlds</title></head>"
             + "<body><p>Sign-in cancelled. Nothing was shared. You can close this tab.</p></body></html>";
@@ -369,11 +369,11 @@ namespace OnlyWorlds.Sdk
         // The return addresses keel takes at authorize (its accounts/signin.py: uri_problem, native_uri_problem and
         // return_matches), as the tool presents them. A native app's (RFC 8252) are a loopback literal with the port the
         // app bound (registered with none, any port matching) and a custom scheme matched exactly. Whether the client is
-        // registered as native is keel's to check: the SDK does not read the client list.
+        // registered as native is the server's to check: the SDK does not read the client list.
         private static readonly string[] LoopbackHosts = { "127.0.0.1", "[::1]" };
         private static readonly string[] RefusedSchemes = { "http", "https", "javascript", "data", "file" };
 
-        /// <summary>Why a presented return address is not one keel can match, or null. The TypeScript SDK's words.</summary>
+        /// <summary>Why a presented return address is not one the server can match, or null. The TypeScript SDK's words.</summary>
         internal static string RedirectProblem(string uri)
         {
             if (string.IsNullOrEmpty(uri)) return "is not a string";

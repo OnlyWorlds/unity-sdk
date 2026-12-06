@@ -6,7 +6,7 @@ using Newtonsoft.Json;
 namespace OnlyWorlds.Sdk
 {
     /// <summary>
-    /// What a file on an element can be, read from its name (keel's <c>FileKind</c> and <c>NAME_EXTS</c>): text
+    /// What a file on an element can be, read from its name (the server's <c>FileKind</c> and <c>NAME_EXTS</c>): text
     /// (<c>txt</c>, <c>md</c>, <c>json</c>, <c>csv</c>, <c>yaml</c>, <c>toml</c>), <c>pdf</c>, and <c>zip</c> only as a
     /// world's own bundle. The upload host checks each against the file's first bytes. Mirrors the TypeScript SDK's
     /// <c>FILE_EXTENSIONS</c> and <c>fileKindOf</c> (4.33.0).
@@ -25,9 +25,9 @@ namespace OnlyWorlds.Sdk
             });
 
         /// <summary>
-        /// The kind a file name's extension gives, read as keel reads it: the last path part (after <c>/</c> or
+        /// The kind a file name's extension gives, read as the server reads it: the last path part (after <c>/</c> or
         /// <c>\</c>), then what follows its last dot, which must have something before it, trimmed and lower-cased. Null
-        /// when there is none, or keel takes no file with it.
+        /// when there is none, or the server takes no file with it.
         /// </summary>
         public static string Of(string name)
         {
@@ -131,7 +131,7 @@ namespace OnlyWorlds.Sdk
     [Serializable]
     public class OWWorldFiles
     {
-        /// <summary>The rows; empty when keel sends none.</summary>
+        /// <summary>The rows; empty when the server sends none.</summary>
         [JsonProperty("data")]
         public List<OWWorldFileRow> Data = new List<OWWorldFileRow>();
 

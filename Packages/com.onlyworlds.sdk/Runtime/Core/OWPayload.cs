@@ -12,9 +12,9 @@ namespace OnlyWorlds.Sdk
     /// element's body (folder format 0.3.22: a writer adds no <c>world</c> to an element file, and a
     /// reader gives one no meaning), but a body from elsewhere may still hold one. Round-tripping a
     /// read body straight back into a PUT or PATCH is the natural thing to write and it is wrong:
-    /// world identity comes from the API key, not the payload, and keel refuses the three stamps with
+    /// world identity comes from the API key, not the payload, and the server refuses the three stamps with
     /// a 422 (it ignores <c>world</c>, but a client still never sends it). The sixth, <c>known_of</c>,
-    /// marks a stub (<see cref="IsKnownOf"/>); keel's write path refuses it at any value, <c>false</c>
+    /// marks a stub (<see cref="IsKnownOf"/>); the server's write path refuses it at any value, <c>false</c>
     /// included (422 <c>known_of_not_writable</c>), so a stray one is stripped like the rest, and a
     /// body where it is <c>true</c> is refused before anything is sent.
     /// </para>
@@ -41,10 +41,10 @@ namespace OnlyWorlds.Sdk
         /// <see cref="OWClient.PatchWorldAsync"/> on top of <see cref="ReadOnlyFields"/> so a read body can be sent back.
         /// </summary>
         /// <remarks>
-        /// <c>id</c> (keel's World marks it read-only); <c>slug</c> and <c>public_page</c> and the owner's
+        /// <c>id</c> (the server's World marks it read-only); <c>slug</c> and <c>public_page</c> and the owner's
         /// switches <c>public_read</c>, <c>agent_narrator_rule</c> and <c>agent_writes_proposed</c>, each set on
         /// the world page; and <c>origin</c>, the world's first import, which is written as the plain keys
-        /// <c>source</c> and <c>producer</c> and never as itself; and <c>counts</c> (read-only in keel's World), the element
+        /// <c>source</c> and <c>producer</c> and never as itself; and <c>counts</c> (read-only in the server's World), the element
         /// counts a keyless read serves, absent with a key. <c>owner_character</c> is not here: PATCH takes it. The same
         /// list as the npm SDK's <c>WORLD_READ_ONLY_FIELDS</c> (4.65.0) and the Python package's (0.34.0), plus
         /// <c>counts</c>, which neither strips yet. Kept apart from <see cref="ReadOnlyFields"/> so an element write never
@@ -79,7 +79,7 @@ namespace OnlyWorlds.Sdk
         /// True for a stub the reader only knows of (<c>known_of: true</c>), never a whole element.
         /// </summary>
         /// <remarks>
-        /// keel hands a guest or player key a stub for an element it reaches only through its own
+        /// The server hands a guest or player key a stub for an element it reaches only through its own
         /// Character's sheet: <c>id</c>, <c>type</c>, <c>name</c>, <c>description</c>, <c>supertype</c>,
         /// <c>subtype</c>, <c>image_url</c>, the three server stamps and the type's public fields with
         /// their values, every other field unset. Those unset fields are unknown, not empty and not a
@@ -125,7 +125,7 @@ namespace OnlyWorlds.Sdk
         /// (<see cref="IsEmptyMark"/>: <c>{}</c> too) or any other value is settled.
         /// </summary>
         /// <remarks>
-        /// The review profile's rules 1 and 4, and keel's own <c>has_mark</c> (<c>proposals/marked.py</c>): the rule of the
+        /// The review profile's rules 1 and 4, and the server's own <c>has_mark</c> (<c>proposals/marked.py</c>): the rule of the
         /// review queue and the review route, and of a reader that shows a world to its people, which shows such an
         /// element with its mark visible, apart from settled ones. A reader that hands a world on (a pack, a context
         /// packet for an AI) reads the wider <see cref="IsProposedOrInDoubt"/> instead.
@@ -139,7 +139,7 @@ namespace OnlyWorlds.Sdk
         /// AI as canon.
         /// </summary>
         /// <remarks>
-        /// keel's <c>doubt_or_mark</c> (<c>proposals/marked.py</c>, as amended on 2026-10-23), which its
+        /// The server's <c>doubt_or_mark</c> (<c>proposals/marked.py</c>, as amended on 2026-10-23), which its
         /// draught and MCP reads use, and the Python package's <c>pack.is_proposed</c> (0.36.0). Wider than
         /// <see cref="IsProposed"/>, which the queue and the review route keep.
         /// </remarks>
@@ -154,12 +154,12 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// True when the review mark's value reads as absent: missing, <c>null</c>, a string with nothing left after
         /// trimming White_Space, an empty list or an empty object. An empty mark is settled for every reader, never a
-        /// doubt, and keel refuses a write carrying one (<see cref="OWApiError.IsReviewMarkEmpty"/>).
+        /// doubt, and the server refuses a write carrying one (<see cref="OWApiError.IsReviewMarkEmpty"/>).
         /// </summary>
         /// <remarks>
         /// The review profile's rule 1 (schema-dist serial 87): the mark is read by presence as the room and charter
         /// profiles read theirs (<see cref="OWRoom.IsRoomElement"/>), the value never compared, and an empty list or
-        /// object is absent too, since a compact reader leaves both out. keel's <c>empty</c>
+        /// object is absent too, since a compact reader leaves both out. The server's <c>empty</c>
         /// (<c>proposals/marked.py</c>). Since serial 126 the room and charter marks read this same rule.
         /// </remarks>
         internal static bool IsEmptyMark(JToken mark)

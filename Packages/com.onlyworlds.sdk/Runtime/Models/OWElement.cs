@@ -43,7 +43,7 @@ namespace OnlyWorlds.Sdk
         [SerializeField] private string _id;
 
         // Scalar strings start at "", never null (rulings.yaml string-empty-is-unset): "" IS the
-        // wire's unset, keel has no null to store, and Unity's serializer turns null into "" after
+        // wire's unset, the server has no null to store, and Unity's serializer turns null into "" after
         // a reload anyway -- so a fresh model and a reloaded one now say the same thing.
 
         [JsonProperty("name")]
@@ -95,7 +95,7 @@ namespace OnlyWorlds.Sdk
 
         // The membership whose write last changed the element (null for
         // the owner) and the door that write came through. Null for anything last changed before
-        // writes recorded them. Server-managed: keel drops both from a write body.
+        // writes recorded them. Server-managed: the server drops both from a write body.
         [JsonProperty("changed_by")]
         [SerializeField] private string _changedBy;
 
@@ -103,7 +103,7 @@ namespace OnlyWorlds.Sdk
         [SerializeField] private string _changedVia;
 
         // From schema-dist serial 46: the name the client gave in its X-OW-Client header on the last
-        // write. Server-managed: keel ignores it in a write body.
+        // write. Server-managed: the server ignores it in a write body.
         [JsonProperty("changed_client")]
         [SerializeField] private string _changedClient;
 
@@ -169,7 +169,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <remarks>
         /// Read from the extensions bag, deliberately not a <c>[JsonProperty("known_of")] bool</c>: a modelled
-        /// bool would serialize <c>known_of: false</c> into every write of a whole element, and keel refuses
+        /// bool would serialize <c>known_of: false</c> into every write of a whole element, and the server refuses
         /// <c>known_of</c> at any value (422 <c>known_of_not_writable</c>). In the bag it goes back out only
         /// when it came in, where the client strips it or, when <c>true</c>, refuses the write.
         /// </remarks>

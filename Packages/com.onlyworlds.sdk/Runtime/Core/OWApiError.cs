@@ -263,10 +263,10 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Why <c>/changes</c> refused the cursor, from the 409 <c>resync_required</c> envelope's <c>reason</c> (only
-        /// while keel's hidden mark is on): <c>role</c> (this key's own role or membership moved: keep what the
+        /// while the server's hidden mark is on): <c>role</c> (this key's own role or membership moved: keep what the
         /// local copy holds that the new walk does not name; it is out of view now, not gone) or <c>view</c> (something
-        /// left this key's view: drop what the new walk does not name). When both happened since the cursor, keel says
-        /// <c>role</c>. Null for any other error, or when keel sends no reason (then keep the copy: a reset never empties
+        /// left this key's view: drop what the new walk does not name). When both happened since the cursor, the server says
+        /// <c>role</c>. Null for any other error, or when the server sends no reason (then keep the copy: a reset never empties
         /// one).
         /// </summary>
         public string ResyncReason
@@ -291,7 +291,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// Which size limit a write passed, from the envelope's <c>limit</c>: a key of the API document's
         /// <c>info.x-ow-limits</c>, where its number and unit are. Set on a 422 <c>invalid_request</c> only, and only for
-        /// the limits keel names this way (an element's size, its links, its extension fields); a full world, a file too
+        /// the limits the server names this way (an element's size, its links, its extension fields); a full world, a file too
         /// large or a request body too large keep their own codes. An open string: more values may come. Null for any
         /// other error, when the server sends none, or when it is not a string. Mirrors the TypeScript SDK's
         /// <c>limit</c>.
@@ -387,7 +387,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The <c>current</c> object beside the envelope of a 412 (<see cref="IsPreconditionFailed"/>) or a 409
         /// <c>stale_proposal</c> (<see cref="IsStaleProposal"/>): the element as the server holds it now. Null on any
-        /// other answer, when keel sent none, or when the body is not JSON.
+        /// other answer, when the server sent none, or when the body is not JSON.
         /// </summary>
         public JObject Current
             => StatusCode == 412 || IsStaleProposal ? BesideTheEnvelope()?["current"] as JObject : null;
@@ -395,7 +395,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// On a 409 <c>stale_proposal</c> (<see cref="IsStaleProposal"/>): each proposed field that moved since the
         /// proposal was made, with its value then and now (npm's <c>OwStaleProposalError.conflicts</c>). Empty on any
-        /// other error, or when keel sent none. A change to a field the proposal does not name does not count.
+        /// other error, or when the server sent none. A change to a field the proposal does not name does not count.
         /// </summary>
         public IReadOnlyList<OWProposalConflict> Conflicts
         {
@@ -416,7 +416,7 @@ namespace OnlyWorlds.Sdk
             }
         }
 
-        /// <summary>The whole answer as an object (the envelope and what keel sends beside it), or null when it is not JSON.</summary>
+        /// <summary>The whole answer as an object (the envelope and what the server sends beside it), or null when it is not JSON.</summary>
         private JObject BesideTheEnvelope()
         {
             if (string.IsNullOrEmpty(RawBody)) return null;
@@ -482,7 +482,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// A write whose <c>x_review_proposed</c> was empty (422 <c>review_mark_empty</c>, <c>param</c> the field): an
         /// empty string, one of White_Space only, <c>[]</c> or <c>{}</c>. The mark is read by presence, so an empty one
-        /// marks nothing and keel never stores it; send the mark as an object (<c>by</c>, <c>evidence</c>,
+        /// marks nothing and the server never stores it; send the mark as an object (<c>by</c>, <c>evidence</c>,
         /// <c>expires</c>), or <c>null</c> to clear it. On every element write, a bulk write item by item. The review
         /// profile's rule 1 (schema-dist serial 87); <see cref="OWPayload.IsProposedOrInDoubt"/> reads a stored empty
         /// mark as settled.
@@ -501,7 +501,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Seconds to wait before retrying, from the <c>Retry-After</c> header (a delay in seconds,
-        /// or an HTTP date turned into one), else null. keel sends it on 503 <c>server_busy</c>,
+        /// or an HTTP date turned into one), else null. The server sends it on 503 <c>server_busy</c>,
         /// 429 <c>rate_limited</c> and <c>quota_exceeded</c>, and 409 <c>idempotency_in_flight</c>.
         /// This client never retries on its own; the value is here so callers can back off politely.
         /// </summary>

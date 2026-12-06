@@ -52,7 +52,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The world skill's Objects: the ids its description names, by any <c>ow://</c> form, a site address or a bare id,
         /// lowercase, each once in the order written, kept when it is an Object of this world the reader sees, the first
-        /// <see cref="OWCharter.SkillMax"/> of those kept (keel's <c>charter_skill</c>).
+        /// <see cref="OWCharter.SkillMax"/> of those kept (the server's <c>charter_skill</c>).
         /// </summary>
         public IReadOnlyList<string> Skill { get; }
 
@@ -183,16 +183,16 @@ namespace OnlyWorlds.Sdk
         public IReadOnlyList<OWReadingAidsDomain> Domains { get; }
 
         /// <summary>
-        /// The world's strand as the key reads it, fourth at the door (the strand profile's rule 2, serial 100): keel serves
+        /// The world's strand as the key reads it, fourth at the door (the strand profile's rule 2, serial 100): the server serves
         /// it as <c>reading_aids.strand</c>, six null slots (an empty <see cref="OWStrand"/>, <see cref="OWStrand.IsEmpty"/>)
         /// when the world has none or its story is out of the key's view. Null when the packet carries no <c>strand</c>
-        /// (a keel from before serial 100) and from <see cref="OWCharter.CharterOf"/>, which reads the three aids alone;
+        /// (a server from before serial 100) and from <see cref="OWCharter.CharterOf"/>, which reads the three aids alone;
         /// <see cref="OWStrand.Of"/> reads the strand from a world snapshot.
         /// </summary>
         public OWStrand Strand { get; }
 
         /// <summary>
-        /// The packet in the profile's words, as the fixture writes it and keel serves it as <c>reading_aids</c>:
+        /// The packet in the profile's words, as the fixture writes it and the server serves it as <c>reading_aids</c>:
         /// <c>{charter, guide, domains, strand}</c>, an absent aid null and no Domains an empty list; <c>strand</c> only
         /// when <see cref="Strand"/> was read.
         /// </summary>
@@ -209,10 +209,10 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// The packet keel serves as <c>reading_aids</c> beside <c>front_door</c> in a <c>GET /me</c> answer
+        /// The packet the server serves as <c>reading_aids</c> beside <c>front_door</c> in a <c>GET /me</c> answer
         /// (<see cref="OWClient.GetMeAsync"/>) or an agent's join answer (<see cref="OWJoined.ReadingAids"/>), read as
-        /// served: who sees what is keel's reading for the key, never recomputed here (<see cref="OWCharter.CharterOf"/>
-        /// reads the same packet from a world snapshot). Null when the answer carries none (an older keel).
+        /// served: who sees what is the server's reading for the key, never recomputed here (<see cref="OWCharter.CharterOf"/>
+        /// reads the same packet from a world snapshot). Null when the answer carries none (an older server).
         /// </summary>
         public static OWReadingAids Of(JObject answer) => Read(answer?["reading_aids"] as JObject);
 
@@ -246,7 +246,7 @@ namespace OnlyWorlds.Sdk
             body[key]?.Type == JTokenType.String ? (string)body[key] : "";
 
         /// <summary>
-        /// An entry's <c>type</c> as served; the profile's word for the aid when the entry carries none (a keel from before
+        /// An entry's <c>type</c> as served; the profile's word for the aid when the entry carries none (a server from before
         /// serial 133), since each aid's type is fixed by its pair.
         /// </summary>
         internal static string TypeOf(JObject body, string aidType) =>
@@ -282,7 +282,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>The Charter's field for the rules a machine checks (the checks profile), served as stored.</summary>
         public const string RulesField = "x_checks_rules";
 
-        /// <summary>At most this many Objects in <see cref="OWReadingAidsCharter.Skill"/> (keel's <c>SKILL_MAX</c>).</summary>
+        /// <summary>At most this many Objects in <see cref="OWReadingAidsCharter.Skill"/> (the server's <c>SKILL_MAX</c>).</summary>
         public const int SkillMax = 5;
 
         /// <summary>
@@ -299,7 +299,7 @@ namespace OnlyWorlds.Sdk
             ("titles", "title"), ("constructs", "construct"), ("events", "event"), ("narratives", "narrative"),
         };
 
-        /// <summary>An element id anywhere in a text: inside any <c>ow://</c> form, a site address, or bare (keel's <c>_ID</c>).</summary>
+        /// <summary>An element id anywhere in a text: inside any <c>ow://</c> form, a site address, or bare (the server's <c>_ID</c>).</summary>
         private static readonly Regex IdPattern = new Regex(
             "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", RegexOptions.CultureInvariant);
 
@@ -361,7 +361,7 @@ namespace OnlyWorlds.Sdk
             var law = Newest(view, Seen("charter"));
             if (law != null)
             {
-                // Read whole, as keel reads its row: the Charter is every member rung's to read whole, so a reader that
+                // Read whole, as the server reads its row: the Charter is every member rung's to read whole, so a reader that
                 // holds it as a stub still gets its rules and skill text.
                 var body = view.Els[law];
                 var rules = body[RulesField];
@@ -540,7 +540,7 @@ namespace OnlyWorlds.Sdk
             return ids;
         }
 
-        /// <summary>A Domain's sentence, the charter profile's own words (serial 115), as keel cuts it: the description trimmed of White_Space, cut at its first line break (CR or LF), trimmed again; the empty string when nothing is left. Not the lens's <c>first_line</c>, which carries its line as stored.</summary>
+        /// <summary>A Domain's sentence, the charter profile's own words (serial 115), as the server cuts it: the description trimmed of White_Space, cut at its first line break (CR or LF), trimmed again; the empty string when nothing is left. Not the lens's <c>first_line</c>, which carries its line as stored.</summary>
         private static string SentenceOf(JObject body)
         {
             var text = StringOf(body["description"]);

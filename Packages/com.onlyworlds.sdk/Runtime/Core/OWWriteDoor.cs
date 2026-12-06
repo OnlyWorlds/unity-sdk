@@ -1,20 +1,20 @@
 namespace OnlyWorlds.Sdk
 {
     /// <summary>
-    /// The door a write came through, as keel records it on every element
+    /// The door a write came through, as the server records it on every element
     /// (<see cref="OWElement.ChangedVia"/>) and on a delete (<see cref="OWChange.DeletedVia"/>).
     /// </summary>
     /// <remarks>
     /// Mirrors the npm SDK's <c>OwWriteDoor</c>, <c>AGENT_DOORS</c> and <c>isAgentDoor</c> (4.26.0).
     /// <see cref="Seat"/>, <see cref="Mcp"/> and <see cref="Declared"/> mean agent-made; the rest name
-    /// the surface a person's or keel's own write used.
+    /// the surface a person's or the server's own write used.
     /// </remarks>
     public static class OWWriteDoor
     {
         /// <summary>An agent seat's key.</summary>
         public const string Seat = "seat";
 
-        /// <summary>keel's MCP server.</summary>
+        /// <summary>The MCP server.</summary>
         public const string Mcp = "mcp";
 
         /// <summary>A client that sent <c>X-OW-Agent</c> (see <see cref="OWClientConfig.Agent"/>).</summary>
@@ -26,7 +26,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>The mobile app's sync.</summary>
         public const string Sync = "sync";
 
-        /// <summary>keel's own writes.</summary>
+        /// <summary>The server's own writes.</summary>
         public const string Server = "server";
 
         /// <summary>The owner's own page on onlyworlds.com (a hide or an unhide made there).</summary>

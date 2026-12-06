@@ -210,7 +210,7 @@ namespace OnlyWorlds.Sdk
         /// The six slots as a server serves them (<c>reading_aids.strand</c> on <c>GET /me</c> and an agent's join reply,
         /// <see cref="OWReadingAids.Strand"/>), read as served, never recomputed: a slot is <c>{id, type, name}</c> or null
         /// (one that is not an object with a string id reads empty, a name that is not a string an empty string, and a slot
-        /// served with no string <c>type</c>, as a keel from before serial 133 serves it, the kind the slot holds), and
+        /// served with no string <c>type</c>, as a server from before serial 133 serves it, the kind the slot holds), and
         /// <c>same</c> a boolean or null. Null for null.
         /// </summary>
         internal static OWStrand Read(JObject served)

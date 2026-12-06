@@ -7,7 +7,7 @@ namespace OnlyWorlds.Sdk
     /// <summary>
     /// <see cref="OWClient.CreateWorldLinkAsync"/>'s request: a new invite link for a world the account owns (POST
     /// /account/worlds/{world_id}/links; the TypeScript SDK's <c>createWorldLink</c> options). Only <see cref="Reader"/>
-    /// is required; a member left null is not sent, and keel's default holds.
+    /// is required; a member left null is not sent, and the server's default holds.
     /// </summary>
     [Serializable]
     public class OWWorldLinkCreate
@@ -21,7 +21,7 @@ namespace OnlyWorlds.Sdk
         public string Reader;
 
         /// <summary>
-        /// The role the link gives. Null: keel's default, guest for a person link, contributor for an agent link; a player
+        /// The role the link gives. Null: the server's default, guest for a person link, contributor for an agent link; a player
         /// link is guest and refuses any other.
         /// </summary>
         [JsonProperty("role")]
@@ -194,7 +194,7 @@ namespace OnlyWorlds.Sdk
 
     /// <summary>
     /// <see cref="OWClient.CreateWorldLinkAsync"/>'s 201 (npm's <c>OwCreatedWorldLink</c>): the new link's row, plus its code,
-    /// shown in this answer only (keel keeps a hash).
+    /// shown in this answer only (the server keeps a hash).
     /// </summary>
     [Serializable]
     public class OWWorldLinkCreated : OWWorldLink

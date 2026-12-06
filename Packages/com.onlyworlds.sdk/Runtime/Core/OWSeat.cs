@@ -56,7 +56,7 @@ namespace OnlyWorlds.Sdk
         public bool MayChangeCharacter;
 
         /// <summary>
-        /// Why the seat may not change the Character it plays, as keel's sentence (for example "plays it; cannot change it,
+        /// Why the seat may not change the Character it plays, as the server's sentence (for example "plays it; cannot change it,
         /// since alice cannot"); null when it may, and when its Character is kept from you.
         /// </summary>
         [JsonProperty("may_change_character_note")]
@@ -87,7 +87,7 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>
-    /// A seat's <see cref="OWSeat.Talk"/> (keel's <c>SeatTalk</c>; npm's <c>OwSeatTalk</c>): the talk a talk address made
+    /// A seat's <see cref="OWSeat.Talk"/> (the server's <c>SeatTalk</c>; npm's <c>OwSeatTalk</c>): the talk a talk address made
     /// for it.
     /// </summary>
     [Serializable]

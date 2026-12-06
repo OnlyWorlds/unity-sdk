@@ -94,7 +94,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The live AI and player seats the key's person answers for, agent seats first: how a tool on a
         /// person's key tells which Character is that person's AI. Empty for a seat's own key, for anyone who answers
-        /// for none, and on a keel from before it; a seat made from a link for an email address is never listed.
+        /// for none, and on a server from before it; a seat made from a link for an email address is never listed.
         /// </summary>
         [JsonProperty("my_seats")]
         public List<OWFrontDoorSeat> MySeats = new List<OWFrontDoorSeat>();
@@ -112,14 +112,14 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// <see cref="Charter"/> typed as an element: the Charter is a Law, read with <c>GetAsync&lt;Law&gt;</c> by its
-        /// id. Null where <see cref="Charter"/> is, and on a keel from before it.
+        /// id. Null where <see cref="Charter"/> is, and on a server from before it.
         /// </summary>
         [JsonProperty("charter_element")]
         public OWFrontDoorElement CharterElement;
 
         /// <summary>
         /// <see cref="CharterSkill"/> typed as elements, in the same order: each an Object. Empty where
-        /// <see cref="CharterSkill"/> is, and on a keel from before it.
+        /// <see cref="CharterSkill"/> is, and on a server from before it.
         /// </summary>
         [JsonProperty("charter_skill_elements")]
         public List<OWFrontDoorElement> CharterSkillElements = new List<OWFrontDoorElement>();
@@ -127,21 +127,21 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The Charter's own text: its <c>description</c> exactly as reading the Law serves it to this key, cut to its first
         /// 20,000 code points (up to 40,000 UTF-16 chars). <c>""</c> for a Charter with an empty description. Null where
-        /// <see cref="Charter"/> is, and on a keel from before it.
+        /// <see cref="Charter"/> is, and on a server from before it.
         /// </summary>
         [JsonProperty("charter_text")]
         public string CharterText;
 
         /// <summary>
         /// True when <see cref="CharterText"/> was cut, so the rest is read from the Law itself; false when it is whole. Null
-        /// where <see cref="Charter"/> is, and on a keel from before it.
+        /// where <see cref="Charter"/> is, and on a server from before it.
         /// </summary>
         [JsonProperty("charter_text_more")]
         public bool? CharterTextMore;
 
         /// <summary>
         /// The front door in a <c>GET /me</c> answer (<see cref="OWClient.GetMeAsync"/>), or null when it carries
-        /// none (an older keel).
+        /// none (an older server).
         /// </summary>
         public static OWFrontDoor Of(JObject me)
         {

@@ -49,7 +49,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("image_url")]
         public string ImageUrl;
 
-        /// <summary>A live seat in the world plays it already, a person's included. Keel's order puts these last.</summary>
+        /// <summary>A live seat in the world plays it already, a person's included. The server's order puts these last.</summary>
         [JsonProperty("taken")]
         public bool Taken;
     }
@@ -139,7 +139,7 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>
-    /// POST /join/preview's answer: what a join code holds, without using it (keel's
+    /// POST /join/preview's answer: what a join code holds, without using it (the server's
     /// <c>preview_join</c>; npm's <c>OwJoinPreview</c>).
     /// </summary>
     [Serializable]
@@ -196,7 +196,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// A glimpse of the world, for a link whose role reads it (<c>contributor</c> or <c>co_builder</c>): up to five things by name
         /// and type and the links among them. Null for a guest's link, and so for every player's, and when no two things
-        /// a visitor could see are linked. Keel always sends the key.
+        /// a visitor could see are linked. The server always sends the key.
         /// </summary>
         [JsonProperty("glimpse")]
         public OWJoinGlimpse Glimpse;
@@ -283,7 +283,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// An agent's: the world's reading aids as the new seat reads them, the Charter, the Guide, the Domains and the
-        /// strand (the same packet as <c>GET /me</c>'s, <see cref="OWReadingAids.Of"/>); null for a player or an older keel.
+        /// strand (the same packet as <c>GET /me</c>'s, <see cref="OWReadingAids.Of"/>); null for a player or an older server.
         /// </summary>
         public OWReadingAids ReadingAids => OWReadingAids.Read(_readingAids);
 
@@ -417,7 +417,7 @@ namespace OnlyWorlds.Sdk
             {
                 Method = "POST",
                 Url = (baseUrl ?? DefaultBaseUrl).TrimEnd('/') + path,
-                // No API-Key and no Bearer: keel declares no security on either route.
+                // No API-Key and no Bearer: the server declares no security on either route.
                 Headers = new Dictionary<string, string> { ["Content-Type"] = "application/json" },
                 Body = OWJson.WriteBody(body),
             };

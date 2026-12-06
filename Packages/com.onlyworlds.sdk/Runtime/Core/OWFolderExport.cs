@@ -153,7 +153,7 @@ namespace OnlyWorlds.Sdk
         private const string UserAgent = "onlyworlds-unity-sdk";
 
         /// <summary>
-        /// The keys every known-of stub keeps (§4.4, keel's <c>KNOWN_OF_BASE</c>), written even when empty.
+        /// The keys every known-of stub keeps (§4.4, the server's <c>KNOWN_OF_BASE</c>), written even when empty.
         /// </summary>
         public static IReadOnlyCollection<string> KnownOfKeeps => KnownOfKeepSet;
 
@@ -168,7 +168,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <remarks>
         /// <para>
-        /// The package's <c>known_of_for_disk</c>. The unset fields keel serves on a stub (<c>""</c>, <c>null</c>,
+        /// The package's <c>known_of_for_disk</c>. The unset fields the server serves on a stub (<c>""</c>, <c>null</c>,
         /// <c>[]</c>) are left out, never written: on disk they would read as a whole element with nothing filled
         /// in. Anything else it sent is kept, whatever the field (a Character's public <c>physicality</c>,
         /// <c>height</c>, <c>species</c>), since a writer never drops data it has (§3). <c>0</c> and
@@ -343,7 +343,7 @@ namespace OnlyWorlds.Sdk
 
             // The provenance lines (§4.2, v0.3.9 and v0.3.14) after the wire's keys, as the package's export_world adds
             // them. An export is a folder's birth, so source and producer are always this export's own: a body that
-            // already carries either (keel keeps them from a folder upload) names the maker of another folder, and its
+            // already carries either (the server keeps them from a folder upload) names the maker of another folder, and its
             // line is replaced where it stands. The body's origin (v0.3.16), the world's first import, is the server's and
             // rides along as served; none served, none written.
             wireWorld = (JObject)wireWorld.DeepClone();
@@ -397,7 +397,7 @@ namespace OnlyWorlds.Sdk
         /// refusal here, not a skip: a folder is born whole or not at all.
         /// </para>
         /// <para>
-        /// The file's maker is the folder's maker: the <c>producer</c> line its world carries (keel's) is written verbatim,
+        /// The file's maker is the folder's maker: the <c>producer</c> line its world carries (the server's) is written verbatim,
         /// as its <c>source</c> is, and a file whose world carries none gives a folder with none (§4.2, v0.3.14: absent is
         /// the honest value, and a later writer never invents one). Its <c>origin</c> (v0.3.16), the world's first import,
         /// is carried the same way, and a file with none gives a folder with none.
@@ -441,7 +441,7 @@ namespace OnlyWorlds.Sdk
             return await WriteAsync(read.World, byType, root, parent, options, progress, ct).ConfigureAwait(OWAwait.OnCaller);
         }
 
-        /// <summary>The member roles whose slice is the role's, with no Character (<c>co_builder</c> as keel serves it).</summary>
+        /// <summary>The member roles whose slice is the role's, with no Character (<c>co_builder</c> as the server serves it).</summary>
         public static readonly string[] MemberRoles = { "co_builder", "contributor" };
 
         /// <summary>

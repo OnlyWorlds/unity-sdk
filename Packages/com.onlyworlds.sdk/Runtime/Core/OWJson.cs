@@ -75,7 +75,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <remarks>
         /// Newtonsoft's own spelling is the runtime's <c>"R"</c>, and under Unity's Mono that writes seventeen digits
-        /// where sixteen read back (<c>0.33333333333333331</c>) and some strings that an exact reader (keel, npm) reads
+        /// where sixteen read back (<c>0.33333333333333331</c>) and some strings that an exact reader (the server, npm) reads
         /// as the neighbouring double (<c>51.672104437815896</c> for <c>51.6721044378159</c>). An integral double is
         /// written without <c>.0</c> (<c>1</c>) and both zeros as <c>0</c>, as <c>JSON.stringify</c> writes them;
         /// integers, strings, NaN and the infinities are written as before.
@@ -114,17 +114,17 @@ namespace OnlyWorlds.Sdk
             return buffer.ToString();
         }
 
-        /// <summary>The deepest request body keel's reader takes, its top counted as 1 (it answers 422 past it).</summary>
+        /// <summary>The deepest request body the server's reader takes, its top counted as 1 (it answers 422 past it).</summary>
         internal const int BodyMaxDepth = 256;
 
         /// <summary>
         /// A request body as compact JSON text, as <see cref="Write"/> writes it, or an <see cref="ArgumentException"/>
-        /// before anything is sent, in the TypeScript SDK's words (4.219.2 and 4.219.3), for the two bodies keel cannot
+        /// before anything is sent, in the TypeScript SDK's words (4.219.2 and 4.219.3), for the two bodies the server cannot
         /// read as written:
         /// <list type="bullet">
-        /// <item>nested more than <see cref="BodyMaxDepth"/> (256) deep, an object or array at the top at 1: keel's reader
-        /// of a body takes no more. What keel stores is held to the standard's 200, counted from the element a value sits
-        /// in (inside a bulk item too), and keel refuses past that by name, so no value keel would store is refused
+        /// <item>nested more than <see cref="BodyMaxDepth"/> (256) deep, an object or array at the top at 1: the server's reader
+        /// of a body takes no more. What the server stores is held to the standard's 200, counted from the element a value sits
+        /// in (inside a bulk item too), and the server refuses past that by name, so no value the server would store is refused
         /// here.</item>
         /// <item>a NaN or an infinity anywhere in it, named with its place (a dotted path, a list index in brackets:
         /// <c>items[1].element.x_weight</c>). Written as <c>null</c>, it would clear the field without a word.</item>
@@ -217,7 +217,7 @@ namespace OnlyWorlds.Sdk
         /// <para>
         /// A number with a fraction or an exponent is read to the nearest double, ties to even, exactly, on every
         /// runtime (<see cref="OWExactReader"/>): Newtonsoft reads it with the runtime's <c>double.TryParse</c>, and
-        /// Unity's Mono misreads ordinary numbers that keel and npm write (<c>263.2953629956518</c>, one step off).
+        /// Unity's Mono misreads ordinary numbers that the server and npm write (<c>263.2953629956518</c>, one step off).
         /// </para>
         /// <para>
         /// The text is one value and nothing after it but whitespace (folder spec §4.8): a second value, a comment or any

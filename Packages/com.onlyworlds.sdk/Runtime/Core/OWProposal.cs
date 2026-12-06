@@ -262,7 +262,7 @@ namespace OnlyWorlds.Sdk
     /// <summary>The query of <see cref="OWClient.ListProposalsAsync"/> and <see cref="OWClient.WorldProposalsAsync"/>.</summary>
     public struct OWProposalQuery
     {
-        /// <summary><c>open</c> (keel's default: not past <c>expires</c>), <c>lapsed</c>, <c>accepted</c>, <c>declined</c> or <c>all</c>.</summary>
+        /// <summary><c>open</c> (the server's default: not past <c>expires</c>), <c>lapsed</c>, <c>accepted</c>, <c>declined</c> or <c>all</c>.</summary>
         public string State;
 
         /// <summary>Only rows whose <c>updated_at</c> is at or after this time; sent as UTC.</summary>
@@ -279,8 +279,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The <see cref="OWProposalPage.Etag"/> of an earlier read of this list, exactly as it came, sent as
-        /// <c>If-None-Match</c>. While nothing in the list moved, keel answers 304 with no body, refunded against the
-        /// request budget, and the call answers <see cref="OWProposalPage.Unchanged"/> with no rows. keel's tag covers the
+        /// <c>If-None-Match</c>. While nothing in the list moved, the server answers 304 with no body, refunded against the
+        /// request budget, and the call answers <see cref="OWProposalPage.Unchanged"/> with no rows. The server's tag covers the
         /// key's whole visible list, whatever <see cref="State"/>, <see cref="Since"/>, <see cref="Element"/> or
         /// <see cref="Cursor"/> asks, so one tag serves every query on the list. Null sends none; an empty string is
         /// refused before sending. The TypeScript SDK's <c>ifNoneMatch</c> (4.221.0).
@@ -295,7 +295,7 @@ namespace OnlyWorlds.Sdk
     /// </summary>
     /// <remarks>
     /// Pass <see cref="Etag"/> back as <see cref="OWProposalQuery.IfNoneMatch"/>. While nothing in the list moved (a new
-    /// proposal or mark, a settled one or a lapse moves it), the answer is <see cref="Unchanged"/>: keel's 304 carries no
+    /// proposal or mark, a settled one or a lapse moves it), the answer is <see cref="Unchanged"/>: the server's 304 carries no
     /// rows, so <see cref="OWPage{T}.Data"/> is <b>null</b>, <see cref="OWPage{T}.HasMore"/> false and
     /// <see cref="OWPage{T}.NextCursor"/> null. Read <see cref="Unchanged"/> before the rows: a caller who does not fails at
     /// its first read of them, never shows an empty queue. The caller holds the tag; the client keeps none.
@@ -303,14 +303,14 @@ namespace OnlyWorlds.Sdk
     public class OWProposalPage : OWPage<OWProposal>
     {
         /// <summary>
-        /// keel's <c>ETag</c> for the list, exactly as sent (<c>W/</c> and quotes included), or null when none came; on an
+        /// The server's <c>ETag</c> for the list, exactly as sent (<c>W/</c> and quotes included), or null when none came; on an
         /// <see cref="Unchanged"/> answer the 304's tag, else the one sent. Never on the wire.
         /// </summary>
         [JsonIgnore]
         public string Etag;
 
         /// <summary>
-        /// True when keel answered 304 to <see cref="OWProposalQuery.IfNoneMatch"/>: nothing in the list moved, and the
+        /// True when the server answered 304 to <see cref="OWProposalQuery.IfNoneMatch"/>: nothing in the list moved, and the
         /// page holds no rows (<see cref="OWPage{T}.Data"/> is null). False on every 200. Never on the wire.
         /// </summary>
         [JsonIgnore]
@@ -325,7 +325,7 @@ namespace OnlyWorlds.Sdk
     /// The answer is <c>{proposal}</c>, never an element, so the client throws rather than hand it back as one. Not a
     /// failure to retry: the write is waiting for a person. A keeper (the owner or a co-builder) accepts or declines
     /// <see cref="Proposal"/>, and the proposer may withdraw it. <see cref="OWApiError.Code"/> is null: a 202 is not
-    /// keel's error envelope. A bulk item never throws for it: its slot says 202 and carries the proposal
+    /// the server's error envelope. A bulk item never throws for it: its slot says 202 and carries the proposal
     /// (<see cref="OWBulkSlot.Proposal"/>).
     /// </remarks>
     public sealed class OWProposedError : OWApiError

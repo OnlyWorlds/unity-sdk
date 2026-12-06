@@ -11,7 +11,7 @@ namespace OnlyWorlds.Sdk
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Mirrors the npm SDK's <c>mintUuid</c> (4.2.0 on), the Python package's <c>uuid7</c> and keel's own
+    /// Mirrors the npm SDK's <c>mintUuid</c> (4.2.0 on), the Python package's <c>uuid7</c> and the server's own
     /// server-side minting (<c>core/ids.py</c>). v7 is a default, never a requirement: ids minted earlier as
     /// v4 stay valid forever (the schema's <c>id</c> description, dist serial 23).
     /// </para>
@@ -66,7 +66,7 @@ namespace OnlyWorlds.Sdk
         /// <see cref="KeyedNamespace"/>.
         /// </summary>
         /// <remarks>
-        /// The same key with the same elements then sends the same body, so keel replays the first answer
+        /// The same key with the same elements then sends the same body, so the server replays the first answer
         /// instead of refusing a second body (409 <c>idempotency_error</c>). The Python package
         /// (<c>_minted_id</c>) and the npm SDK (<c>keyedId</c>, 4.27.1 on) derive it the same way, so all
         /// three clients mint one id per key. A single create is index 0; a bulk item is its position.

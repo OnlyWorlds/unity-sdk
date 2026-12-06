@@ -44,7 +44,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The PIN (or an agent seat's <c>ow_s_</c> secret), needed for writes when the world has one, and for a
-        /// legacy key's reads of a world with a PIN. Sent as <c>API-Pin</c> only where keel checks it: on every
+        /// legacy key's reads of a world with a PIN. Sent as <c>API-Pin</c> only where the server checks it: on every
         /// write, on <see cref="OWClient.GetMeAsync"/> (the connection test), and on every request of a 10-digit
         /// legacy key. A prefixed key's other reads go without it, and an account token never sends it.
         /// </summary>
@@ -58,8 +58,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Declare this client an AI agent: every element write (create, upsert, patch, delete,
-        /// link edit, bulk, adopt) carries <c>X-OW-Agent</c>, and keel records it as agent-made
-        /// (<see cref="OWElement.ChangedVia"/> reads <see cref="OWWriteDoor.Declared"/>; keel stores that
+        /// link edit, bulk, adopt) carries <c>X-OW-Agent</c>, and the server records it as agent-made
+        /// (<see cref="OWElement.ChangedVia"/> reads <see cref="OWWriteDoor.Declared"/>; the server stores that
         /// the header was there, never its value). Off by default, and it must stay off in a tool
         /// people use: it describes the caller, so only the caller can set it. An agent seat's key is
         /// recorded as an agent without it.
@@ -68,15 +68,15 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// This client's own name, sent as <c>X-OW-Client</c> on every element write (create, upsert, patch, delete,
-        /// link edit, bulk, adopt) and on no read. keel stores it on the element as
+        /// link edit, bulk, adopt) and on no read. The server stores it on the element as
         /// <see cref="OWElement.ChangedClient"/>, and on a <c>/changes</c> delete as <see cref="OWChange.DeletedClient"/>,
         /// so a reader can tell which tool made a change. Null (the default) sends
         /// <see cref="OWClient.DefaultClientName"/>; a game or tool passes its own.
         /// </summary>
         /// <remarks>
-        /// The rule is keel's: lower case letters, digits and hyphens, 1 to 32 characters (<c>[a-z0-9-]{1,32}</c>),
+        /// The rule is the server's: lower case letters, digits and hyphens, 1 to 32 characters (<c>[a-z0-9-]{1,32}</c>),
         /// no version (<c>atlas</c>, not <c>atlas-1.76</c>). Anything else, the empty string included, is an
-        /// <see cref="ArgumentException"/> when the client is built, and nothing is trimmed (keel would store null
+        /// <see cref="ArgumentException"/> when the client is built, and nothing is trimmed (the server would store null
         /// for it). It is the client's claim about itself, not proof, and it changes no permission and no door:
         /// whether an agent made a write is <see cref="Agent"/>'s business.
         /// </remarks>
@@ -105,43 +105,43 @@ namespace OnlyWorlds.Sdk
         public long? IfMatch;
 
         /// <summary>
-        /// A write keel's document lists <c>X-OW-Agent</c> on (the element writes, the links route, bulk, adopt, the file
+        /// A write the API document lists <c>X-OW-Agent</c> on (the element writes, the links route, bulk, adopt, the file
         /// ticket): an agent client (<see cref="OWClientConfig.Agent"/>) sends it.
         /// </summary>
         public bool Write;
 
         /// <summary>
-        /// One of the writes keel reads <c>X-OW-Client</c> on (create, put, patch, delete, links, bulk, adopt, propose,
+        /// One of the writes the server reads <c>X-OW-Client</c> on (create, put, patch, delete, links, bulk, adopt, propose,
         /// accept): the client's name (<see cref="OWClient.ClientName"/>) goes.
         /// </summary>
         public bool ElementWrite;
 
         /// <summary>
-        /// A write keel may answer 202 with <c>{proposal}</c> (put, patch, links): a 202 is then an
+        /// A write the server may answer 202 with <c>{proposal}</c> (put, patch, links): a 202 is then an
         /// <see cref="OWProposedError"/>, not a body that is not the element.
         /// </summary>
         public bool Proposable;
 
         /// <summary>
-        /// A GET keel serves an account token, or no key, with <c>world=&lt;id&gt;</c> (element list and get, the world
+        /// A GET the server serves an account token, or no key, with <c>world=&lt;id&gt;</c> (element list and get, the world
         /// GET): on a client with <see cref="OWClient.World"/> set, <c>world=&lt;id&gt;</c> is added to the query.
         /// </summary>
         public bool WorldRead;
 
         /// <summary>
-        /// A route keel's document declares the account token on beside the world key (the lens routes, the roster): how an
+        /// A route the API document declares the account token on beside the world key (the lens routes, the roster): how an
         /// account client sends it. <see cref="OWAccountTokenRoute.None"/> on any other route.
         /// </summary>
         public OWAccountTokenRoute AccountToken;
 
         /// <summary>
-        /// False for a route keel serves with no credential (the health pulse): no key, PIN or Bearer is sent, no
+        /// False for a route the server serves with no credential (the health pulse): no key, PIN or Bearer is sent, no
         /// <c>world=</c> is added, and no client is refused for the key it holds. True by default.
         /// </summary>
         public bool Auth = true;
     }
 
-    /// <summary>How an account token sends a world route keel declares it on beside the world key.</summary>
+    /// <summary>How an account token sends a world route the server declares it on beside the world key.</summary>
     public enum OWAccountTokenRoute
     {
         /// <summary>Not such a route: an account token sends only the <c>/account</c> routes and the world reads.</summary>
@@ -249,7 +249,7 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// The server's rule for <c>X-OW-Client</c>, exact here: keel trims and stores null for anything else, this
+        /// The server's rule for <c>X-OW-Client</c>, exact here: the server trims and stores null for anything else, this
         /// client refuses it. Checked by hand, not by a regex, whose <c>$</c> would let a trailing newline through.
         /// </summary>
         private static string ClientNameOf(string value)
@@ -277,7 +277,7 @@ namespace OnlyWorlds.Sdk
         // -- Health and world meta --------------------------------------------
 
         /// <summary>
-        /// GET /health -- is the server up: keel's liveness answer, the body as served.
+        /// GET /health -- is the server up: the server's liveness answer, the body as served.
         /// </summary>
         /// <param name="ct">Cancels the request.</param>
         /// <remarks>
@@ -370,11 +370,11 @@ namespace OnlyWorlds.Sdk
         /// <param name="character">The Character's id, or null for none (sent as <c>null</c>).</param>
         /// <param name="ct">Cancels the request.</param>
         /// <remarks>
-        /// A person member's write key, with its PIN. keel answers 422 for a hidden Character (<c>character_hidden</c>), a
+        /// A person member's write key, with its PIN. The server answers 422 for a hidden Character (<c>character_hidden</c>), a
         /// guest's pick it did not make, or a Character someone else holds (<c>param</c> <c>character</c>); 404 for one
         /// this key cannot see; 403 for an agent seat, a player, the owner (whose own is the world's
         /// <c>owner_character</c>, set with <see cref="PatchWorldAsync"/>) or a read key. A guest's view resets once. Sent
-        /// without <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which keel's document declares on neither. An account token
+        /// without <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the API document declares on neither. An account token
         /// is no member of one world and a keyless client holds no key: each is refused, and nothing is sent. Mirrors the
         /// TypeScript SDK's <c>setMyCharacter</c> (4.50.0).
         /// </remarks>
@@ -382,7 +382,7 @@ namespace OnlyWorlds.Sdk
             => RequestAsync<JObject>("PUT", "/me/character", body: new JObject { ["character"] = character }, ct: ct);
 
         /// <summary>
-        /// GET /members -- the world's roster, the rows of keel's <c>{data}</c> (no paging): each row's <c>id</c> (the
+        /// GET /members -- the world's roster, the rows of the server's <c>{data}</c> (no paging): each row's <c>id</c> (the
         /// membership id that <c>created_by</c> holds, null for the owner), <c>kind</c> (<c>owner</c>, <c>person</c>,
         /// <c>agent</c>, <c>player</c>), <c>role</c>, <c>character</c> (null too when it is hidden from this key),
         /// <c>status</c> (<c>active</c>, or <c>removed</c>: removed rows stay, so their elements keep <c>created_by</c>),
@@ -534,7 +534,7 @@ namespace OnlyWorlds.Sdk
                     if (string.IsNullOrEmpty(field) || !IsFieldName(field))
                         throw new ArgumentException($"'{field}' is not a field name to filter on", nameof(p));
 
-                    // A key a typed member sends here would go out twice, and keel reads one of the two.
+                    // A key a typed member sends here would go out twice, and the server reads one of the two.
                     if ((field == "as" && viewAs != null) || typed.Exists(t => t.Name == field && t.Value != null))
                     {
                         throw new ArgumentException(
@@ -709,7 +709,7 @@ namespace OnlyWorlds.Sdk
         /// </para>
         /// <para>
         /// <c>Idempotency-Key</c> is sent only when <paramref name="idempotencyKey"/> is given, as
-        /// the npm SDK does. With one, keel keeps the first success for that key for 24 hours and
+        /// the npm SDK does. With one, the server keeps the first success for that key for 24 hours and
         /// answers an identical retry with it, writing nothing; the same key with another body is
         /// 409 <c>idempotency_error</c>. Pass a key when you want the replay. Never reuse one for a
         /// new write: an undo that re-creates a deleted element under the key that first created it
@@ -751,7 +751,7 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// The body is cleaned as every element write's is (<see cref="OWPayload.ReadOnlyFields"/> left out, a null scalar
         /// string sent as <c>""</c>), and goes with the PIN, <c>X-OW-Client</c> and, on an agent client,
-        /// <c>X-OW-Agent</c>; keel's document declares no <c>Idempotency-Key</c> or <c>If-Match</c> here, so none is
+        /// <c>X-OW-Agent</c>; the API document declares no <c>Idempotency-Key</c> or <c>If-Match</c> here, so none is
         /// sent. An agent seat's PUT on an existing element, in a world that takes its writes as proposals, answers 202
         /// and throws an <see cref="OWProposedError"/>, as on <see cref="PatchAsync{T}"/>: the element did not change.
         /// Mirrors the TypeScript SDK's <c>upsert</c> (3.0.0; the 202 from 4.58.0).
@@ -988,7 +988,7 @@ namespace OnlyWorlds.Sdk
         //
         // A hidden element is seen only by the world's owner, its co-builders and the member who created it; to every
         // other key it is a 404, left out of lists, search, counts and the link arrays that name it
-        // (OWPayload.IsHidden reads the mark on a body). keel's document declares no X-OW-Agent or X-OW-Client on these
+        // (OWPayload.IsHidden reads the mark on a body). The API document declares no X-OW-Agent or X-OW-Client on these
         // routes, so neither is sent. Mirrors the TypeScript SDK's hide, unhide (4.45.0) and listHidden (4.48.0).
 
         /// <summary>
@@ -1012,7 +1012,7 @@ namespace OnlyWorlds.Sdk
             => RequestAsync<object>("DELETE", $"/{Seg("type", type)}/{Seg("id", id)}/hidden", allowEmpty: true, ct: ct);
 
         /// <summary>
-        /// GET /world/hidden -- every hidden element of the world, newest first, the rows of keel's <c>{data}</c> (no
+        /// GET /world/hidden -- every hidden element of the world, newest first, the rows of the server's <c>{data}</c> (no
         /// paging).
         /// </summary>
         /// <remarks>
@@ -1038,7 +1038,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <param name="characterId">The Character's id. Escaped.</param>
         /// <param name="policy">
-        /// What to serve and how; the default sends <c>compact=false</c> alone, and keel's other defaults hold.
+        /// What to serve and how; the default sends <c>compact=false</c> alone, and the server's other defaults hold.
         /// </param>
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="ArgumentException">
@@ -1097,7 +1097,7 @@ namespace OnlyWorlds.Sdk
                 ("since", NullIfEmpty(policy.Since)),
                 ("budget", policy.Budget?.ToString(CultureInfo.InvariantCulture)),
                 ("depth", policy.Depth?.ToString(CultureInfo.InvariantCulture)),
-                // Left out, false is sent: the full packet whatever keel's own default, which turns true on 2027-05-02.
+                // Left out, false is sent: the full packet whatever the server's own default, which turns true on 2027-05-02.
                 ("compact", policy.Compact == true ? "true" : "false"),
                 ("lens", NullIfEmpty(policy.Lens)),
             };
@@ -1114,9 +1114,9 @@ namespace OnlyWorlds.Sdk
 
         // -- Images --------------------------------------------------------------
         //
-        // Two steps: a ticket from keel, then one POST to the upload host the ticket names, carrying the ticket alone as its
-        // Bearer. The key, the PIN and this client's write headers never leave for that host, and keel never sees the
-        // bytes. keel's document names the host only in the tickets' own words (send the ticket to upload_url, to
+        // Two steps: a ticket from the server, then one POST to the upload host the ticket names, carrying the ticket alone as its
+        // Bearer. The key, the PIN and this client's write headers never leave for that host, and the server never sees the
+        // bytes. The API document names the host only in the tickets' own words (send the ticket to upload_url, to
         // remove_url as Authorization: Bearer); the host's answers are typed from the TypeScript SDK. Mirrors the TypeScript
         // SDK's createMediaTicket, uploadImage (4.6.0), createRemovalTicket and removeImage (4.8.0).
 
@@ -1128,12 +1128,12 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="OWApiError">
-        /// keel refused: 403 <c>storage_full</c> (the account's image storage is used up), 429 <c>quota_exceeded</c> (the
+        /// The server refused: 403 <c>storage_full</c> (the account's image storage is used up), 429 <c>quota_exceeded</c> (the
         /// world's daily limit, with <see cref="OWApiError.RetryAfter"/>) or <c>rate_limited</c> (wrong PINs), 503
         /// <c>media_unavailable</c>.
         /// </exception>
         /// <remarks>
-        /// A write key with its PIN, and no body. No <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which keel's document does
+        /// A write key with its PIN, and no body. No <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the API document does
         /// not list here. An account token or a keyless client is refused, and nothing is sent. The ticket is a credential:
         /// keep it out of logs. Mirrors the TypeScript SDK's <c>createMediaTicket</c> (4.6.0).
         /// </remarks>
@@ -1141,7 +1141,7 @@ namespace OnlyWorlds.Sdk
             => RequestAsync<OWMediaTicket>("POST", "/media/ticket", ct: ct);
 
         /// <summary>
-        /// Upload one image and get its permanent public URL: a ticket from keel (<see cref="CreateMediaTicketAsync"/>),
+        /// Upload one image and get its permanent public URL: a ticket from the server (<see cref="CreateMediaTicketAsync"/>),
         /// then the bytes straight to the upload host. Answers the host's 201; set its <see cref="OWUploadedImage.Url"/> as
         /// an element's <c>image_url</c> yourself (<see cref="PatchAsync{T}"/>).
         /// </summary>
@@ -1150,7 +1150,7 @@ namespace OnlyWorlds.Sdk
         /// The object key, sent as <c>X-Key</c>; it must start with the ticket's <see cref="OWMediaTicket.Prefix"/>. Null
         /// or empty: the host picks one.
         /// </param>
-        /// <param name="ticket">A ticket from <see cref="CreateMediaTicketAsync"/> to use instead of asking keel for one.</param>
+        /// <param name="ticket">A ticket from <see cref="CreateMediaTicketAsync"/> to use instead of asking the server for one.</param>
         /// <param name="ct">Cancels the requests.</param>
         /// <exception cref="ArgumentNullException"><paramref name="image"/> is null; nothing was sent.</exception>
         /// <exception cref="ArgumentException">
@@ -1158,7 +1158,7 @@ namespace OnlyWorlds.Sdk
         /// </exception>
         /// <exception cref="OWApiError">
         /// An image larger than the ticket's <see cref="OWMediaTicket.MaxBytes"/> is a 413 <c>too_large</c> before any
-        /// byte is sent. keel's refusals are <see cref="CreateMediaTicketAsync"/>'s; the host's arrive with its code: 401
+        /// byte is sent. The server's refusals are <see cref="CreateMediaTicketAsync"/>'s; the host's arrive with its code: 401
         /// <c>ticket_expired</c>, <c>ticket_used</c> or <c>ticket_invalid</c>, 400 <c>bad_key</c>, 409 <c>exists</c>, 413
         /// <c>too_large</c>, 415 <c>unsupported_type</c>, 502 <c>write_failed</c> (nothing stored; the ticket is still
         /// unspent). A ticket is spent once the upload succeeds: a retry needs a new one.
@@ -1194,12 +1194,12 @@ namespace OnlyWorlds.Sdk
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="ArgumentException"><paramref name="keyOrUrl"/> is null or empty; nothing was sent.</exception>
         /// <exception cref="OWApiError">
-        /// keel refused: 403 <c>permission_error</c> (neither uploader nor owner), 404 <c>not_found</c> (no removable image
+        /// The server refused: 403 <c>permission_error</c> (neither uploader nor owner), 404 <c>not_found</c> (no removable image
         /// under this key), 409 <c>removal_in_flight</c> (a ticket for this image is already out) or <c>upload_pending</c>
         /// (an upload is not yet recorded), both with <see cref="OWApiError.RetryAfter"/>.
         /// </exception>
         /// <remarks>
-        /// A write key with its PIN; the body is <c>{"key"}</c>. No <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which keel's
+        /// A write key with its PIN; the body is <c>{"key"}</c>. No <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the API
         /// document does not list here. Mirrors the TypeScript SDK's <c>createRemovalTicket</c> (4.8.0).
         /// </remarks>
         public Task<OWRemovalTicket> CreateRemovalTicketAsync(string keyOrUrl, CancellationToken ct = default)
@@ -1216,18 +1216,18 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// Remove one uploaded image: a removal ticket from keel (<see cref="CreateRemovalTicketAsync"/>), then the removal
+        /// Remove one uploaded image: a removal ticket from the server (<see cref="CreateRemovalTicketAsync"/>), then the removal
         /// at the upload host. The bytes go back to the uploading account's storage. Answers the host's 200.
         /// </summary>
         /// <param name="keyOrUrl">The object key, or the whole <c>image_url</c>. Not read when a ticket is given.</param>
-        /// <param name="ticket">A ticket from <see cref="CreateRemovalTicketAsync"/> to use instead of asking keel for one.</param>
+        /// <param name="ticket">A ticket from <see cref="CreateRemovalTicketAsync"/> to use instead of asking the server for one.</param>
         /// <param name="ct">Cancels the requests.</param>
         /// <exception cref="ArgumentException">
         /// No ticket and no key; or the ticket has no ticket, or no absolute http(s) <c>remove_url</c>. Nothing was sent to
         /// the host.
         /// </exception>
         /// <exception cref="OWApiError">
-        /// keel's refusals are <see cref="CreateRemovalTicketAsync"/>'s; the host's arrive with its code: 401
+        /// The server's refusals are <see cref="CreateRemovalTicketAsync"/>'s; the host's arrive with its code: 401
         /// <c>ticket_expired</c>, <c>ticket_used</c> or <c>ticket_invalid</c>, 403 <c>not_removable</c>, 502
         /// <c>remove_failed</c> (nothing removed; the ticket is still unspent).
         /// </exception>
@@ -1290,7 +1290,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The second step of a ticketed call: one POST to the upload host the ticket names, with the ticket as its Bearer
         /// and nothing of this client's (no key, PIN, Bearer token or write header), the bytes when there are any. Not a
-        /// keel request, so none of <see cref="RequestWithResponseAsync{T}"/>'s rules apply. The host's refusal is an
+        /// server request, so none of <see cref="RequestWithResponseAsync{T}"/>'s rules apply. The host's refusal is an
         /// <see cref="OWApiError"/> with its code (<see cref="BuildError"/> reads its <c>{"error": "code"}</c>); no answer
         /// is an <see cref="OWTransportError"/> naming the host, never the ticket.
         /// </summary>
@@ -1324,12 +1324,12 @@ namespace OnlyWorlds.Sdk
         // -- Files on elements -------------------------------------------------------
         //
         // A file is seen by whoever may see its element, and never rides on the element: it is not in its body, its
-        // change_seq or /changes. An upload is the image's two steps: a ticket from keel, then the raw bytes to the upload
+        // change_seq or /changes. An upload is the image's two steps: a ticket from the server, then the raw bytes to the upload
         // host with the ticket alone. Mirrors the TypeScript SDK's listFiles, worldFiles, createFileTicket, uploadFile,
         // fileDownloadLink and removeFile (4.32.0).
 
         /// <summary>
-        /// GET /{type}/{id}/files -- the element's files, newest first, the rows of keel's <c>{data}</c> (no paging): each
+        /// GET /{type}/{id}/files -- the element's files, newest first, the rows of the server's <c>{data}</c> (no paging): each
         /// with its name, kind, size in bytes, label (or null), who added it (<see cref="OWFileAddedBy.Agent"/> true when an
         /// agent did, <see cref="OWFileAddedBy.Owner"/> when the world's current owner did) and when.
         /// </summary>
@@ -1363,7 +1363,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <param name="type">The element's type.</param>
         /// <param name="id">The element's id. Escaped.</param>
-        /// <param name="name">The file's name with its extension, sent as given (keel cleans it).</param>
+        /// <param name="name">The file's name with its extension, sent as given (the server cleans it).</param>
         /// <param name="size">The file's size in bytes.</param>
         /// <param name="kind">
         /// The file's kind, sent as given; null reads it from <paramref name="name"/>'s extension
@@ -1374,11 +1374,11 @@ namespace OnlyWorlds.Sdk
         /// </param>
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="ArgumentException">
-        /// No name, or a name whose extension keel takes no file with and no <paramref name="kind"/>; the message names the
+        /// No name, or a name whose extension the server takes no file with and no <paramref name="kind"/>; the message names the
         /// extensions it takes. Nothing was sent.
         /// </exception>
         /// <exception cref="OWApiError">
-        /// keel refused: 413 <c>file_too_large</c> (<see cref="OWApiError.IsFileTooLarge"/>, over 25 MB, param
+        /// The server refused: 413 <c>file_too_large</c> (<see cref="OWApiError.IsFileTooLarge"/>, over 25 MB, param
         /// <c>size</c>); 403 <c>files_full</c> (<see cref="OWApiError.IsFilesFull"/>, the world's 250 MB has no room for
         /// it) or <c>not_author</c> (a contributor's key on an element someone else made); 422 <c>invalid_request</c>
         /// (param <c>kind</c>, <c>name</c>, <c>size</c> or <c>label</c>); 429 <c>quota_exceeded</c>
@@ -1387,9 +1387,9 @@ namespace OnlyWorlds.Sdk
         /// </exception>
         /// <remarks>
         /// A write key that may change the element, with its PIN. The body is <c>{name, kind, size}</c> and
-        /// <c>label</c> when given. An agent client sends <c>X-OW-Agent</c> here, the one files route keel's document lists
-        /// it on, so the file reads <see cref="OWFileAddedBy.Agent"/> true; no <c>X-OW-Client</c>, which keel does not read
-        /// here, and no <c>Idempotency-Key</c>, by keel's rule: the single-use ticket is the idempotency, and a second
+        /// <c>label</c> when given. An agent client sends <c>X-OW-Agent</c> here, the one files route the API document lists
+        /// it on, so the file reads <see cref="OWFileAddedBy.Agent"/> true; no <c>X-OW-Client</c>, which the server does not read
+        /// here, and no <c>Idempotency-Key</c>, by the server's rule: the single-use ticket is the idempotency, and a second
         /// call is a second ticket. The ticket is a credential: keep it out of logs. Mirrors the TypeScript SDK's
         /// <c>createFileTicket</c> (4.32.0; <c>X-OW-Agent</c> from 4.33.1).
         /// </remarks>
@@ -1410,10 +1410,10 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// Attach one file to an element: a ticket from keel (<see cref="CreateFileTicketAsync"/>, with the bytes' length
+        /// Attach one file to an element: a ticket from the server (<see cref="CreateFileTicketAsync"/>, with the bytes' length
         /// as its size), then the bytes straight to the upload host. Answers the host's 201: <see cref="OWUploadedFile.Key"/>,
         /// <see cref="OWUploadedFile.Fid"/> (the file's id), the bytes, the type and the ETag. The file appears in
-        /// <see cref="ListFilesAsync"/> once the host has reported it to keel, which can be a moment after this returns.
+        /// <see cref="ListFilesAsync"/> once the host has reported it to the server, which can be a moment after this returns.
         /// </summary>
         /// <param name="type">The element's type.</param>
         /// <param name="id">The element's id. Escaped.</param>
@@ -1422,7 +1422,7 @@ namespace OnlyWorlds.Sdk
         /// <param name="kind">As <see cref="CreateFileTicketAsync"/>'s.</param>
         /// <param name="label">As <see cref="CreateFileTicketAsync"/>'s.</param>
         /// <param name="ticket">
-        /// A ticket from <see cref="CreateFileTicketAsync"/> to use instead of asking keel for one: then no name, kind or
+        /// A ticket from <see cref="CreateFileTicketAsync"/> to use instead of asking the server for one: then no name, kind or
         /// label is read, since the ticket carries them.
         /// </param>
         /// <param name="onProgress">
@@ -1437,7 +1437,7 @@ namespace OnlyWorlds.Sdk
         /// </exception>
         /// <exception cref="OWApiError">
         /// A file larger than the ticket's <see cref="OWFileTicket.MaxBytes"/> is a 413 <c>too_large</c> before any byte is
-        /// sent. keel's refusals are <see cref="CreateFileTicketAsync"/>'s; the host's arrive with its code: 401
+        /// sent. The server's refusals are <see cref="CreateFileTicketAsync"/>'s; the host's arrive with its code: 401
         /// <c>ticket_expired</c>, <c>ticket_invalid</c> or <c>ticket_used</c>; 409 <c>exists</c> (an earlier send with this
         /// ticket succeeded, so the file is there); 413 <c>too_large</c>; 415 <c>unsupported_type</c> (the bytes are not the
         /// kind: a pdf must start as one, a text file must be UTF-8 with no NUL in its first 8 KB, a zip must be a world's
@@ -1512,7 +1512,7 @@ namespace OnlyWorlds.Sdk
 
         private static string FilesPath(string type, string id) => $"/{Seg("type", type)}/{Seg("id", id)}/files";
 
-        /// <summary><see cref="OWFileKinds.Of"/>, or an <see cref="ArgumentException"/> naming the extensions keel takes.</summary>
+        /// <summary><see cref="OWFileKinds.Of"/>, or an <see cref="ArgumentException"/> naming the extensions the server takes.</summary>
         private static string RequireFileKind(string name)
         {
             var kind = OWFileKinds.Of(name);
@@ -1540,11 +1540,11 @@ namespace OnlyWorlds.Sdk
         /// one; it names only fields this key's view of the element holds.
         /// </param>
         /// <param name="evidence">What the change rests on: text or an element id, 1 to 2,000 characters.</param>
-        /// <param name="expires">When it lapses, 1 to 365 days out; keel's default is 30 days. Sent as UTC.</param>
+        /// <param name="expires">When it lapses, 1 to 365 days out; the server's default is 30 days. Sent as UTC.</param>
         /// <param name="idempotencyKey">A retry with the same key and body replays the first answer for 24 hours: no second proposal.</param>
         /// <remarks>
         /// Any member who reads the element proposes: the owner with its write key and PIN; a co-builder, a contributor,
-        /// a guest, an agent seat or a player seat, whose read key is enough. keel keeps the element's values for those
+        /// a guest, an agent seat or a player seat, whose read key is enough. The server keeps the element's values for those
         /// fields now as the row's <see cref="OWProposal.Base"/>. Refusals: 422 <see cref="OWApiError.IsFieldNotVisible"/>,
         /// 422 <see cref="OWApiError.IsTooManyOpen"/> (5 open per element per proposer, 50 per world), 400
         /// <c>invalid_link</c>, 403 for a read key with no member, 404 for an element this key cannot see.
@@ -1598,15 +1598,15 @@ namespace OnlyWorlds.Sdk
         /// Two kinds of row in one order, told apart by <see cref="OWProposal.Kind"/>: a proposed change to an
         /// element, and a new element written as proposed, one carrying <c>x_review_proposed</c>
         /// (<see cref="OWProposal.IsNewElement"/>; listed under <c>open</c>, <c>lapsed</c> and <c>all</c>, never
-        /// <c>accepted</c> or <c>declined</c>; settled with <see cref="ReviewNewElementAsync"/>). keel reads at most the
+        /// <c>accepted</c> or <c>declined</c>; settled with <see cref="ReviewNewElementAsync"/>). The server reads at most the
         /// 500 newest marked elements. The page's <c>next_cursor</c> is opaque: pass it back as it came.
         /// </remarks>
         public Task<OWProposalPage> WorldProposalsAsync(OWProposalQuery query = default, CancellationToken ct = default)
             => TaggedListAsync("worldProposals", "/world/proposals", query, ct);
 
         /// <summary>
-        /// One list read that may be conditional (the TypeScript SDK's <c>taggedList</c>, 4.221.0): the page with keel's
-        /// <c>ETag</c>, or, on keel's 304 to <see cref="OWProposalQuery.IfNoneMatch"/>, an <see cref="OWProposalPage.Unchanged"/>
+        /// One list read that may be conditional (the TypeScript SDK's <c>taggedList</c>, 4.221.0): the page with the server's
+        /// <c>ETag</c>, or, on the server's 304 to <see cref="OWProposalQuery.IfNoneMatch"/>, an <see cref="OWProposalPage.Unchanged"/>
         /// page with no rows. An empty tag is refused before sending; a 304 to a read that sent none is an
         /// <see cref="OWApiError"/> (status 304): there is no list to return.
         /// </summary>
@@ -1695,7 +1695,7 @@ namespace OnlyWorlds.Sdk
         /// <c>X-OW-Client</c> goes with it; <c>X-OW-Agent</c> does not. A proposed change to an existing element is decided
         /// with <see cref="AcceptProposalAsync"/> or <see cref="DeclineProposalAsync"/> instead. Mirrors the npm SDK's
         /// <c>reviewNewElement</c> (4.66.0) and the Python package's <c>review_new_element</c> (0.35.0), whose refusal of
-        /// a reason on an accept this follows (keel answers one 422).
+        /// a reason on an accept this follows (the server answers one 422).
         /// </remarks>
         /// <exception cref="ArgumentException">
         /// The decision is not <c>accept</c> or <c>decline</c>, or a reason goes with an accept; nothing was sent.
@@ -1722,7 +1722,7 @@ namespace OnlyWorlds.Sdk
             var path = $"/{Seg("type", type)}/{Seg("id", id)}/review";
             var answer = await RequestAsync<OWReviewed>("POST", path, body: body, named: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
 
-            // keel answers exactly one of the two; a 200 without the one this decision settles is never read as settled.
+            // The server answers exactly one of the two; a 200 without the one this decision settles is never read as settled.
             var settled = decision == OWReviewed.Accept ? answer?.Element != null : answer?.Deleted != null;
             if (!settled)
             {
@@ -1745,7 +1745,7 @@ namespace OnlyWorlds.Sdk
             new System.Text.RegularExpressions.Regex(@"\A[A-Za-z0-9][A-Za-z0-9_.-]*\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// One caller value as one path segment, or an <see cref="ArgumentException"/> before anything is sent. keel
+        /// One caller value as one path segment, or an <see cref="ArgumentException"/> before anything is sent. The server
         /// decodes an escaped slash before it routes (<c>/character/&lt;id&gt;%2Fhidden</c> reaches the hide route), so
         /// escaping alone cannot keep a value in its segment: a value that is not one segment is refused, named, and what
         /// passes is escaped too. Every value in a request path goes through here (a test reads the source to hold it).
@@ -1773,7 +1773,7 @@ namespace OnlyWorlds.Sdk
             return string.Join("&", query);
         }
 
-        /// <summary>A time as keel's ISO 8601, in UTC, to the second.</summary>
+        /// <summary>A time as the server's ISO 8601, in UTC, to the second.</summary>
         private static string Utc(DateTimeOffset at)
             => at.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
@@ -1796,7 +1796,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="ArgumentNullException"><paramref name="world"/> is null; nothing was sent.</exception>
         /// <exception cref="ArgumentException">
         /// The world has no name, or its <see cref="OWAccountWorldCreate.KeyName"/> is blank or past 80 characters after
-        /// keel's trim, each a 422 at keel; nothing was sent.
+        /// the server's trim, each a 422 at the server; nothing was sent.
         /// </exception>
         /// <exception cref="OWApiError">
         /// The server refused. A 422 with <see cref="OWApiError.Param"/> <c>pin</c> is the PIN: the account has none and
@@ -1806,17 +1806,17 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// <para>
         /// An account token only, sent as its Bearer and never with <c>API-Pin</c>. No <c>X-OW-Agent</c> or
-        /// <c>X-OW-Client</c>, which keel's document does not list here, and no <c>Idempotency-Key</c>, which it does
+        /// <c>X-OW-Client</c>, which the API document does not list here, and no <c>Idempotency-Key</c>, which it does
         /// not take: if the answer is lost, the world is on the account's world list without its full key, and a new
         /// key is minted for it there.
         /// </para>
         /// <para>
         /// <see cref="OWAccountWorldCreate.Source"/> and <see cref="OWAccountWorldCreate.Producer"/> are the folder
-        /// format's provenance lines, from a tool that makes the world from a folder; keel keeps them as given and
+        /// format's provenance lines, from a tool that makes the world from a folder; the server keeps them as given and
         /// serves them back under the world's <c>origin</c> (<see cref="GetWorldAsync"/>). Mirrors the npm SDK's
         /// <c>createAccountWorld</c> (4.66.0), its refusal of any other key kind included. The key's name is checked as
         /// <see cref="MintWorldKeyAsync"/> checks its own, trimmed as Python's <c>str.strip()</c> trims and counted in code
-        /// points, so no name keel takes is refused here; the TypeScript SDK leaves both checks to keel.
+        /// points, so no name the server takes is refused here; the TypeScript SDK leaves both checks to the server.
         /// </para>
         /// </remarks>
         public async Task<OWAccountWorldCreated> CreateAccountWorldAsync(OWAccountWorldCreate world, CancellationToken ct = default)
@@ -1830,24 +1830,24 @@ namespace OnlyWorlds.Sdk
             }
 
             // keel's _clean_key_name: blank is a 422 on this route (the mint reads it as no name), and so is a name past
-            // KeyNameMax; the name goes as given, keel trims what it stores.
+            // KeyNameMax; the name goes as given, the server trims what it stores.
             var keyName = world.KeyName?.Trim(PythonSpace);
             if (keyName != null && (keyName.Length == 0 || CodePoints(keyName) > KeyNameMax))
             {
                 throw new ArgumentException(
-                    $"CreateAccountWorldAsync: KeyName is 1 to {KeyNameMax} characters once trimmed, as keel holds it; "
+                    $"CreateAccountWorldAsync: KeyName is 1 to {KeyNameMax} characters once trimmed, as the server holds it; "
                     + "null for a key with no name. Nothing was sent.",
                     nameof(world));
             }
 
-            // Only the members given: keel reads a null and a missing key alike here, so none is sent.
+            // Only the members given: the server reads a null and a missing key alike here, so none is sent.
             var body = OnlyGiven(world);
 
             return await RequestAsync<OWAccountWorldCreated>("POST", "/account/worlds", body: body, ct: ct).ConfigureAwait(OWAwait.OnCaller);
         }
 
         /// <summary>
-        /// GET /account/worlds -- every world the account owns or is a member of, the rows of keel's <c>{data}</c> (no
+        /// GET /account/worlds -- every world the account owns or is a member of, the rows of the server's <c>{data}</c> (no
         /// paging), each with its keys by name and last four: every key on a world it owns, only its own member keys on a
         /// shared one.
         /// </summary>
@@ -1872,11 +1872,11 @@ namespace OnlyWorlds.Sdk
         /// <param name="worldId">The world. Escaped.</param>
         /// <param name="ct">Cancels the request.</param>
         /// <param name="scope">
-        /// <c>read</c> or <c>write</c> (<c>r</c> and <c>w</c> the same, in any case, as keel reads it); null or empty:
+        /// <c>read</c> or <c>write</c> (<c>r</c> and <c>w</c> the same, in any case, as the server reads it); null or empty:
         /// a write key.
         /// </param>
         /// <param name="name">
-        /// The key's name, as the website's key list shows it: at most 80 characters once keel trims it. Null, empty
+        /// The key's name, as the website's key list shows it: at most 80 characters once the server trims it. Null, empty
         /// or blank: no name.
         /// </param>
         /// <param name="keep">
@@ -1886,14 +1886,14 @@ namespace OnlyWorlds.Sdk
         /// token. The answer says <see cref="OWMintedKey.Kept"/>.
         /// </param>
         /// <param name="idempotencyKey">
-        /// Sent as <c>Idempotency-Key</c>, which keel remembers on the key's row and never replays: a second mint with the
+        /// Sent as <c>Idempotency-Key</c>, which the server remembers on the key's row and never replays: a second mint with the
         /// same key makes a second key (a stored answer would keep the key). When an answer is lost,
         /// <see cref="MadeWorldKeyAsync"/> finds the key this call made, by the same idempotency key. Null: none sent.
         /// </param>
         /// <exception cref="InvalidOperationException">This client's key is not an account token (<c>ow_a_</c>); nothing was sent.</exception>
         /// <exception cref="ArgumentException">
         /// <paramref name="scope"/> is neither read nor write, or <paramref name="name"/> is past 80 characters after
-        /// keel's trim, each a 422 at keel; or <paramref name="idempotencyKey"/> is empty (a caller who passes one wants
+        /// the server's trim, each a 422 at the server; or <paramref name="idempotencyKey"/> is empty (a caller who passes one wants
         /// the lookup to find the key, and an empty one sends nothing to find it by); nothing was sent.
         /// </exception>
         /// <exception cref="OWApiError">
@@ -1902,22 +1902,22 @@ namespace OnlyWorlds.Sdk
         /// </exception>
         /// <remarks>
         /// <para>
-        /// Each option is sent only when given, as given, under keel's own key (<c>scope</c>, <c>name</c>,
-        /// <c>keep</c>); with none given no body is sent, which keel's document makes optional, all of it, and mints with
+        /// Each option is sent only when given, as given, under the server's own key (<c>scope</c>, <c>name</c>,
+        /// <c>keep</c>); with none given no body is sent, which the API document makes optional, all of it, and mints with
         /// its defaults: a write key, with no name, not kept (the TypeScript SDK sends <c>{}</c> there, the same mint).
-        /// The name is checked as keel checks it, trimmed of what Python's <c>str.strip()</c> trims and counted in code
-        /// points, so no name keel takes is refused here; keel trims the name it stores.
+        /// The name is checked as the server checks it, trimmed of what Python's <c>str.strip()</c> trims and counted in code
+        /// points, so no name the server takes is refused here; the server trims the name it stores.
         /// </para>
         /// <para>
         /// An account token only, sent as its Bearer, never with <c>API-Pin</c>; no <c>X-OW-Agent</c> or
-        /// <c>X-OW-Client</c>, which keel's document does not list here. The options come after <paramref name="ct"/>,
+        /// <c>X-OW-Client</c>, which the API document does not list here. The options come after <paramref name="ct"/>,
         /// so a caller passing it by position keeps working.
         /// </para>
         /// <para>
         /// When the answer may be lost: keep the idempotency key on the device before the send. A 4xx made no key. After
         /// a network error, a timeout or a cancel, ask <see cref="MadeWorldKeyAsync"/> and revoke the id it names
         /// (<see cref="RevokeWorldKeyAsync"/>), then mint again with a new idempotency key. Believe its "none made" only a
-        /// couple of minutes after the send, since a cancel stops the wait, not keel's work. Mirrors the TypeScript SDK's
+        /// couple of minutes after the send, since a cancel stops the wait, not the server's work. Mirrors the TypeScript SDK's
         /// <c>mintWorldKey</c> (4.45.0; without <c>X-OW-Agent</c> from 4.120.0; <c>idempotencyKey</c> from 4.134.0).
         /// </para>
         /// </remarks>
@@ -1943,7 +1943,7 @@ namespace OnlyWorlds.Sdk
             if (!string.IsNullOrEmpty(name) && CodePoints(name.Trim(PythonSpace)) > KeyNameMax)
             {
                 throw new ArgumentException(
-                    $"MintWorldKeyAsync: name is at most {KeyNameMax} characters once trimmed, as keel holds it. "
+                    $"MintWorldKeyAsync: name is at most {KeyNameMax} characters once trimmed, as the server holds it. "
                     + "Nothing was sent.",
                     nameof(name));
             }
@@ -1970,7 +1970,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="OWApiError">Any refusal but the two read as null below (a 401, a 429, a 5xx).</exception>
         /// <remarks>
         /// The owner finds the keys they minted, a member only the keys bound to their own membership; anything else is
-        /// keel's one 404, read as null. Null also for a 405, which a server from before the lookup answers (this path was
+        /// the server's one 404, read as null. Null also for a 405, which a server from before the lookup answers (this path was
         /// only the revoke's there), whatever its body. An account token only, sent as its Bearer. Mirrors the TypeScript
         /// SDK's <c>madeWorldKey</c> (4.134.0).
         /// </remarks>
@@ -2088,7 +2088,7 @@ namespace OnlyWorlds.Sdk
         /// <param name="worldId">The world. Escaped.</param>
         /// <param name="link">
         /// The link: <see cref="OWWorldLinkCreate.Reader"/> is required; each other member is sent only when it is not
-        /// null, in keel's spelling (<c>inviter_name</c>, <c>with_character</c>, <c>max_uses</c>).
+        /// null, in the server's spelling (<c>inviter_name</c>, <c>with_character</c>, <c>max_uses</c>).
         /// </param>
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="InvalidOperationException">This client's key is not an account token (<c>ow_a_</c>); nothing was sent.</exception>
@@ -2123,7 +2123,7 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// GET /account/worlds/{world_id}/links -- the world's invite links, the rows of keel's <c>{data}</c> (no paging),
+        /// GET /account/worlds/{world_id}/links -- the world's invite links, the rows of the server's <c>{data}</c> (no paging),
         /// never their codes: each with its <see cref="OWWorldLink.Status"/> and <see cref="OWWorldLink.Uses"/>.
         /// </summary>
         /// <param name="worldId">The world. Escaped.</param>
@@ -2219,7 +2219,7 @@ namespace OnlyWorlds.Sdk
         /// It ends this many minutes after the mint (1 to 1440), or at midnight UTC if that comes first. Null: at midnight
         /// UTC.
         /// </param>
-        /// <param name="name">A label for the token, at most 255 characters, sent as given. Null: none sent (keel names it after this token).</param>
+        /// <param name="name">A label for the token, at most 255 characters, sent as given. Null: none sent (the server names it after this token).</param>
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="InvalidOperationException">This client's key is not an account token (<c>ow_a_</c>); nothing was sent.</exception>
         /// <exception cref="ArgumentException">
@@ -2240,7 +2240,7 @@ namespace OnlyWorlds.Sdk
         /// </para>
         /// <para>
         /// An account token only, sent as its Bearer. Mirrors the TypeScript SDK's <c>mintAiToken</c> (4.138.0); the name
-        /// is counted in characters as keel counts it.
+        /// is counted in characters as the server counts it.
         /// </para>
         /// </remarks>
         public Task<OWMintedAiToken> MintAiTokenAsync(
@@ -2337,7 +2337,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="InvalidOperationException">This client's key is not an account token (<c>ow_a_</c>); nothing was sent.</exception>
         /// <exception cref="ArgumentException"><paramref name="name"/> is null; nothing was sent.</exception>
         /// <remarks>
-        /// The body is <c>{name}</c>, with <c>role</c> and <c>character</c> when given. No <c>Idempotency-Key</c>, by keel's
+        /// The body is <c>{name}</c>, with <c>role</c> and <c>character</c> when given. No <c>Idempotency-Key</c>, by the server's
         /// rule (a replay would have to keep the key): if the answer is lost, <see cref="ListSeatsAsync"/> shows the seat
         /// without its key, and <see cref="RekeySeatAsync"/> gives it a new one. An account token only, sent as its
         /// Bearer, never with a PIN or a write header. Mirrors the TypeScript SDK's <c>createSeat</c> (4.28.0).
@@ -2361,7 +2361,7 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// GET /account/worlds/{world_id}/seats -- the live agent seats you can see, the rows of keel's <c>{data}</c> (no
+        /// GET /account/worlds/{world_id}/seats -- the live agent seats you can see, the rows of the server's <c>{data}</c> (no
         /// paging): your own AI's, or, as the world's owner, every seat. No keys or secrets.
         /// </summary>
         /// <param name="worldId">The world. Escaped.</param>
@@ -2386,7 +2386,7 @@ namespace OnlyWorlds.Sdk
         /// <param name="ct">Cancels the request.</param>
         /// <exception cref="InvalidOperationException">This client's key is not an account token (<c>ow_a_</c>); nothing was sent.</exception>
         /// <remarks>
-        /// Its sponsor or the world's owner may. Sent with no body, and no <c>Idempotency-Key</c>, by keel's rule: if this
+        /// Its sponsor or the world's owner may. Sent with no body, and no <c>Idempotency-Key</c>, by the server's rule: if this
         /// answer is lost too, ask for another. An account token only, sent as its Bearer. Mirrors the TypeScript SDK's
         /// <c>rekeySeat</c> (4.29.0).
         /// </remarks>
@@ -2455,7 +2455,7 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// <para>
         /// Three requests, none with a key, PIN or Bearer of this client's whatever it holds: POST
-        /// <c>{BaseUrl}/auth/app/v1/auth/login</c> <c>{email|username, password}</c> at keel's sign-in service, which answers
+        /// <c>{BaseUrl}/auth/app/v1/auth/login</c> <c>{email|username, password}</c> at the server's sign-in service, which answers
         /// a short-lived session; POST <c>/account/tokens</c> with that session as <c>X-Session-Token</c>, which mints the
         /// token; then DELETE <c>{BaseUrl}/auth/app/v1/auth/session</c> with the session, whether the mint worked or not,
         /// given five seconds at most and its failure ignored. Only the token is kept: the session never leaves this call.
@@ -2463,7 +2463,7 @@ namespace OnlyWorlds.Sdk
         /// <para>
         /// The mint's body is <c>{name}</c> with <paramref name="tokenName"/>, and there is none without it. The
         /// TypeScript SDK requires its <c>tokenName</c>; here it is optional, so a call written before it compiles
-        /// unchanged. keel counts the name as sent, in characters (code points: an emoji is one), and refuses past 255.
+        /// unchanged. The server counts the name as sent, in characters (code points: an emoji is one), and refuses past 255.
         /// A person signing in holds no key: the bare client (<c>new OWClientConfig { Transport }</c>) is theirs. Mirrors
         /// the TypeScript SDK's <c>signInWithPassword</c> (4.31.0).
         /// </para>
@@ -2582,7 +2582,7 @@ namespace OnlyWorlds.Sdk
 
             try
             {
-                // The body is { name } when a name is given, and none otherwise: keel's body is optional, and none mints a
+                // The body is { name } when a name is given, and none otherwise: the server's body is optional, and none mints a
                 // token with no name.
                 var mint = new OWRequest
                 {
@@ -2603,7 +2603,7 @@ namespace OnlyWorlds.Sdk
                 var token = row?["token"] is JValue t && t.Type == JTokenType.String && (string)t != "" ? (string)t : null;
                 if (minted.Status != 201 || token == null)
                 {
-                    // keel's envelope: { error: { code, message, ... } }.
+                    // The server's envelope: { error: { code, message, ... } }.
                     var err = row?["error"] as JObject;
                     string SafeMint(string text, string fallback)
                         => token != null && text != null && text.Contains(token) ? fallback : Safe(text, fallback);
@@ -2665,7 +2665,7 @@ namespace OnlyWorlds.Sdk
         /// (<c>https://www.onlyworlds.com/signin/authorize</c>) to open in the system browser. No request is sent, on any
         /// client. Keep the answer until the return reaches the app, then hand both to <see cref="CompleteSignInAsync"/>.
         /// </summary>
-        /// <param name="clientId">The <c>client_id</c> keel's registry lists the tool under (<c>GET /api/v2/auth/clients</c>).</param>
+        /// <param name="clientId">The <c>client_id</c> the server's registry lists the tool under (<c>GET /api/v2/auth/clients</c>).</param>
         /// <param name="redirectUri">
         /// The registered return address, the exact string. A web tool's is <c>https:</c>. A tool registered as native
         /// may pass a loopback address with the port it bound for this sign-in (<c>http://127.0.0.1:&lt;port&gt;/&lt;path&gt;</c>
@@ -2681,7 +2681,7 @@ namespace OnlyWorlds.Sdk
         /// <see cref="OWSignInResult.Scope"/> answers the scope the server granted.
         /// </param>
         /// <exception cref="ArgumentException">
-        /// No client id, a scope other than <c>world:read</c>, or a return address keel cannot match, saying why and what it
+        /// No client id, a scope other than <c>world:read</c>, or a return address the server cannot match, saying why and what it
         /// takes.
         /// </exception>
         /// <remarks>
@@ -2697,7 +2697,7 @@ namespace OnlyWorlds.Sdk
         public OWSignInBegun SignInWithOnlyWorlds(string clientId, string redirectUri, string scope = null)
         {
             if (string.IsNullOrEmpty(clientId))
-                throw new ArgumentException("SignInWithOnlyWorlds needs clientId, the tool's id in keel's registry.", nameof(clientId));
+                throw new ArgumentException("SignInWithOnlyWorlds needs clientId, the tool's id in the server's registry.", nameof(clientId));
 
             if (scope != null && scope != OWSignIn.ReadScope)
             {
@@ -2759,7 +2759,7 @@ namespace OnlyWorlds.Sdk
         /// <c>world:read</c>, call <see cref="OWGameSignInOptions.OnListening"/> with the address, open the browser
         /// (<see cref="OWGameSignInOptions.OpenUrl"/>, by default <c>Application.OpenURL</c>), wait for the one return that
         /// carries this sign-in's state, answer the browser a small page, and complete it at once with
-        /// <see cref="CompleteSignInAsync"/>: keel's code lives 60 seconds. An answer that is not read-only is refused
+        /// <see cref="CompleteSignInAsync"/>: the server's code lives 60 seconds. An answer that is not read-only is refused
         /// (<c>not_read_only</c>) after one bounded request to end that token.
         /// </para>
         /// <para>
@@ -2800,7 +2800,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="OWSignInError">
         /// <c>state_mismatch</c> (no sign-in pending, another state or none, or the wrong page; nothing sent),
         /// <c>cancelled</c> (the person pressed Cancel on onlyworlds.com: the return carries this sign-in's state,
-        /// <c>error=access_denied</c> and no code; nothing sent, the sign-in ended), <c>invalid_grant</c> (keel's 400: the
+        /// <c>error=access_denied</c> and no code; nothing sent, the sign-in ended), <c>invalid_grant</c> (the server's 400: the
         /// code used, expired, or another tool's), <c>rate_limited</c>, <c>offline</c>, <c>failed</c> (also a return
         /// with another <c>error</c> and no code, that error as <see cref="OWSignInError.Code"/>; nothing sent).
         /// </exception>
@@ -2838,7 +2838,7 @@ namespace OnlyWorlds.Sdk
             // Checked before the pending sign-in is read or spent: a refusal here spends nothing.
             var ai = AiTokenParams(nameof(CompleteSignInAsync), aiUses, aiLifetimeMinutes, nameof(aiUses), nameof(aiLifetimeMinutes));
 
-            // A read-only sign-in gets no AI door token, and keel would spend the code refusing it (422, param ai_uses):
+            // A read-only sign-in gets no AI door token, and the server would spend the code refusing it (422, param ai_uses):
             // refused here, so the same return can be completed without the AI uses.
             if (ai.ContainsKey("ai_uses") && pending.Scope == OWSignIn.ReadScope)
             {
@@ -2870,7 +2870,7 @@ namespace OnlyWorlds.Sdk
                     "This page is not the return address the sign-in was started with.");
             }
 
-            // keel's Cancel comes back with error=access_denied, this sign-in's state and no code: the person said no, so
+            // The server's Cancel comes back with error=access_denied, this sign-in's state and no code: the person said no, so
             // the sign-in ends and nothing is sent. Any other error a return carries ends it as failed, its code kept.
             var returned = OWSignIn.QueryValue(url, "error");
             if (string.IsNullOrEmpty(code) && returned != null)
@@ -2917,7 +2917,7 @@ namespace OnlyWorlds.Sdk
             var errParam = err?["param"]?.Type == JTokenType.String && (string)err["param"] != "" ? (string)err["param"] : null;
             var said = err?["message"]?.Type == JTokenType.String ? (string)err["message"] : null;
 
-            // keel's words, unless they hold the code or the verifier.
+            // The server's words, unless they hold the code or the verifier.
             string Words(string fallback)
                 => said == null || said.Contains(code) || said.Contains(pending.Verifier) ? fallback : said;
 
@@ -2986,7 +2986,7 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// A games' sign-in stopped while its exchange was in flight: when keel's late answer carries a token and its id,
+        /// A games' sign-in stopped while its exchange was in flight: when the server's late answer carries a token and its id,
         /// that token is ended (one revoke, the token as its own Bearer, read back by no one); any other end of the
         /// exchange is observed and dropped.
         /// </summary>
@@ -3053,7 +3053,7 @@ namespace OnlyWorlds.Sdk
             }
         }
 
-        /// <summary>The longest list of AI uses one AI door token names (keel's <c>USES_MAX</c>).</summary>
+        /// <summary>The longest list of AI uses one AI door token names (the server's <c>USES_MAX</c>).</summary>
         private const int AiUsesMax = 8;
 
         /// <summary>The longest an AI door token may be asked to live, in minutes: a day.</summary>
@@ -3174,7 +3174,7 @@ namespace OnlyWorlds.Sdk
 
         // -- Ask your world -------------------------------------------------------
         //
-        // keel's AI proxy, metered per account: one token rating a day that ask, sort and the Council spend from
+        // The server's AI proxy, metered per account: one token rating a day that ask, sort and the Council spend from
         // (AllowanceAsync reads it). A refusal does not count. Mirrors the TypeScript SDK's ask (4.13.0), sort (4.18.0)
         // and allowance (4.21.0). Ask and sort are deprecated in favour of the AI door's uses of the same names
         // (AiAsync, below), as the TypeScript SDK deprecates them in 4.139.0; both keep working until 1.0, where they
@@ -3191,7 +3191,7 @@ namespace OnlyWorlds.Sdk
             + "twice. SortAsync keeps working until then.";
 
         /// <summary>
-        /// POST /account/ask -- a question about a world the account owns or is in, answered by keel's AI proxy from
+        /// POST /account/ask -- a question about a world the account owns or is in, answered by the server's AI proxy from
         /// <paramref name="context"/> only: <c>The world doesn't say.</c> when the context does not hold the answer.
         /// </summary>
         /// <param name="worldId">The world the question is about, sent as <c>world_id</c>.</param>
@@ -3204,7 +3204,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="InvalidOperationException">This client's key is not an account token (<c>ow_a_</c>); nothing was sent.</exception>
         /// <exception cref="ArgumentException">No world, question or context; nothing was sent.</exception>
         /// <exception cref="OWApiError">
-        /// keel refused, and nothing was counted: 429 <c>quota_exceeded</c> (<see cref="OWApiError.IsQuotaExceeded"/>, the
+        /// The server refused, and nothing was counted: 429 <c>quota_exceeded</c> (<see cref="OWApiError.IsQuotaExceeded"/>, the
         /// day's tokens used up and no own AI key saved, <see cref="OWApiError.RetryAfter"/> running to midnight UTC), 422
         /// <c>own_key_refused</c> (<see cref="OWApiError.IsOwnKeyRefused"/>: the own key's provider refused it; not worth
         /// retrying, send the person to their account page), 503 <c>ask_unavailable</c>
@@ -3250,7 +3250,7 @@ namespace OnlyWorlds.Sdk
         /// </param>
         /// <param name="slice">
         /// Up to 100 elements the notes may be about (id, lower-case type, name up to 200 characters, anchor up to 120);
-        /// an anchor goes only when given. Every id in a row is from the slice: keel moves any other row to
+        /// an anchor goes only when given. Every id in a row is from the slice: the server moves any other row to
         /// <see cref="OWSortAnswer.NotProposed"/> with its reason.
         /// </param>
         /// <param name="ct">Cancels the request.</param>
@@ -3318,11 +3318,11 @@ namespace OnlyWorlds.Sdk
 
         // -- The AI door ----------------------------------------------------------
         //
-        // keel's one route a tool calls a model through, by a named use: GET /account/ai lists the uses, POST
+        // The server's one route a tool calls a model through, by a named use: GET /account/ai lists the uses, POST
         // /account/ai/{use} calls one with the use's own body, metered on the same token rating as ask and sort. Mirrors
         // the TypeScript SDK's aiUses and ai (4.137.0; rating_need and the provider's words 4.140.0).
 
-        /// <summary>The longest <c>Idempotency-Key</c> keel takes on an AI use, in characters (its document's cap).</summary>
+        /// <summary>The longest <c>Idempotency-Key</c> the server takes on an AI use, in characters (its document's cap).</summary>
         private const int AiIdempotencyKeyMax = 200;
 
         /// <summary>
@@ -3366,7 +3366,7 @@ namespace OnlyWorlds.Sdk
         /// </exception>
         /// <exception cref="ArgumentNullException"><paramref name="body"/> is null; nothing was sent.</exception>
         /// <exception cref="OWApiError">
-        /// keel refused, none of them counted against the rating: 429 <c>use_ceiling</c>
+        /// The server refused, none of them counted against the rating: 429 <c>use_ceiling</c>
         /// (<see cref="OWApiError.IsUseCeiling"/>: the use's calls for the day are made), 429 <c>use_in_flight</c>
         /// (<see cref="OWApiError.IsUseInFlight"/>: another call to this use is running; wait
         /// <see cref="OWApiError.RetryAfter"/>), 429 <c>quota_exceeded</c> (<see cref="OWApiError.IsQuotaExceeded"/>: the
@@ -3386,7 +3386,7 @@ namespace OnlyWorlds.Sdk
         /// </para>
         /// <para>
         /// An account token, or an AI door token that names this use, sent as its Bearer, never with <c>API-Pin</c>; the
-        /// client's name goes as <c>X-OW-Client</c>, and <c>X-OW-Agent</c> never, which keel's document does not declare
+        /// client's name goes as <c>X-OW-Client</c>, and <c>X-OW-Agent</c> never, which the API document does not declare
         /// on the door. Mirrors the TypeScript SDK's <c>ai(use, body, { idempotencyKey })</c> (4.137.0).
         /// </para>
         /// </remarks>
@@ -3403,7 +3403,7 @@ namespace OnlyWorlds.Sdk
         /// idempotency key, under which a retry is answered from the first call and billed nothing.
         /// </summary>
         /// <param name="body">
-        /// <c>{world_id, question, context}</c>, sent as given; a member left null is not sent, and keel's 422 names it.
+        /// <c>{world_id, question, context}</c>, sent as given; a member left null is not sent, and the server's 422 names it.
         /// </param>
         /// <param name="idempotencyKey">As on <see cref="AiAsync(string, JObject, string, CancellationToken)"/>.</param>
         /// <param name="ct">Cancels the request.</param>
@@ -3426,7 +3426,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <param name="body">
         /// <c>{world_id, notes, slice}</c>: each note as <see cref="SortAsync"/> sends it, each slice row with only the
-        /// members given; a member left null is not sent (the slice is optional), and keel's 422 names a missing one.
+        /// members given; a member left null is not sent (the slice is optional), and the server's 422 names a missing one.
         /// </param>
         /// <param name="idempotencyKey">As on <see cref="AiAsync(string, JObject, string, CancellationToken)"/>.</param>
         /// <param name="ct">Cancels the request.</param>
@@ -3521,8 +3521,8 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// A request model as a body of only the members given, in keel's spelling: a member left null is not sent, so
-        /// keel's default holds.
+        /// A request model as a body of only the members given, in the server's spelling: a member left null is not sent, so
+        /// the server's default holds.
         /// </summary>
         private static JObject OnlyGiven(object model)
             => JObject.FromObject(model, Newtonsoft.Json.JsonSerializer.Create(
@@ -3557,7 +3557,7 @@ namespace OnlyWorlds.Sdk
         /// <param name="cursor">
         /// The previous page's <c>cursor</c>, passed back as is; null or empty starts from the
         /// beginning. It goes out as <c>since</c>: the element lists page with <c>cursor</c>, this
-        /// feed takes <c>since</c>, and keel refuses any other parameter with a 422. A bare
+        /// feed takes <c>since</c>, and the server refuses any other parameter with a 422. A bare
         /// <c>change_seq</c> works for an owner or member key, but a guest key's feed answers it
         /// with 409 <c>resync_required</c>: persist the cursor, not a number.
         /// </param>
@@ -3580,9 +3580,9 @@ namespace OnlyWorlds.Sdk
         /// <c>limit</c> with a 422 where the element lists clamp it.
         /// </para>
         /// <para>
-        /// The tip read is conditional: keel tags its answer with an ETag covering the head and the
+        /// The tip read is conditional: the server tags its answer with an ETag covering the head and the
         /// epoch, the client keeps the last one and sends it as <c>If-None-Match</c> on its next tip read, exactly as
-        /// received (<c>W/</c> and quotes included, never compared). When nothing moved keel answers 304 with no
+        /// received (<c>W/</c> and quotes included, never compared). When nothing moved the server answers 304 with no
         /// body, refunded against the request budget, and this returns the last 200's head, cursor and epoch with
         /// <see cref="OWChangesPage.Unchanged"/> true. A poller reads the tip, waits when it is unchanged, and walks
         /// the feed when head or epoch moved past what it applied; the interval is the caller's, the client never
@@ -3594,7 +3594,7 @@ namespace OnlyWorlds.Sdk
         /// An account token reads the feed of the world <see cref="World"/> names, sending <c>world=&lt;id&gt;</c> and its
         /// Bearer, as its grant there: a guest's or a contributor's slice as for their key, a world it cannot read a 404.
         /// Without <see cref="World"/> set it is an <see cref="InvalidOperationException"/>, and nothing is sent. A world
-        /// key sends no <c>world</c> (keel answers one beside a key with a 422); a keyless client is refused. The cursor
+        /// key sends no <c>world</c> (the server answers one beside a key with a 422); a keyless client is refused. The cursor
         /// and the tip read's tag belong to one world and one signed-in person: keep them per client, never shared.
         /// Mirrors the TypeScript SDK's <c>changes</c> and <c>changesHead</c> on an account token (4.229.0).
         /// </para>
@@ -3670,7 +3670,7 @@ namespace OnlyWorlds.Sdk
             return page;
         }
 
-        /// <summary>keel's cap on one <c>/changes</c> page (<c>core/changes.py</c>); over it is a 422.</summary>
+        /// <summary>The server's cap on one <c>/changes</c> page (<c>core/changes.py</c>); over it is a 422.</summary>
         private const int MaxChangesLimit = 1000;
 
         /// <summary>The last tip read's ETag (null when it sent none) and the head, cursor and epoch its 200 answered.</summary>
@@ -3687,7 +3687,7 @@ namespace OnlyWorlds.Sdk
         // -- Core -------------------------------------------------------------
 
         /// <summary>
-        /// Any route of keel's, on this client's own rules: the escape hatch for a route no typed call here makes. Answers
+        /// Any route of the server's, on this client's own rules: the escape hatch for a route no typed call here makes. Answers
         /// the body as served (a <see cref="JToken"/>, its dates kept as the strings they were), or null for a 204 or an
         /// empty body.
         /// </summary>
@@ -3708,7 +3708,7 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// <para>
         /// What it adds is what every typed call adds: the key as <c>API-Key</c>, or an account token as its Bearer; the PIN
-        /// only where keel checks it (any method but GET, <c>/me</c>, and every request of a legacy key); <c>world=</c> on a
+        /// only where the server checks it (any method but GET, <c>/me</c>, and every request of a legacy key); <c>world=</c> on a
         /// <see cref="OWRequestOptions.WorldRead"/> GET or an <see cref="OWAccountTokenRoute.World"/> route of a client with
         /// <see cref="World"/> set; <c>Content-Type</c> with a body; <c>X-OW-Agent</c> on an agent client's
         /// <see cref="OWRequestOptions.Write"/> and <c>X-OW-Client</c> on an <see cref="OWRequestOptions.ElementWrite"/>.
@@ -3749,7 +3749,7 @@ namespace OnlyWorlds.Sdk
                 accountToken: o.AccountToken, auth: o.Auth, agentOnly: o.Write && !o.ElementWrite);
         }
 
-        /// <summary>The methods <see cref="RequestAsync(string, string, OWRequestOptions, CancellationToken)"/> sends: keel's five.</summary>
+        /// <summary>The methods <see cref="RequestAsync(string, string, OWRequestOptions, CancellationToken)"/> sends: the server's five.</summary>
         private static readonly string[] RequestMethods = { "GET", "POST", "PUT", "PATCH", "DELETE" };
 
         private async Task<T> RequestAsync<T>(
@@ -3777,29 +3777,29 @@ namespace OnlyWorlds.Sdk
         /// <param name="notModified">A 304 is returned with a default value instead of thrown; the caller reads the status.</param>
         /// <param name="ifMatch">A <c>change_seq</c> sent as <c>If-Match</c>, quoted.</param>
         /// <param name="named">
-        /// A write keel reads <c>X-OW-Client</c> on but not <c>X-OW-Agent</c> (propose and accept).
+        /// A write the server reads <c>X-OW-Client</c> on but not <c>X-OW-Agent</c> (propose and accept).
         /// </param>
         /// <param name="proposable">
-        /// A write keel may answer 202 with <c>{proposal}</c> (a patch, a link edit): a 202 then throws an
+        /// A write the server may answer 202 with <c>{proposal}</c> (a patch, a link edit): a 202 then throws an
         /// <see cref="OWProposedError"/> instead of returning a body that is not the element.
         /// </param>
         /// <param name="worldRead">
-        /// A GET keel serves an account token, or no key, with <c>world=&lt;id&gt;</c> (element list and get, the world
+        /// A GET the server serves an account token, or no key, with <c>world=&lt;id&gt;</c> (element list and get, the world
         /// GET). On a client with <see cref="World"/> set, <c>world=&lt;id&gt;</c> is added to the query.
         /// </param>
         /// <param name="accountToken">
-        /// A world route keel's document declares the account token on beside the world key (the lens routes): an account
+        /// A world route the API document declares the account token on beside the world key (the lens routes): an account
         /// client sends it with its Bearer token. <see cref="OWAccountTokenRoute.Path"/>: the path names the world, nothing is
         /// added. <see cref="OWAccountTokenRoute.World"/>: <c>world=&lt;id&gt;</c> is added from <see cref="World"/>, and an
         /// account client without it is refused before sending. A world key sends as without it; a keyless client is
         /// still refused.
         /// </param>
         /// <param name="auth">
-        /// False for a route keel serves with no credential (the health pulse): no key, PIN or Bearer is sent, and no
+        /// False for a route the server serves with no credential (the health pulse): no key, PIN or Bearer is sent, and no
         /// client is refused for the key it holds.
         /// </param>
         /// <param name="agentOnly">
-        /// A write keel's document lists <c>X-OW-Agent</c> on but not <c>X-OW-Client</c> (the file ticket): the agent's
+        /// A write the API document lists <c>X-OW-Agent</c> on but not <c>X-OW-Client</c> (the file ticket): the agent's
         /// header on an agent client, and no client name.
         /// </param>
         private async Task<(T Value, OWResponse Response)> RequestWithResponseAsync<T>(
@@ -3810,9 +3810,9 @@ namespace OnlyWorlds.Sdk
             bool named = false, bool proposable = false, bool worldRead = false,
             OWAccountTokenRoute accountToken = OWAccountTokenRoute.None, bool auth = true, bool agentOnly = false)
         {
-            // The one rule for what an account token or no key may send, read from the request itself (keel's
+            // The one rule for what an account token or no key may send, read from the request itself (the server's
             // account reads, ruled 2026-10-26): an /account route, a GET marked as a world read, or a route marked as
-            // one the account token is declared on (the lens routes). Anything else keel answers such a client with a
+            // one the account token is declared on (the lens routes). Anything else the server answers such a client with a
             // 401, so it is refused here and nothing is sent. Mirrors the TypeScript SDK's request() (4.88.0; the
             // account token's lens routes from 4.94.0).
             var reads = auth && worldRead && string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase);
@@ -3875,7 +3875,7 @@ namespace OnlyWorlds.Sdk
             {
                 headers["API-Key"] = _apiKey;
 
-                // The PIN only where keel checks it (Skeld's ruling, 2026-10-22): keel verifies a PIN
+                // The PIN only where the server checks it (Skeld's ruling, 2026-10-22): the server verifies a PIN
                 // wherever it is sent (argon2, 64 MiB each), and scripts reading with it OOM-killed staging on a
                 // cold cache (2026-10-22). Sent on every write (any method but GET), on GET /me, the connection
                 // test, and on every request of a 10-digit legacy key, which needs it on reads of a
@@ -3889,7 +3889,7 @@ namespace OnlyWorlds.Sdk
             if (!string.IsNullOrEmpty(idempotencyKey)) headers["Idempotency-Key"] = idempotencyKey;
 
             // Presence is the declaration, the value is never stored. Opt-in, and
-            // on the element writes and the file ticket alone, the operations keel's document declares it on.
+            // on the element writes and the file ticket alone, the operations the API document declares it on.
             if (_agent && (write || agentOnly)) headers["X-OW-Agent"] = "1";
 
             // The client's own name, on the element writes and on propose and accept (where the
@@ -3991,7 +3991,7 @@ namespace OnlyWorlds.Sdk
                 response.Body);
         }
 
-        /// <summary>keel's error envelope as a typed error; <see cref="OWJoin"/> shares it.</summary>
+        /// <summary>The server's error envelope as a typed error; <see cref="OWJoin"/> shares it.</summary>
         internal static OWApiError BuildError(OWResponse response)
         {
             var status = (HttpStatusCode)response.Status;
@@ -4011,7 +4011,7 @@ namespace OnlyWorlds.Sdk
                 var envelope = OWJson.ParseObject(response.Body ?? "{}");
                 var error = envelope["error"] as JObject ?? envelope;
 
-                // The upload host refuses with {"error": "<code>"}, not keel's envelope: the string is the code, as the
+                // The upload host refuses with {"error": "<code>"}, not the server's envelope: the string is the code, as the
                 // TypeScript SDK's parseErrorEnvelope reads it.
                 var code = Text(error["code"])
                     ?? (envelope["error"]?.Type == JTokenType.String ? envelope["error"].ToString() : null);
@@ -4033,12 +4033,12 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// An envelope member as text: null when absent or JSON <c>null</c> (keel sends <c>"param": null</c> on a refusal
+        /// An envelope member as text: null when absent or JSON <c>null</c> (the server sends <c>"param": null</c> on a refusal
         /// that names none, which the TypeScript SDK reads as null), else as written.
         /// </summary>
         private static string Text(JToken value) => value == null || value.Type == JTokenType.Null ? null : value.ToString();
 
-        /// <summary>A response header by name, case-insensitively (keel sends them lowercase), or null.</summary>
+        /// <summary>A response header by name, case-insensitively (the server sends them lowercase), or null.</summary>
         private static string ReadHeader(OWResponse response, string name)
         {
             if (response.Headers == null) return null;
@@ -4063,7 +4063,7 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <remarks>
         /// A stub's empty fields are not the element's values. Stripping the marker and sending the rest
-        /// would turn keel's 422 into a write that blanks the element (a PATCH clears every field it names)
+        /// would turn the server's 422 into a write that blanks the element (a PATCH clears every field it names)
         /// for any key that may write it, such as an owner pushing a copy a player made. The npm SDK
         /// (<c>refuseKnownOf</c>) and the Python package (<c>_refuse_known_of</c>) refuse the same bodies
         /// with the same words.
@@ -4155,7 +4155,7 @@ namespace OnlyWorlds.Sdk
         /// </para>
         /// <para>
         /// rulings.yaml <c>string-empty-is-unset</c>: for a scalar string, <c>""</c> IS the wire's
-        /// unset and keel has no null to store, so a client MUST NOT send a distinction the wire
+        /// unset and the server has no null to store, so a client MUST NOT send a distinction the wire
         /// cannot carry. A <c>null</c> left in a model (read from a folder file, or set by a caller)
         /// goes out as <c>""</c>. Only keys the schema declares as scalar strings are touched
         /// (<see cref="OWElementTypes.IsStringField"/>): a single link's <c>null</c> is its unset and

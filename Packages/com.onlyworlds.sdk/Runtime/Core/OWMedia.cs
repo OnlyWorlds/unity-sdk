@@ -5,7 +5,7 @@ namespace OnlyWorlds.Sdk
 {
     /// <summary>
     /// <see cref="OWClient.CreateMediaTicketAsync"/>'s 201 (POST /media/ticket; npm's <c>OwMediaTicket</c>): a
-    /// short-lived, single-use permission to upload one image into this world's prefix. keel never sees the bytes; the
+    /// short-lived, single-use permission to upload one image into this world's prefix. The server never sees the bytes; the
     /// upload host at <see cref="UploadUrl"/> does.
     /// </summary>
     [Serializable]

@@ -6,7 +6,7 @@ using Newtonsoft.Json.Linq;
 namespace OnlyWorlds.Sdk
 {
     /// <summary>
-    /// <see cref="OWClient.AskAsync"/>'s 200 (POST /account/ask; npm's <c>OwAskAnswer</c>): keel's AI proxy's answer to
+    /// <see cref="OWClient.AskAsync"/>'s 200 (POST /account/ask; npm's <c>OwAskAnswer</c>): the server's AI proxy's answer to
     /// one question, from the context sent and nothing else, and what the account has left today.
     /// </summary>
     [Serializable]
@@ -45,7 +45,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// Who paid for this call (<see cref="OWPaidBy"/>): <c>rating</c>, the account's daily token rating, or
         /// <c>own_key</c>, the account's own AI key once today's rating was spent (the rating's fields above are then as
-        /// they were). Null from a keel before the own key.
+        /// they were). Null from a server before the own key.
         /// </summary>
         [JsonProperty("paid_by")]
         public string PaidBy;
@@ -77,8 +77,8 @@ namespace OnlyWorlds.Sdk
 
     /// <summary>
     /// One element the notes may be about (npm's <c>OwSortRef</c>): a row of <see cref="OWClient.SortAsync"/>'s slice
-    /// going in, and a row's target or candidate coming back, where keel copies the name, type and anchor from the slice,
-    /// never from the model. <see cref="Type"/> is lower case going in; keel answers with its own spelling.
+    /// going in, and a row's target or candidate coming back, where the server copies the name, type and anchor from the slice,
+    /// never from the model. <see cref="Type"/> is lower case going in; the server answers with its own spelling.
     /// </summary>
     [Serializable]
     public class OWSortRef
@@ -103,7 +103,7 @@ namespace OnlyWorlds.Sdk
     /// note, or both. A string is a note of words alone: <c>(OWSortNote)"Mira runs the ferry."</c>.
     /// </summary>
     /// <remarks>
-    /// Sent as keel takes it: words alone as a plain string, a note with a picture as <c>{text?, image_url}</c>. A note
+    /// Sent as the server takes it: words alone as a plain string, a note with a picture as <c>{text?, image_url}</c>. A note
     /// with neither is refused before sending.
     /// </remarks>
     public class OWSortNote
@@ -229,7 +229,7 @@ namespace OnlyWorlds.Sdk
         public string ValueName;
     }
 
-    /// <summary>A line the sorter could not place, or a row keel refused (an id not from the slice), and why.</summary>
+    /// <summary>A line the sorter could not place, or a row the server refused (an id not from the slice), and why.</summary>
     [Serializable]
     public class OWSortNotProposed
     {

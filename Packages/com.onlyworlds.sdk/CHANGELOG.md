@@ -8,7 +8,7 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Added
 
-- **`OWClient.BacklinksAsync(type, id, query)`: what links to an element**, one page of keel's
+- **`OWClient.BacklinksAsync(type, id, query)`: what links to an element**, one page of the server's
   `GET /{type}/{id}/backlinks`. Its rows (`OWBacklinkRow`) are the elements you can read, of every type, that name the
   element in a link field or as a Pin's `element`: a short head with `Via`, the fields that carry the id, and any
   other key the row carries in `Extra`. The first page adds `Counts` (every type that can link here, zeros included)
@@ -19,6 +19,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
+- **Public text names the server as a reader meets it.** The doc comments and three messages (`CreateAccountWorldAsync`'s
+  and `MintWorldKeyAsync`'s key name refusals, `SignInWithOnlyWorlds`' missing client id) now say "the server" or
+  "the API document" where they used the server's internal name. Only the name and the words a sentence needs
+  changed; no name in the API was renamed and no behaviour changed beyond the message text. Parity with the
+  TypeScript SDK 4.232.1.
 - The tests' error bodies carry each error's `doc_url` at docs.onlyworlds.com, as the API now serves it.
 - **`OWTools` repinned at the tools list's `56f7b5c`: OnlyWorlds Parlor listed**, a chat room inside your world. It
   opens a world and needs an account, so a public page's world menu says "Needs an account"; it has no element link,

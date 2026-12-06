@@ -643,7 +643,7 @@ namespace OnlyWorlds.Sdk
         /// watermark maximum, which is safe.)
         /// </para>
         /// <para>
-        /// <b><c>""</c> IS the wire's unset for strings</b> -- keel stores them <c>blank=True</c>,
+        /// <b><c>""</c> IS the wire's unset for strings</b> -- the server stores them <c>blank=True</c>,
         /// never nullable, so there is no third state. Never round-trip a distinction the wire
         /// cannot carry.
         /// </para>

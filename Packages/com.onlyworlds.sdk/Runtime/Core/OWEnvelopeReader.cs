@@ -12,7 +12,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Which version of the OnlyWorlds standard the elements follow (<c>00.32.00</c>, the value of
-        /// keel's <c>X-OW-Schema-Version</c> header; spec §8c). Information,
+        /// the server's <c>X-OW-Schema-Version</c> header; spec §8c). Information,
         /// never checked: the envelope's own shape is keyed by <see cref="Format"/> alone.
         /// </summary>
         public string SchemaVersion;
@@ -22,7 +22,7 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>
-    /// Reads the portal's one-file world export (<c>format: onlyworlds-world-export</c>, keel's
+    /// Reads the portal's one-file world export (<c>format: onlyworlds-world-export</c>, the server's
     /// <c>world_export</c>; spec §8c), the file an owner downloads from their world's page.
     /// </summary>
     /// <remarks>
