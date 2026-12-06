@@ -6,6 +6,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-06
+
+A minor release because it adds public API (below). A game can ask what links to an element
+(`BacklinksAsync`), and whether a key in an element body is one of the world's own fields (`IsOwnField`, with the
+server's keys and the extension prefixes as data). The package follows serial 153 of the standard, and folder
+exports stamp format 0.3.27. `OWMessage.ThreadOf` lists messages only, and public text names the server as a reader
+meets it. Parity with the TypeScript SDK 4.236.0.
+
 ### Added
 
 - **`OWClient.BacklinksAsync(type, id, query)`: what links to an element**, one page of the server's
