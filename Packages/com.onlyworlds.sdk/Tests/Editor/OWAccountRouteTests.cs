@@ -903,5 +903,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var e = Assert.CatchAsync<Exception>(() => Make(t).CreateSeatAsync("w1", "Scout"));
             StringAssert.DoesNotContain("leakme", e.ToString());
         }
+
+        // A signed-in token that ends between two pages of a walk: the walk answers the page's error, which offers the
+        // sign-in again, and no half list. The Godot and Unreal packages test the same case. Kills: the 401 key_revoked
+        // read as anything but NeedsSignIn, a walk that returns the pages it read before the failure, a third call.
+        [Test]
+        public void ATokenThatEndsHalfwayThroughAWalk_AnswersNeedsSignIn()
+        {
+            var t = new FakeTransport();
+            t.Then(200, @"{""data"":[{""id"":""0196f0a2-0000-7000-8000-0000000000c1"",""name"":""Ada""}],""has_more"":true,""next_cursor"":""c2""}");
+            t.Then(401, @"{""error"":{""code"":""key_revoked"",""message"":""This key has been revoked.""}}");
+
+            var e = Assert.ThrowsAsync<OWApiError>(() => Make(t, world: "w1").ListAllAsync<OWElement>("character"));
+            Assert.IsTrue(e.NeedsSignIn, "the game offers the sign-in again");
+            Assert.AreEqual(2, t.Calls.Count, "two pages asked");
+        }
     }
 }
