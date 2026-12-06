@@ -21,7 +21,7 @@ resolved into components; `allOf`, `oneOf` and `anyOf` are merged (an answer tol
 lists every branch's keys). Top level: `error_codes`, every code in the Error schema's
 `x-ow-error-codes`, with its HTTP status, and `error_keys`, the error envelope's own keys (the properties of the Error
 schema's `error`, sorted), which the wire tests hold to the keys OWApiError reads.
-Top-level names only: the keys inside one (a `refusals` row's) join when a client reads that key.
+They go one level down as the other name lists do: `refusals[].word` for a key of a `refusals` row.
 
 Usage:
     python tools/refresh_wire.py                     # production's document
@@ -135,7 +135,7 @@ def extract(doc):
     error_schema = resolve(doc, doc.get('components', {}).get('schemas', {}).get('Error', {}))
     codes = error_schema.get('x-ow-error-codes', {})
     errors = {code: spec.get('status') for code, spec in codes.items()}
-    error_keys = sorted(properties(doc, properties(doc, error_schema).get('error', {})))
+    error_keys = names(doc, properties(doc, error_schema).get('error', {}))
     return paths, auth + (['Authorization'] if bearer else []), errors, error_keys
 
 

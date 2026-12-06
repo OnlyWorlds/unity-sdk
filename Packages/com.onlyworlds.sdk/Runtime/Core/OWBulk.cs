@@ -109,6 +109,43 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("target_id")]
         public string TargetId;
 
+        // The four keys below are read by hand from the slot's JSON, as OWApiError reads them, so an entry or a row out of
+        // shape is left out instead of failing the whole bulk answer.
+        [JsonProperty("unknown_fields")]
+        private JToken _unknownFields = null;
+
+        [JsonProperty("types_with_field")]
+        private JToken _typesWithField = null;
+
+        [JsonProperty("allowed_fields")]
+        private JToken _allowedFields = null;
+
+        [JsonProperty("refusals")]
+        private JToken _refusals = null;
+
+        /// <summary>
+        /// When a read's <c>fields</c> list named fields its type does not have: every unknown name, in the order sent; an
+        /// entry that is not a string is left out. Null when the slot carries no list. <see cref="OWApiError.FieldsRefusal"/>
+        /// on a thrown error.
+        /// </summary>
+        public IReadOnlyList<string> UnknownFields => _unknownFields is JArray list ? OWApiError.Strings(list) : null;
+
+        /// <summary>
+        /// Beside <see cref="UnknownFields"/>: for each unknown name another element type has, those types; a value that is
+        /// not a list is left out. Null when the slot carries none.
+        /// </summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> TypesWithField
+            => _typesWithField is JObject byName ? OWApiError.StringLists(byName) : null;
+
+        /// <summary>Beside <see cref="UnknownFields"/>: the names the type's <c>fields</c> takes. Null when the slot carries none.</summary>
+        public IReadOnlyList<string> AllowedFields => _allowedFields is JArray list ? OWApiError.Strings(list) : null;
+
+        /// <summary>
+        /// On an <c>answer_not_parsed</c>: each answer the server refused, in order (<see cref="OWAiRefusal"/>); a row not in
+        /// that shape is left out. Null when the slot carries no list. <see cref="OWApiError.Refusals"/> on a thrown error.
+        /// </summary>
+        public IReadOnlyList<OWAiRefusal> Refusals => OWAiRefusal.ListOf(_refusals);
+
         public override string ToString()
             => string.IsNullOrEmpty(Param) ? $"{Code}: {Message}" : $"{Code} ({Param}): {Message}";
     }

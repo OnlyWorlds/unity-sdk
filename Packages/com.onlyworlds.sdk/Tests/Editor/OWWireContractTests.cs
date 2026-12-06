@@ -78,17 +78,26 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             ["unknown_fields"] = "OWApiError.FieldsRefusal.UnknownFields",
             ["types_with_field"] = "OWApiError.FieldsRefusal.TypesWithField",
             ["allowed_fields"] = "OWApiError.FieldsRefusal.AllowedFields",
+            ["refusals"] = "OWApiError.Refusals",
+            ["refusals[].word"] = "OWApiError.Refusals[].Word",
+            ["refusals[].stop_reason"] = "OWApiError.Refusals[].StopReason",
+            ["refusals[].output_tokens"] = "OWApiError.Refusals[].OutputTokens",
         };
 
         /// <summary>
         /// Keys keel's error envelope declares that <see cref="OWApiError"/> does not read yet, each with why. Each must
         /// stay declared: when keel drops one, drop it here; when the client reads one, move it to
-        /// <see cref="ErrorKeysRead"/>.
+        /// <see cref="ErrorKeysRead"/>. None today.
         /// </summary>
-        private static readonly Dictionary<string, string> ErrorKeysNotRead = new Dictionary<string, string>
+        private static readonly Dictionary<string, string> ErrorKeysNotRead = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Envelope keys a failed bulk slot does not carry, each with why: <see cref="OWApiErrorBody"/> maps every other
+        /// top-level key of <c>error_keys</c>.
+        /// </summary>
+        private static readonly Dictionary<string, string> NotOnABulkSlot = new Dictionary<string, string>
         {
-            ["refusals"] = "an AI use's 422 answer_not_parsed lists the answers it refused; OWApiError.IsAnswerNotParsed "
-                + "names the case, and the list stays in RawBody (the TypeScript SDK reads it as err.refusals)",
+            ["reason"] = "only a 409 resync_required on /changes carries it; the document's bulk slot (BulkResult items[].error) declares no reason",
         };
 
         private static JObject _wire;
@@ -1047,9 +1056,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             fields["unknown_fields"] = new JArray("probe-name");
             fields["types_with_field"] = new JObject { ["probe-name"] = new JArray("probe-type") };
             fields["allowed_fields"] = new JArray("probe-allowed");
+            var refused = Envelope("answer_not_parsed", "answer");
+            refused["refusals"] = new JArray(new JObject
+            {
+                ["word"] = "probe-word", ["stop_reason"] = "probe-stop", ["output_tokens"] = 7,
+            });
 
             var target = Parse(400, link).LinkTarget;
             var refusal = Parse(422, fields).FieldsRefusal;
+            var rows = Parse(422, refused).Refusals;
+            var row = rows != null && rows.Count == 1 ? rows[0] : null;
             var surfaced = new Dictionary<string, bool>
             {
                 ["type"] = plain.Type == "api_error",
@@ -1065,9 +1081,37 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 ["types_with_field"] = refusal != null && refusal.TypesWithField.TryGetValue("probe-name", out var types)
                     && types.SequenceEqual(new[] { "probe-type" }),
                 ["allowed_fields"] = refusal != null && refusal.AllowedFields.SequenceEqual(new[] { "probe-allowed" }),
+                ["refusals"] = row != null,
+                ["refusals[].word"] = row?.Word == "probe-word",
+                ["refusals[].stop_reason"] = row?.StopReason == "probe-stop",
+                ["refusals[].output_tokens"] = row?.OutputTokens == 7,
             };
             failures.AddRange(ErrorKeysRead.Where(p => !surfaced.TryGetValue(p.Key, out var ok) || !ok)
                 .Select(p => $"'{p.Key}' is named as read, but {p.Value} does not surface it from an envelope that carries it"));
+
+            Assert.IsEmpty(failures, string.Join("\n", failures));
+        }
+
+        [Test]
+        public void EveryTopLevelKeyOfTheErrorEnvelope_IsMappedOnABulkSlotsError()
+        {
+            var declared = (Wire["error_keys"] as JArray)?.Values<string>().Where(k => !k.Contains("[]") && !k.Contains(".")).ToList();
+            Assert.IsNotNull(declared, "the fixture has no error_keys: refresh it with tools/refresh_wire.py");
+
+            // OWApiErrorBody's JSON names: its public fields and the private ones read by hand.
+            var mapped = typeof(OWApiErrorBody)
+                .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Select(f => f.GetCustomAttribute<JsonPropertyAttribute>()?.PropertyName)
+                .Where(n => n != null)
+                .ToList();
+
+            var failures = declared.Where(k => !mapped.Contains(k) && !NotOnABulkSlot.ContainsKey(k))
+                .Select(k => $"keel's error envelope declares '{k}', which OWApiErrorBody does not map: map it, or name it in NotOnABulkSlot with why")
+                .ToList();
+            failures.AddRange(NotOnABulkSlot.Keys.Where(k => !declared.Contains(k))
+                .Select(k => $"'{k}' is not in keel's error envelope: drop it from NotOnABulkSlot"));
+            failures.AddRange(NotOnABulkSlot.Keys.Where(k => mapped.Contains(k))
+                .Select(k => $"'{k}' is mapped on OWApiErrorBody now: drop it from NotOnABulkSlot"));
 
             Assert.IsEmpty(failures, string.Join("\n", failures));
         }

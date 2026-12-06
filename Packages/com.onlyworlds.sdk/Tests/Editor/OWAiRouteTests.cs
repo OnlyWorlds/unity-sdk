@@ -332,6 +332,50 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsFalse(Read(new OWApiError((System.Net.HttpStatusCode)502, "m", code: "answer_not_parsed"), "IsAnswerNotParsed"));
         }
 
+        private static OWApiError RefusedLens(int status, string error)
+        {
+            var t = new FakeTransport { Status = status, ResponseBody = @"{""error"":" + error + "}" };
+            return Assert.ThrowsAsync<OWApiError>(() => Make(t).AiAsync("lens", new JObject { ["world_id"] = "w", ["sentence"] = "s" }));
+        }
+
+        private static string Rows(IReadOnlyList<OWAiRefusal> rows)
+            => rows == null ? "null" : string.Join(" | ", rows.Select(r => $"{r.Word},{r.StopReason},{r.OutputTokens}"));
+
+        // The vector "client.ai: answer_not_parsed carries the refused answers in order, rows out of shape left out"
+        // (4.145.0, test/ai.test.mjs).
+        [Test]
+        public void Refusals_AreTheRefusedAnswersInOrder_RowsOutOfShapeLeftOut()
+        {
+            const string refusals = @"[
+                {""word"":""not_json"",""stop_reason"":""end_turn"",""output_tokens"":212},
+                {""word"":""bogus"",""stop_reason"":7,""output_tokens"":3},
+                {""word"":""empty"",""stop_reason"":""max_tokens"",""output_tokens"":1024},
+                null]";
+            var err = RefusedLens(422, @"{""type"":""invalid_request"",""code"":""answer_not_parsed"",""param"":""answer"",""message"":""m"",""refusals"":" + refusals + "}");
+            Assert.IsTrue(err.IsAnswerNotParsed);
+            Assert.AreEqual("not_json,end_turn,212 | empty,max_tokens,1024", Rows(err.Refusals));
+
+            // no list: null; another code carrying a list: null
+            Assert.IsNull(RefusedLens(422, @"{""type"":""x"",""code"":""answer_not_parsed"",""param"":""answer"",""message"":""m""}").Refusals);
+            Assert.IsNull(RefusedLens(422, @"{""type"":""x"",""code"":""invalid_request"",""message"":""m"",""refusals"":" + refusals + "}").Refusals);
+        }
+
+        // output_tokens is read as the TypeScript SDK reads it (Number.isSafeInteger): 7.0 is the whole number 7, as JSON
+        // Schema's integer admits it (the Python package leaves that row out); a fraction, a string, or a number past 2^53 - 1
+        // is not a whole number, and its row is left out.
+        [Test]
+        public void Refusals_ReadOutputTokensAsAWholeNumber_7Point0Included()
+        {
+            var err = RefusedLens(422, @"{""type"":""invalid_request"",""code"":""answer_not_parsed"",""param"":""answer"",""message"":""m"",""refusals"":[
+                {""word"":""a"",""stop_reason"":""end_turn"",""output_tokens"":7.0},
+                {""word"":""b"",""stop_reason"":""end_turn"",""output_tokens"":7.5},
+                {""word"":""c"",""stop_reason"":""end_turn"",""output_tokens"":""7""},
+                {""word"":""d"",""stop_reason"":""end_turn"",""output_tokens"":9007199254740992},
+                {""word"":""e"",""stop_reason"":""end_turn"",""output_tokens"":9007199254740991},
+                {""word"":""f"",""stop_reason"":""end_turn""}]}");
+            Assert.AreEqual("a,end_turn,7 | e,end_turn,9007199254740991", Rows(err.Refusals));
+        }
+
         // 4.139.0: ask() and sort() deprecated in favour of ai('ask') and ai('sort'), as a warning that names the call to
         // use instead, never an error, so a present caller keeps compiling (OWAskRouteTests holds that they keep working).
         // The message says since which release and the release it leaves in, first, as tools/verify_promise.py reads it.

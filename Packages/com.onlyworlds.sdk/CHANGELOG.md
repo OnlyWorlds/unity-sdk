@@ -14,6 +14,17 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   (`TargetType`, `TargetId`). The server answers alike for an element the world does not hold and one the caller may
   not link to, so `LinkTarget` names the element and never says which. Parity with the TypeScript SDK 4.237.0, its
   test vector ported.
+- **`OWApiError.Refusals`: the answers an AI use refused.** On a 422 `answer_not_parsed` from a use the server reads
+  itself (`lens`, `subs-captain`), each answer it refused, in order, as an `OWAiRefusal` (`Word`, the provider's
+  `StopReason`, `OutputTokens`), so an answer cut off at `max_tokens` reads apart from one that finished in the wrong
+  shape. Never the answer's text. Null for any other error, or when the server sends no list; a row not in that shape
+  is left out. `OutputTokens` is read as a whole number, `7.0` included, as JSON Schema's `integer` admits it. Parity
+  with the TypeScript SDK 4.145.0, its test vector ported.
+- **A failed bulk slot's `OWApiErrorBody` carries the fields refusal and the refusals**: `UnknownFields`,
+  `TypesWithField` and `AllowedFields` (as `OWApiError.FieldsRefusal` reads them on a thrown error), and `Refusals`;
+  null when the slot carries none. They are read as the thrown error reads them, so an entry or a row out of shape is
+  left out and never fails the rest of the bulk answer. Parity with the TypeScript SDK 4.145.0 and 4.179.0, which
+  declare them on `OwErrorBody`.
 
 ### Changed
 
@@ -21,8 +32,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   properties; `tools/refresh_wire.py` writes them, and `--check` reports the fixture moved when they change), and
   `OWWireContractTests` fails on a key the document declares that `OWApiError` does not read, and on a key it names
   that the document no longer declares. Each key named as read is driven through the client's own error parser on an
-  answer that carries it. `refusals` (an AI use's refused answers) is named as not read yet. Before this, a new
-  envelope key moved only the fixture's stamp. The fixture is refreshed from production (the same document).
+  answer that carries it, the keys of a `refusals` row included (`refusals[].word` and its two neighbours: the
+  fixture's names go one level down). A second test holds every top-level key but `reason` mapped on
+  `OWApiErrorBody`, a failed bulk slot's error. Before this, a new envelope key moved only the fixture's stamp. The
+  fixture is refreshed from production (the same document).
 
 ## [0.63.0] - 2026-12-06
 

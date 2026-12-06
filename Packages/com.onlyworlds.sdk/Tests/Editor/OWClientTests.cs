@@ -2086,6 +2086,56 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("c1", result.Items[1].Error.TargetId);
         }
 
+        // A failed slot carries every key of the error envelope but `reason` (4.145.0 and 4.179.0 declare them on
+        // OwErrorBody). Each is read as the thrown error reads it, so an entry or a row out of shape is left out and the
+        // bulk answer is still read whole: one slot's malformed lists never cost the others.
+        [Test]
+        public async Task ABulkSlotsError_ReadsTheFieldsRefusalAndTheRefusals_LeavingOutWhatIsOutOfShape()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""errors"":true,""items"":["
+                    + @"{""status"":422,""error"":{""type"":""invalid_request"",""code"":""invalid_request"",""message"":""m"",""param"":""fields"","
+                    + @"""doc_url"":""https://example.test/e"",""unknown_fields"":[""namee"",3,""age""],"
+                    + @"""types_with_field"":{""age"":[""creature"",{}],""bad"":""not a list""},""allowed_fields"":[""name"",null]}},"
+                    + @"{""status"":422,""error"":{""type"":""invalid_request"",""code"":""answer_not_parsed"",""message"":""m"",""param"":""answer"","
+                    + @"""doc_url"":""https://example.test/e"",""refusals"":[{""word"":""not_json"",""stop_reason"":""end_turn"",""output_tokens"":212},"
+                    + @"{""word"":""bogus"",""stop_reason"":7,""output_tokens"":3},{""word"":""empty"",""stop_reason"":""max_tokens"",""output_tokens"":7.0},null]}},"
+                    + @"{""status"":422,""error"":{""type"":""invalid_request"",""code"":""invalid_request"",""message"":""m"","
+                    + @"""unknown_fields"":""not a list"",""types_with_field"":[],""allowed_fields"":{},""refusals"":{}}},"
+                    + @"{""status"":201,""id"":""d""}]}",
+            };
+            var result = await Make(t).BulkAsync(new[]
+            {
+                new OWBulkItem("character", new JObject { ["name"] = "A" }),
+                new OWBulkItem("character", new JObject { ["name"] = "B" }),
+                new OWBulkItem("character", new JObject { ["name"] = "C" }),
+                new OWBulkItem("character", new JObject { ["name"] = "D" }),
+            });
+
+            var fields = result.Items[0].Error;
+            CollectionAssert.AreEqual(new[] { "namee", "age" }, fields.UnknownFields);
+            CollectionAssert.AreEqual(new[] { "age" }, fields.TypesWithField.Keys);
+            CollectionAssert.AreEqual(new[] { "creature" }, fields.TypesWithField["age"]);
+            CollectionAssert.AreEqual(new[] { "name" }, fields.AllowedFields);
+            Assert.IsNull(fields.Refusals, "no refusals on that slot");
+
+            var refused = result.Items[1].Error;
+            Assert.AreEqual("not_json,end_turn,212 | empty,max_tokens,7",
+                string.Join(" | ", refused.Refusals.Select(r => $"{r.Word},{r.StopReason},{r.OutputTokens}")));
+            Assert.IsNull(refused.UnknownFields);
+            Assert.IsNull(refused.TypesWithField);
+            Assert.IsNull(refused.AllowedFields);
+
+            var odd = result.Items[2].Error;
+            Assert.IsNull(odd.UnknownFields, "a string where a list goes");
+            Assert.IsNull(odd.TypesWithField, "a list where an object goes");
+            Assert.IsNull(odd.AllowedFields, "an object where a list goes");
+            Assert.IsNull(odd.Refusals, "an object where a list goes");
+
+            Assert.AreEqual("d", result.Items[3].Id, "the slot after them is read");
+        }
+
         // -- A body JSON cannot hold (the TypeScript SDK's 4.219.1 vector) ------------------------------
 
         [Test]

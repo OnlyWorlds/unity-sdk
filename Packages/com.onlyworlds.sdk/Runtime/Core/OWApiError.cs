@@ -380,12 +380,9 @@ namespace OnlyWorlds.Sdk
                     var nested = JObject.Parse(RawBody)["error"] as JObject;
                     if (!(nested?["unknown_fields"] is JArray unknown)) return null;
 
-                    var held = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-                    if (nested["types_with_field"] is JObject byName)
-                    {
-                        foreach (var p in byName.Properties())
-                            if (p.Value is JArray types) held[p.Name] = Strings(types);
-                    }
+                    var held = nested["types_with_field"] is JObject byName
+                        ? StringLists(byName)
+                        : new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 
                     return new OWFieldsRefusal(Strings(unknown), held, Strings(nested["allowed_fields"] as JArray));
                 }
@@ -397,13 +394,50 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>The strings of <paramref name="list"/> in its order; anything that is not a string is left out, and null reads empty.</summary>
-        private static IReadOnlyList<string> Strings(JArray list)
+        internal static IReadOnlyList<string> Strings(JArray list)
         {
             var result = new List<string>();
             if (list == null) return result;
             foreach (var t in list)
                 if (t.Type == JTokenType.String) result.Add((string)t);
             return result;
+        }
+
+        /// <summary>
+        /// For each name in <paramref name="byName"/> whose value is a list, the strings of that list (<see cref="Strings"/>);
+        /// a value that is not a list is left out.
+        /// </summary>
+        internal static IReadOnlyDictionary<string, IReadOnlyList<string>> StringLists(JObject byName)
+        {
+            var held = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var p in byName.Properties())
+                if (p.Value is JArray types) held[p.Name] = Strings(types);
+            return held;
+        }
+
+        /// <summary>
+        /// On a 422 <c>answer_not_parsed</c> from an AI use the server reads itself (<c>lens</c>, <c>subs-captain</c>):
+        /// each answer it refused, in order, with its <see cref="OWAiRefusal.Word"/>, the provider's
+        /// <see cref="OWAiRefusal.StopReason"/> and its <see cref="OWAiRefusal.OutputTokens"/>, so an answer cut off at
+        /// <c>max_tokens</c> reads apart from one that finished in the wrong shape. Never the answer's text; a replay under
+        /// the same idempotency key carries the same list. Null for any other error, or when the server sends no list; a
+        /// row not in that shape is left out. Mirrors the TypeScript SDK's <c>refusals</c>.
+        /// </summary>
+        public IReadOnlyList<OWAiRefusal> Refusals
+        {
+            get
+            {
+                if (!IsAnswerNotParsed || string.IsNullOrEmpty(RawBody)) return null;
+
+                try
+                {
+                    return OWAiRefusal.ListOf((JObject.Parse(RawBody)["error"] as JObject)?["refusals"]);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
         }
 
         /// <summary>
@@ -677,6 +711,76 @@ namespace OnlyWorlds.Sdk
         {
             Type = type;
             Id = id;
+        }
+    }
+
+    /// <summary>
+    /// One answer the server refused before it gave up on an AI use it reads itself (<c>lens</c>, <c>subs-captain</c>),
+    /// from a 422 <c>answer_not_parsed</c>'s <c>refusals</c> (<see cref="OWApiError.Refusals"/>, or a failed bulk slot's
+    /// <see cref="OWApiErrorBody.Refusals"/>). It never carries the answer's text. npm's <c>OwAiRefusal</c>.
+    /// </summary>
+    public sealed class OWAiRefusal
+    {
+        /// <summary>Why the server refused the answer (<c>empty</c>, <c>not_json</c>, ...).</summary>
+        public string Word { get; }
+
+        /// <summary>
+        /// How the provider says the answer ended: <c>max_tokens</c> means it ran out of room, unlike one that finished in
+        /// the wrong shape.
+        /// </summary>
+        public string StopReason { get; }
+
+        /// <summary>The output tokens the answer spent.</summary>
+        public long OutputTokens { get; }
+
+        internal OWAiRefusal(string word, string stopReason, long outputTokens)
+        {
+            Word = word;
+            StopReason = stopReason;
+            OutputTokens = outputTokens;
+        }
+
+        /// <summary>The largest whole number a double holds exactly, 2^53 - 1 (the TypeScript SDK's <c>Number.MAX_SAFE_INTEGER</c>).</summary>
+        private const double SafeWhole = 9007199254740991.0;
+
+        /// <summary>
+        /// The rows of a <c>refusals</c> list, in order: a row is kept when <c>word</c> and <c>stop_reason</c> are strings
+        /// and <c>output_tokens</c> is a whole number within 2^53 - 1 either way (the TypeScript SDK's
+        /// <c>Number.isSafeInteger</c>, so <c>7.0</c> is 7, as JSON Schema's <c>integer</c> admits it); anything else is
+        /// left out. Null when <paramref name="list"/> is not a list.
+        /// </summary>
+        internal static IReadOnlyList<OWAiRefusal> ListOf(JToken list)
+        {
+            if (!(list is JArray rows)) return null;
+            var kept = new List<OWAiRefusal>();
+            foreach (var row in rows)
+            {
+                if (!(row is JObject o)) continue;
+                if (o["word"]?.Type != JTokenType.String || o["stop_reason"]?.Type != JTokenType.String) continue;
+                if (!SafeInteger(o["output_tokens"], out var tokens)) continue;
+                kept.Add(new OWAiRefusal((string)o["word"], (string)o["stop_reason"], tokens));
+            }
+
+            return kept;
+        }
+
+        private static bool SafeInteger(JToken token, out long value)
+        {
+            value = 0;
+            if (!(token is JValue v) || (v.Type != JTokenType.Integer && v.Type != JTokenType.Float)) return false;
+            double d;
+            try
+            {
+                d = Convert.ToDouble(v.Value, CultureInfo.InvariantCulture);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+
+            if (double.IsNaN(d) || double.IsInfinity(d) || Math.Floor(d) != d || d < -SafeWhole || d > SafeWhole) return false;
+            value = v.Type == JTokenType.Integer && v.Value is long l ? l : (long)d;
+            return true;
         }
     }
 
