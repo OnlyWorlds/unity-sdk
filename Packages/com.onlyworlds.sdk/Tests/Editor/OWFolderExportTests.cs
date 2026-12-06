@@ -125,7 +125,18 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // package: {'id': 'w', 'name': 'n', 'time_current': 3, 'x': 1, 'format_version': '0.3.25'}
             CollectionAssert.AreEqual(new[] { "id", "name", "time_current", "x", "format_version" }, Keys(disk));
             Assert.AreEqual(3, (int)disk["time_current"]);
-            Assert.AreEqual("0.3.26", (string)disk["format_version"]);
+            Assert.AreEqual("0.3.27", (string)disk["format_version"]);
+        }
+
+        [Test]
+        public void FormatVersion_IsThePinnedFolderLints()
+        {
+            var lint = TestPackage.DistFile("walk/lint_folder.py");
+            if (lint == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
+            var m = Regex.Match(File.ReadAllText(lint), "^FORMAT_VERSION = \"([^\"]+)\"", RegexOptions.Multiline);
+            Assert.IsTrue(m.Success, "the pinned folder lint names its FORMAT_VERSION");
+            Assert.AreEqual(m.Groups[1].Value, OWFolderExport.FormatVersion,
+                "a re-pin that moves the folder format moves the writer's stamp with it");
         }
 
         [Test]
@@ -309,7 +320,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 + "    \"world\": \"0695db52-0000-7000-8000-000000000001\",\n    \"at\": \"2026-10-19T21:00:00.005Z\"\n  },\n"
                 + "  \"producer\": {\n    \"tool\": \"com.onlyworlds.sdk\",\n    \"version\": \"" + OWFolderExport.ProducerVersion + "\",\n"
                 + "    \"input\": \"server\"\n  },\n"
-                + "  \"format_version\": \"0.3.26\"\n}\n",
+                + "  \"format_version\": \"0.3.27\"\n}\n",
                 Text(Path.Combine(_folder, "world.json")));
 
             Assert.AreEqual(

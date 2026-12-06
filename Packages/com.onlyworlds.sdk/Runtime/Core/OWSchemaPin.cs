@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 152;
+        public const int DistSerial = 153;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.152";
+        public const string Tag = "v0.34.1-dist.153";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -589,9 +589,17 @@ namespace OnlyWorlds.Sdk
         /// the report page's lines that <c>views.fixture.json</c> cites are unchanged. The generated models changed in
         /// their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>152 -> 153 (2026-12-06)</b>: canonical unchanged, no schema file moved. New: <c>server_fields.json</c> (the
+        /// nine keys the server adds to an element it serves, the three marks, the three extension prefixes) and
+        /// <c>fixtures/folder-reader/own-fields.cases.json</c> (14 bodies and the keys of each that are its own fields), the
+        /// rule the README states under "Reading schema.json". <c>walk/lint_folder.py</c> names folder format 0.3.27 (the own-fields
+        /// rule; the check gained none, and lists all nine server keys in its docstring); <see cref="OWFolderExport.FormatVersion"/>
+        /// moves to 0.3.27 with it, as the Python package's does from 0.164.0. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "4b8bfd62576deb4d51d5f635159c7a4f4767becfc28f58c473111014122426ac";
+            "f2c58e3c2d7709ee372d8e61cc9713456158e23f93d3d99961a78112fa7346d0";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.

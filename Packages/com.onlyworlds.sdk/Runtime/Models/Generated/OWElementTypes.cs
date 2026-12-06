@@ -2,8 +2,8 @@
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
 // canonical: 00.34.01
-// serial: 152
-// published: 2026-12-05
+// serial: 153
+// published: 2026-12-06
 
 using System;
 using System.Collections.Generic;
@@ -146,6 +146,9 @@ namespace OnlyWorlds.Sdk
         /// <c>codegen/generate_models.py</c> beside <see cref="OWElement"/>, never here.
         /// It sits next to the generated per-type lists so a caller can ask "does this
         /// model know this key?" in one place.
+        /// It mixes two lists: the base fields (<c>world</c> among them) and eight of the nine
+        /// <see cref="ServerFields"/> (not <c>doors</c>). To ask whether a key is one of an element's own
+        /// fields, use <see cref="IsOwnField"/>.
         /// </remarks>
         public static readonly string[] BaseFieldNames =
         {
@@ -153,6 +156,77 @@ namespace OnlyWorlds.Sdk
             "world", "type", "created_at", "updated_at", "change_seq", "created_by",
             "changed_by", "changed_via", "changed_client",
         };
+
+        /// <summary>
+        /// The base fields every element has, as <c>schema.json</c>'s <c>base</c> lists them, and nothing else:
+        /// <see cref="BaseFieldNames"/> without the server's keys. <c>world</c> is among them; it names the
+        /// element's world, a served body does not carry it, and it is not one of the element's own fields.
+        /// Internal: <see cref="IsOwnField"/> and the tests read it.
+        /// </summary>
+        internal static readonly string[] SchemaBaseFieldNames =
+        {
+            "id", "name", "description", "supertype", "subtype", "image_url",
+            "world",
+        };
+
+        /// <summary>
+        /// The keys the server adds to an element body it serves (<c>server_fields.json</c>'s <c>server_fields</c>,
+        /// in its order): the type, the times and <c>change_seq</c>, and who made the element and its last write,
+        /// through which door. None of them is a field of the world.
+        /// </summary>
+        public static readonly string[] ServerFields =
+        {
+            "type", "created_at", "updated_at", "change_seq", "created_by", "changed_by",
+            "changed_via", "changed_client", "doors",
+        };
+
+        /// <summary>
+        /// The marks the server sets on an element it serves (<c>server_fields.json</c>'s <c>marks</c>): a hidden
+        /// element, a stub the reader knows of, the names served with ids left out. A reader shows them as marks;
+        /// none is a field of the world, whatever its prefix (<c>x_served_trimmed</c>). Internal, as the
+        /// TypeScript SDK keeps it: <see cref="IsOwnField"/> and the tests read it.
+        /// </summary>
+        internal static readonly string[] Marks =
+        {
+            "hidden", "known_of", "x_served_trimmed",
+        };
+
+        /// <summary>
+        /// The prefixes that make a key an extension field of the world (<c>server_fields.json</c>'s
+        /// <c>extension_prefixes</c>), matched as written: <c>X_mood</c> and <c>xenon</c> are not extensions.
+        /// </summary>
+        public static readonly string[] ExtensionPrefixes =
+        {
+            "x_", "atlas_", "shadow_",
+        };
+
+        /// <summary>
+        /// True when <paramref name="key"/> in an element body of type <paramref name="slug"/> is one of the
+        /// element's own fields, the rule under the schema distribution README's "Reading schema.json".
+        /// </summary>
+        /// <remarks>
+        /// Own fields are the base fields and the type's fields, each under the key it has in a body (a Pin's
+        /// generic link is <c>element_type</c> and <c>element_id</c>, never <c>element</c>), and any key that
+        /// starts with one of <see cref="ExtensionPrefixes"/>. Not fields: <c>world</c> (a field of no
+        /// element), every key in <see cref="ServerFields"/> or among the marks (<c>hidden</c>,
+        /// <c>known_of</c>, <c>x_served_trimmed</c>) whatever its prefix, and any other key, whether a list
+        /// names it or not (another type's field, a tool's folder key). The key and the slug are matched as
+        /// written, case included (<c>STR</c> on a Character, never <c>str</c>), as the TypeScript SDK matches
+        /// them: <c>"Character"</c> is not a slug here, where <see cref="FieldNames"/> and the other
+        /// per-type lists read a slug without case. A slug that is not one of
+        /// <see cref="Slugs"/> has only its prefixed keys. The rule is about keys: a field with an unset
+        /// value is still a field. The TypeScript SDK's <c>isOwnField</c>.
+        /// </remarks>
+        public static bool IsOwnField(string slug, string key)
+        {
+            if (string.IsNullOrEmpty(key)) return false;
+            if (Array.IndexOf(ServerFields, key) >= 0 || Array.IndexOf(Marks, key) >= 0) return false;
+            foreach (var prefix in ExtensionPrefixes)
+                if (key.StartsWith(prefix, StringComparison.Ordinal)) return true;
+            if (string.IsNullOrEmpty(slug) || Array.IndexOf(Slugs, slug) < 0) return false;
+            if (key == "world") return false;
+            return Array.IndexOf(SchemaBaseFieldNames, key) >= 0 || Array.IndexOf(FieldNames[slug], key) >= 0;
+        }
 
         /// <summary>
         /// The SCALAR string fields each generated model carries, per slug -- NOT including the

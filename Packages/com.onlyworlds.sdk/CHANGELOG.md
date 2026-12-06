@@ -15,6 +15,17 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   and `Total`. `OWBacklinksQuery` takes `SourceType` (one type), `Field` and `Fields` (with it), `Limit`, `Cursor` and
   `ViewAs`. It reads as `ListAsync` does: a world key, or with `World` set an account token or no key on an open
   world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
+- **`OWElementTypes.IsOwnField(slug, key)`: whether a key in an element body is one of the world's own fields**, the
+  rule schema-dist states from serial 153: the fields the schema lists for the type, each under the key it has in a
+  body, and any key with an extension prefix, matched as written; never `world`, a key the server adds, or a mark
+  (`hidden`, `known_of`, `x_served_trimmed`), whatever its prefix. A type the schema does not know has only its
+  prefixed keys. The slug is matched as written, as the TypeScript SDK matches it: `"Character"` is not a slug here,
+  though `FieldNames` and the other per-type lists read a slug without case. A tool that shows or publishes an
+  element's fields asks it of each key. Beside it, generated from
+  the distribution's `server_fields.json`: `ServerFields` (the nine keys the server adds) and `ExtensionPrefixes`
+  (`x_`, `atlas_`, `shadow_`). `BaseFieldNames` is unchanged: the base fields and eight of the server's keys (all but
+  `doors`). Held to the distribution's 14 own-fields cases. Parity with the TypeScript SDK 4.236.0 (`isOwnField`,
+  `SERVER_FIELDS`, `EXTENSION_PREFIXES`).
 - `AGENTS.md` in the package: for an AI working in a project that uses it, what the package is, how to try it with no account, where to read next and what not to invent. The README's docs links and `documentationUrl` now point at docs.onlyworlds.com.
 
 ### Changed
@@ -45,6 +56,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   field or type moved, so the generated models change only in their header lines. The serial adds the Markdown
   profile (a world folder as a vault of notes for Obsidian), which this package does not read, and moves the report
   page's docs link to docs.onlyworlds.com; no fixture the tests hold a copy of changed.
+- Schema pin to `v0.34.1-dist.153` (`dd42da2`); canonical 00.34.01 unchanged (`OWSchemaPin.DistSerial` 153). No
+  field or type moved, so the generated models change only in their header lines. The serial publishes
+  `server_fields.json`, the keys the server adds to an element it serves, and the cases for which keys of an
+  element's body are the world's own fields (folder format 0.3.27, a reading rule). Folder exports now stamp
+  `format_version` 0.3.27, as the Python package does from 0.164.0; nothing else a writer writes changed, and a test
+  holds the stamp to the pinned folder check's.
 
 ## [0.62.0] - 2026-12-03
 
