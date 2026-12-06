@@ -10,7 +10,7 @@ namespace OnlyWorlds.Sdk.Editor
     /// <remarks>
     /// Asset paths derive from <see cref="OWWorldKey.ToAssetKey"/> -- (source, worldId) -- so a live
     /// world and a folder snapshot of it, or two snapshots of one world, land in different files.
-    /// Naming by world id alone is the collision Temper demonstrated: two registry entries pointing
+    /// Naming by world id alone is a collision seen in practice: two registry entries pointing
     /// at one slot, opening the wrong world with no warning.
     /// </remarks>
     public static class OWCacheAsset

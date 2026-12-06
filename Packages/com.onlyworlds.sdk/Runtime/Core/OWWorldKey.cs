@@ -21,7 +21,7 @@ namespace OnlyWorlds.Sdk
     /// at a time MUST key its own storage by (source, world id), never by world id alone.</i>
     /// </para>
     /// <para>
-    /// This is not defensive design, it is a demonstrated bug. Temper wrote two folder snapshots of
+    /// This is not defensive design, it is a demonstrated bug. Two folder snapshots were written of
     /// the same world -- chapter 1 and chapter 12, same <c>world.json</c> id, different content --
     /// and Atlas opened the wrong one. No warning, no error, a correct-looking UI showing the wrong
     /// world. The registry keyed on world id, so both entries pointed at the same slot.

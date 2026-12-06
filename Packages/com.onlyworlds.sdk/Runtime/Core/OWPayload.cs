@@ -102,7 +102,7 @@ namespace OnlyWorlds.Sdk
         /// a doubt is never handed on. Absent, <c>null</c> and <c>false</c> are not hidden.
         /// </summary>
         /// <remarks>
-        /// Folder format §4.8 (RULED 2026-10-23, Skeld): a folder carries no viewer identity, so the mark means
+        /// Folder format §4.8 (RULED 2026-10-23): a folder carries no viewer identity, so the mark means
         /// hidden from whoever the world is handed to, never from the person who opened it. A reader that shows a world to
         /// its holder (a viewer, this SDK's folder readers handing elements to their own caller) shows the element with
         /// the word hidden on it; a reader that hands a world on (a pack, a context packet, a share) leaves it out unless

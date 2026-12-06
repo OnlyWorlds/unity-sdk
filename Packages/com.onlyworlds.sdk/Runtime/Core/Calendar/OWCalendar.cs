@@ -1665,7 +1665,7 @@ namespace OnlyWorlds.Sdk
             var viaAbs = ResolveInYear(year.Value);
             // A typed era names the date's era: an absolute reading that lands in an era is a date the input never
             // named ("10 Thaw, 1 BG" read as "10 Thaw, 2 AG" when year 1 BG holds only 1 to 5 Frost). Refused; the
-            // fallback stays for a step in no era, where format prints the absolute year (npm 4.42.4, Temper).
+            // fallback stays for a step in no era, where format prints the absolute year (npm 4.42.4).
             if (era != null && !viaAbs.IsError && EraForStep(cfg, viaAbs.Step) != null)
                 return ParseResult.Fail("not a date in " + era.Name);
             return Checked(viaAbs);

@@ -34,7 +34,7 @@ namespace OnlyWorlds.Sdk
     /// <example>
     /// <code>
     /// var edit = OWEdit.Begin(character);
-    /// character.Name = "Quillon";
+    /// character.Name = "Mira";
     /// character.Level = 3;
     /// await edit.CommitAsync(client, "character");   // PATCHes name and level. Nothing else.
     /// </code>

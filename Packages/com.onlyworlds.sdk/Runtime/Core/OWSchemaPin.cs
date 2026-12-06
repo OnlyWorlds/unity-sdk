@@ -629,7 +629,7 @@ namespace OnlyWorlds.Sdk
         /// <para>
         /// <b>The walk surfaces no bounds, and as of dist.15 that is PERMANENT, not pending.</b>
         /// An earlier draft of the ruling row left the door open ("only then may the walk carry
-        /// it"); serial 15 closes it on Kael's argument, which reversed his own accepted proposal.
+        /// it"); serial 15 closes it on the argument that reversed an accepted proposal.
         /// The wire does not enforce -- a charisma of 9999 stores against a maximum of 100 -- so a
         /// walk carrying <c>maximum</c> would ship a constraint the platform does not keep, and
         /// any consumer reading a bound is tempted to enforce it. If a docs consumer ever needs

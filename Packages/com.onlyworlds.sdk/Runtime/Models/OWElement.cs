@@ -10,7 +10,7 @@ namespace OnlyWorlds.Sdk
     /// </summary>
     /// <remarks>
     /// <para>
-    /// HAND-WRITTEN, TEMPORARILY. Skeld's emitter ruling is that the base type is EMITTED, not
+    /// HAND-WRITTEN, TEMPORARILY. The schema owner's emitter ruling is that the base type is EMITTED, not
     /// hand-written -- "a hand-written base is a hand-edited generated file waiting to happen." This
     /// file exists to prove the shape compiles and round-trips, and is expected to be deleted
     /// wholesale when the C# emitter lands. Do not grow it.
