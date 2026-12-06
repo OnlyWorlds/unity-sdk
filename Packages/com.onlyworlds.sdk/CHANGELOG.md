@@ -8,6 +8,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Added
 
+- **`OWClient.BacklinksAsync(type, id, query)`: what links to an element**, one page of keel's
+  `GET /{type}/{id}/backlinks`. Its rows (`OWBacklinkRow`) are the elements you can read, of every type, that name the
+  element in a link field or as a Pin's `element`: a short head with `Via`, the fields that carry the id, and any
+  other key the row carries in `Extra`. The first page adds `Counts` (every type that can link here, zeros included)
+  and `Total`. `OWBacklinksQuery` takes `SourceType` (one type), `Field` and `Fields` (with it), `Limit`, `Cursor` and
+  `ViewAs`. It reads as `ListAsync` does: a world key, or with `World` set an account token or no key on an open
+  world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
 - `AGENTS.md` in the package: for an AI working in a project that uses it, what the package is, how to try it with no account, where to read next and what not to invent. The README's docs links and `documentationUrl` now point at docs.onlyworlds.com.
 
 ### Changed

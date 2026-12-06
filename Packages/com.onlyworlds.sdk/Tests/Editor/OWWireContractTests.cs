@@ -94,6 +94,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Budget = 20, Depth = 1, Compact = true, Lens = "l1",
         };
 
+        /// <summary>Every option of the backlinks at once (as npm's wire check drives it), so each query parameter is judged.</summary>
+        private static readonly OWBacklinksQuery BacklinksWithEveryKey = new OWBacklinksQuery
+        {
+            SourceType = "character", Field = "location", Fields = new[] { "name" }, Limit = 1, Cursor = "c", ViewAs = "public",
+        };
+
         /// <summary>
         /// The password sign-in's service (allauth's app API under the base URL), which keel's document does not
         /// describe: its two requests are left out of the checks as the upload host's are; the mint between them is keel's.
@@ -195,6 +201,11 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // The draught, bare and with every policy key, so each query parameter is checked.
             await c.DraughtAsync("c1");
             await c.DraughtAsync("c1", DraughtWithEveryKey);
+            // What links to an element, bare and with every option, so each query parameter is checked.
+            t.ResponseBody = @"{""data"":[],""has_more"":false}";
+            await c.BacklinksAsync("location", "l1");
+            await c.BacklinksAsync("location", "l1", BacklinksWithEveryKey);
+            t.ResponseBody = "{}";
             // The image tickets, and the two calls that spend one at the upload host (a ticket passed: the host alone).
             t.ResponseBody = Ticketed;
             await c.CreateMediaTicketAsync();
@@ -336,6 +347,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 });
                 t.ResponseBody = "{}";
                 await reader.DraughtAsync("c1", DraughtWithEveryKey);
+                t.ResponseBody = @"{""data"":[],""has_more"":false}";
+                await reader.BacklinksAsync("location", "l1", BacklinksWithEveryKey);
             }
 
             // Signing in, on the bare client (no key, no World), a signed-out person's: the password's three requests (the sign-in and the session's end go to the
@@ -819,6 +832,52 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEquivalent(declared, sent[2], "no key, with World");
         }
 
+        [Test]
+        public async Task TheBacklinksOptions_SendEveryQueryParameterKeelDeclares_WorldFromAnAccountTokenOrNoKey()
+        {
+            // OWBacklinksQuery's six members are every key keel's document declares on the backlinks of each of the 22
+            // types, but `world`: an account token's or a keyless reader's world, sent beside them from those clients with
+            // World set, as the TypeScript SDK's backlinks() sends it (4.235.0); a world key reads its own world and sends
+            // none. A key keel adds there fails here: add it to OWBacklinksQuery.
+            var paths = ((JObject)Wire["paths"]).Properties().Select(p => p.Name).Where(p => p.EndsWith("/{id}/backlinks")).ToList();
+            Assert.AreEqual(22, paths.Count, "keel serves the backlinks of each of the 22 types");
+            var declared = Wire["paths"]["/api/v2/location/{id}/backlinks"]["GET"]["query"].Values<string>().ToList();
+            foreach (var path in paths)
+                CollectionAssert.AreEquivalent(declared, Wire["paths"][path]["GET"]["query"].Values<string>().ToList(), path);
+            CollectionAssert.Contains(declared, "world", "keel declares world= on the backlinks");
+
+            var t = new FakeTransport { ResponseBody = @"{""data"":[],""has_more"":false}" };
+            await new OWClient(new OWClientConfig { ApiKey = "ow_w_test", Transport = t, BaseUrl = Base })
+                .BacklinksAsync("location", "l1", BacklinksWithEveryKey);
+            await new OWClient(new OWClientConfig { ApiKey = "ow_a_test", World = "w1", Transport = t, BaseUrl = Base })
+                .BacklinksAsync("location", "l1", BacklinksWithEveryKey);
+            await new OWClient(new OWClientConfig { World = "w1", Transport = t, BaseUrl = Base })
+                .BacklinksAsync("location", "l1", BacklinksWithEveryKey);
+            var sent = t.Calls.Select(r => new Uri(r.Url).Query.TrimStart('?').Split('&').Select(p => p.Split('=')[0]).ToList()).ToList();
+
+            CollectionAssert.AreEqual(new[] { "source_type", "field", "fields", "limit", "cursor", "as" }, sent[0],
+                "a world key, in the TypeScript SDK's order");
+            CollectionAssert.AreEquivalent(declared, sent[1], "an account token with World");
+            CollectionAssert.AreEquivalent(declared, sent[2], "no key, with World");
+        }
+
+        [Test]
+        public void TheBacklinksPage_ReadsEveryKeyKeelServes_AndNoOther()
+        {
+            // The model check above is one-way, so a key keel adds to the page or its rows would be silent there. npm's wire
+            // check holds OwBacklinks and its rows to the document both ways (4.235.0); so does this, on each type's route.
+            var mapped = MappedKeys(typeof(OWBacklinks));
+            CollectionAssert.IsSupersetOf(mapped, new[] { "data", "has_more", "next_cursor", "counts", "total", "data[].via" });
+            foreach (var path in ((JObject)Wire["paths"]).Properties().Select(p => p.Name).Where(p => p.EndsWith("/{id}/backlinks")))
+            {
+                var served = Wire["paths"][path]["GET"]["response"].Values<string>().ToList();
+                CollectionAssert.AreEquivalent(served, mapped, path);
+            }
+
+            CollectionAssert.AreEquivalent(new[] { "elements", "fields" }, MappedKeys(typeof(OWBacklinkCount), false),
+                "a count, as npm's OwBacklinkCount types it (keel's document does not walk into counts)");
+        }
+
         [TestCase(typeof(OWAccountWorldCreate), "/api/v2/account/worlds", "POST")]
         [TestCase(typeof(OWWorldLinkCreate), "/api/v2/account/worlds/{world_id}/links", "POST")]
         public void EveryKeyARequestModelMaps_IsOneKeelTakes(Type model, string path, string method)
@@ -924,7 +983,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             // An empty recording would pass the checks above with nothing checked.
             var calls = await RecordEveryCall();
-            Assert.AreEqual(97, calls.Count);
+            Assert.AreEqual(101, calls.Count);
 
             // The bulk write with create_only is on the wire here, so the body check above judged the key.
             Assert.That(calls.Any(c => c.Method == "POST" && new Uri(c.Url).AbsolutePath.EndsWith("/api/v2/bulk/")
@@ -970,7 +1029,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             // The world reads of an account token and of no key, and the account token's PUT /me/lenses and GET /members,
             // so the query check above saw world=.
-            Assert.AreEqual(10, calls.Count(c => new Uri(c.Url).Query.Contains("world=")), "the world reads are recorded");
+            Assert.AreEqual(12, calls.Count(c => new Uri(c.Url).Query.Contains("world=")), "the world reads are recorded");
             Assert.AreEqual(2, calls.Count(c => new Uri(c.Url).AbsolutePath.EndsWith("/character/c1/context")
                 && new Uri(c.Url).Query.Contains("world=")), "the draught of an account token and of no key, with world=, is recorded");
 

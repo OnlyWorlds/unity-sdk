@@ -132,7 +132,7 @@ catch (OWSignInError e)
 ```
 
 Then read with the token like any account token: `ListAccountWorldsAsync()` lists the player's worlds, and a client
-with `World = <id>` reads that world (`GetWorldAsync`, `ListAsync`, `ListAllAsync`, `GetAsync`). The token writes
+with `World = <id>` reads that world (`GetWorldAsync`, `ListAsync`, `ListAllAsync`, `GetAsync`, `BacklinksAsync`). The token writes
 nothing: a game that writes uses a key the player gives it, or an invite (`OWJoin`).
 
 - **Keep the token between runs** where you keep a credential (the SDK keeps none), and before using a kept one check

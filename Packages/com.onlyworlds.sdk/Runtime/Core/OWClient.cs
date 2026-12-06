@@ -184,7 +184,7 @@ namespace OnlyWorlds.Sdk
         public const string DefaultClientName = "unity-sdk";
 
         /// <summary>The reads that send <c>world=&lt;id&gt;</c>, as the refusals name them.</summary>
-        private const string WorldReads = "ListAsync, ListAllAsync, GetAsync, GetWorldAsync and DraughtAsync";
+        private const string WorldReads = "ListAsync, ListAllAsync, GetAsync, GetWorldAsync, DraughtAsync and BacklinksAsync";
 
         public string BaseUrl { get; }
 
@@ -650,6 +650,49 @@ namespace OnlyWorlds.Sdk
             if (!string.IsNullOrEmpty(viewAs)) query.Add("as=" + Uri.EscapeDataString(viewAs));
 
             return RequestAsync<T>("GET", $"/{Seg("type", type)}/{Seg("id", id)}/", query: string.Join("&", query), ct: ct, worldRead: true);
+        }
+
+        /// <summary>
+        /// GET /{type}/{id}/backlinks -- one page of what links to an element: the elements this reader can read, of every
+        /// type, that name it in a link field or as a Pin's <c>element</c>, each a short row with
+        /// <see cref="OWBacklinkRow.Via"/>, the fields that carry the id. The first page adds
+        /// <see cref="OWBacklinks.Counts"/> and <see cref="OWBacklinks.Total"/>. On a client with <see cref="World"/> set
+        /// (an account token or no key), it reads that world, sending <c>world=&lt;id&gt;</c>, as
+        /// <see cref="ListAsync{T}"/> does.
+        /// </summary>
+        /// <param name="type">The element's type, as the routes spell it (<c>location</c>).</param>
+        /// <param name="id">The element's id. Escaped.</param>
+        /// <param name="query">
+        /// <see cref="OWBacklinksQuery.SourceType"/> keeps one type; <see cref="OWBacklinksQuery.Field"/> and
+        /// <see cref="OWBacklinksQuery.Fields"/> go with it only. Pass <see cref="OWBacklinks.NextCursor"/> back as
+        /// <see cref="OWBacklinksQuery.Cursor"/>, with the same source type and field.
+        /// </param>
+        /// <param name="ct">Cancels the request.</param>
+        /// <remarks>
+        /// Sent in the TypeScript SDK's order: <c>source_type</c>, <c>field</c>, <c>fields</c>, <c>limit</c> (left out,
+        /// <see cref="PageSize"/>), <c>cursor</c>, <c>as</c>. An id kept in an extension key or in text is not found.
+        /// Mirrors the TypeScript SDK's <c>backlinks</c> (4.235.0).
+        /// </remarks>
+        public Task<OWBacklinks> BacklinksAsync(string type, string id, OWBacklinksQuery query = default, CancellationToken ct = default)
+        {
+            var keys = new List<(string Name, string Value)>
+            {
+                ("source_type", NullIfEmpty(query.SourceType)),
+                ("field", NullIfEmpty(query.Field)),
+                ("fields", Joined(query.Fields)),
+                ("limit", (query.Limit ?? PageSize).ToString(CultureInfo.InvariantCulture)),
+                ("cursor", NullIfEmpty(query.Cursor)),
+                ("as", NullIfEmpty(query.ViewAs)),
+            };
+
+            var sent = new List<string>();
+            foreach (var (name, value) in keys)
+            {
+                if (value != null) sent.Add(name + "=" + Uri.EscapeDataString(value));
+            }
+
+            return RequestAsync<OWBacklinks>("GET", $"/{Seg("type", type)}/{Seg("id", id)}/backlinks",
+                query: string.Join("&", sent), ct: ct, worldRead: true);
         }
 
         // -- Element writes ---------------------------------------------------

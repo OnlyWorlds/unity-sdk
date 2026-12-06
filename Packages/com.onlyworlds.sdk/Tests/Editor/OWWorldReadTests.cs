@@ -15,7 +15,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// API-Key, read only, as the account's own access there (ruled 2026-10-26); the same <c>world=&lt;id&gt;</c> with no
     /// credential is the keyless public reader. Every other world route answers an account token 401, so the client refuses
     /// those before sending, by one rule in its request path. Mirrors the TypeScript SDK's <c>world-reads</c> tests (4.88.0;
-    /// the draught from 4.121.1).
+    /// the draught from 4.121.1, the backlinks from 4.235.0).
     /// </summary>
     public class OWWorldReadTests
     {
@@ -45,6 +45,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             ("GetAsync", $"/location/{El}/", c => c.GetAsync<JObject>("location", El)),
             ("GetWorldAsync", "/world/", c => c.GetWorldAsync()),
             ("DraughtAsync", $"/character/{El}/context", c => c.DraughtAsync(El)),
+            ("BacklinksAsync", $"/location/{El}/backlinks", c => c.BacklinksAsync("location", El)),
         };
 
         /// <summary>A query string's values for one name, unescaped, in order.</summary>
@@ -64,10 +65,10 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             return v.Count == 0 ? null : v.Single();
         }
 
-        // -- The five reads ------------------------------------------------------
+        // -- The six reads -------------------------------------------------------
 
         [Test]
-        public async Task AccountWithWorld_TheFiveReads_SendWorldOnce_TheBearer_NoApiKeyNoPin()
+        public async Task AccountWithWorld_TheSixReads_SendWorldOnce_TheBearer_NoApiKeyNoPin()
         {
             foreach (var read in Reads)
             {
@@ -85,7 +86,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public async Task NoKeyWithWorld_TheFiveReads_SendWorldOnce_AndNoHeaderAtAll()
+        public async Task NoKeyWithWorld_TheSixReads_SendWorldOnce_AndNoHeaderAtAll()
         {
             foreach (var read in Reads)
             {
@@ -102,7 +103,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public async Task AWorldKey_TheFiveReads_SendItsApiKey_AndNoWorld_AsBefore()
+        public async Task AWorldKey_TheSixReads_SendItsApiKey_AndNoWorld_AsBefore()
         {
             foreach (var read in Reads)
             {
@@ -116,14 +117,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void AnAccountTokenWithoutWorld_TheFiveReads_AreRefused_NamingWorld_NothingSent()
+        public void AnAccountTokenWithoutWorld_TheSixReads_AreRefused_NamingWorld_NothingSent()
         {
             foreach (var read in Reads)
             {
                 var t = Answering();
                 var e = Assert.ThrowsAsync<InvalidOperationException>(() => read.Run(Account(t, world: null)), read.Name);
                 StringAssert.Contains("only with World set", e.Message, read.Name);
-                StringAssert.Contains("ListAsync, ListAllAsync, GetAsync, GetWorldAsync and DraughtAsync", e.Message, read.Name);
+                StringAssert.Contains("ListAsync, ListAllAsync, GetAsync, GetWorldAsync, DraughtAsync and BacklinksAsync", e.Message, read.Name);
                 StringAssert.Contains("Nothing was sent", e.Message, read.Name);
                 Assert.IsEmpty(t.Calls, $"{read.Name}: nothing sent");
             }
@@ -205,7 +206,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 var e = Assert.Throws<ArgumentException>(
                     () => new OWClient(new OWClientConfig { ApiKey = key, World = W, Transport = new FakeTransport() }), key);
                 StringAssert.Contains("A world key reads its own world; World is for an account token (ow_a_) or no key", e.Message, key);
-                StringAssert.Contains("ListAsync, ListAllAsync, GetAsync, GetWorldAsync and DraughtAsync", e.Message, key);
+                StringAssert.Contains("ListAsync, ListAllAsync, GetAsync, GetWorldAsync, DraughtAsync and BacklinksAsync", e.Message, key);
             }
         }
 
@@ -282,6 +283,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 ["ListAsync"] = (Does.Read, c => c.ListAsync<JObject>("location")),
                 ["ListAllAsync"] = (Does.Read, c => c.ListAllAsync<JObject>("location")),
                 ["GetAsync"] = (Does.Read, c => c.GetAsync<JObject>("location", El)),
+                ["BacklinksAsync"] = (Does.Read, c => c.BacklinksAsync("location", El)),
                 ["CreateAsync"] = (Does.Refused, c => c.CreateAsync<JObject>("location", new JObject { ["name"] = "H" })),
                 ["UpsertAsync"] = (Does.Refused, c => c.UpsertAsync<JObject>("location", El, new JObject { ["name"] = "H" })),
                 ["AdoptAsync"] = (Does.Refused, c => c.AdoptAsync<JObject>("location", El, "owner")),
@@ -590,7 +592,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(
                 "GET /location/ needs a key, and this client holds none: without one, only HealthAsync, SignInWithPasswordAsync, "
                 + "SignInWithOnlyWorlds, CompleteSignInAsync and SignInForGameAsync work (and OWJoin's PreviewAsync and RedeemAsync, which take no "
-                + "client), and ListAsync, ListAllAsync, GetAsync, GetWorldAsync and DraughtAsync with World set. Nothing was sent.",
+                + "client), and ListAsync, ListAllAsync, GetAsync, GetWorldAsync, DraughtAsync and BacklinksAsync with World set. Nothing was sent.",
                 refused.Message);
         }
 
