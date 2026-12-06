@@ -6,6 +6,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-07
+
+A minor release because it adds public API (below). A refused link now names the element it points at
+(`OWApiError.LinkTarget`), an AI use's refused answers are read (`OWApiError.Refusals`), a failed bulk slot's error
+carries the fields refusal and the refusals, and the wire test fails on any key of the server's error answer the
+package neither reads nor names. Parity with the TypeScript SDK 4.237.0.
+
 ### Added
 
 - **`OWApiError.LinkTarget`: the element a refused link names.** A 400 `invalid_link` carries `target_type` (the
