@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 151;
+        public const int DistSerial = 152;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.151";
+        public const string Tag = "v0.34.1-dist.152";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -582,9 +582,16 @@ namespace OnlyWorlds.Sdk
         /// <c>hang_cases</c>, read by no reader here yet; its 13 <c>talk_cases</c> answer as before. Two quotes in
         /// <c>views.fixture.json</c> follow the message page's new line 16.
         /// </para>
+        /// <para>
+        /// <b>151 -> 152 (2026-12-06)</b>: canonical unchanged, no schema file moved. The Markdown profile is new
+        /// (<c>profiles/markdown.md</c> and its fixture: a world folder as a vault of notes for Obsidian, and back),
+        /// read by no reader here. The report page's docs link and the README's links move to docs.onlyworlds.com;
+        /// the report page's lines that <c>views.fixture.json</c> cites are unchanged. The generated models changed in
+        /// their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "c371300555c7ff821f1e4d73123f9e4814f142b2f6b5753a9250d539c1d972a7";
+            "4b8bfd62576deb4d51d5f635159c7a4f4767becfc28f58c473111014122426ac";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -598,7 +605,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-05";
+        public const string PinnedOn = "2026-12-06";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
