@@ -19,7 +19,9 @@ answer's property names, when it declares one). Both name lists go one level dow
 for an object's property, `characters[].taken` for an array of objects' items. A `$ref` is
 resolved into components; `allOf`, `oneOf` and `anyOf` are merged (an answer told apart by `kind`
 lists every branch's keys). Top level: `error_codes`, every code in the Error schema's
-`x-ow-error-codes`, with its HTTP status.
+`x-ow-error-codes`, with its HTTP status, and `error_keys`, the error envelope's own keys (the properties of the Error
+schema's `error`, sorted), which the wire tests hold to the keys OWApiError reads.
+Top-level names only: the keys inside one (a `refusals` row's) join when a client reads that key.
 
 Usage:
     python tools/refresh_wire.py                     # production's document
@@ -101,7 +103,7 @@ def json_schema(doc, holder):
 
 
 def extract(doc):
-    """paths -> method -> {query, header[, body][, response]}, the auth headers, and the error codes."""
+    """paths -> method -> {query, header[, body][, response]}, the auth headers, the error codes and the envelope's keys."""
     paths = {}
     for path, item in doc.get('paths', {}).items():
         shared = item.get('parameters', [])
@@ -130,9 +132,11 @@ def extract(doc):
     schemes = doc.get('components', {}).get('securitySchemes', {}).values()
     auth = sorted(s['name'] for s in schemes if s.get('type') == 'apiKey' and s.get('in') == 'header')
     bearer = any(s.get('type') == 'http' and s.get('scheme') == 'bearer' for s in schemes)
-    codes = doc.get('components', {}).get('schemas', {}).get('Error', {}).get('x-ow-error-codes', {})
+    error_schema = resolve(doc, doc.get('components', {}).get('schemas', {}).get('Error', {}))
+    codes = error_schema.get('x-ow-error-codes', {})
     errors = {code: spec.get('status') for code, spec in codes.items()}
-    return paths, auth + (['Authorization'] if bearer else []), errors
+    error_keys = sorted(properties(doc, properties(doc, error_schema).get('error', {})))
+    return paths, auth + (['Authorization'] if bearer else []), errors, error_keys
 
 
 def main():
@@ -145,17 +149,19 @@ def main():
         raw = r.read()
     sha = hashlib.sha256(raw).hexdigest()
     doc = json.loads(raw)
-    paths, auth, errors = extract(doc)
+    paths, auth, errors, error_keys = extract(doc)
 
     if args.check:
         with open(FIXTURE, encoding='utf-8', newline='') as f:
             have = json.load(f)
-        moved = have.get('paths') != paths or have.get('auth_headers') != auth or have.get('error_codes') != errors
+        moved = (have.get('paths') != paths or have.get('auth_headers') != auth or have.get('error_codes') != errors
+                 or have.get('error_keys') != error_keys)
         # The fixture's own sha beside the live one: a document can move (a description, an undeclared key) while every
         # part the tests check stays equal, and one sha beside the fixture's date read as the fixture's (2026-11-10).
         have_sha = (have.get('document_sha256') or '')[:12]
         same = 'the same document' if have_sha == sha[:12] else 'the document moved, the checked parts did not' if not moved else 'the document moved'
-        print(f"wire fixture {'MOVED' if moved else 'current'}: {len(paths)} paths, {len(errors)} error codes "
+        print(f"wire fixture {'MOVED' if moved else 'current'}: {len(paths)} paths, {len(errors)} error codes, "
+              f"{len(error_keys)} envelope keys "
               f"(fixture fetched {have.get('fetched')} at document sha {have_sha}; live document sha {sha[:12]}: {same})")
         return 1 if moved else 0
 
@@ -166,13 +172,14 @@ def main():
         'document_sha256': sha,
         'auth_headers': auth,
         'error_codes': errors,
+        'error_keys': error_keys,
         'paths': paths,
     }
     os.makedirs(os.path.dirname(FIXTURE), exist_ok=True)
     with open(FIXTURE, 'w', encoding='utf-8', newline='\n') as f:
         f.write(json.dumps(out, indent=2, sort_keys=True) + '\n')
     print(f"wrote {os.path.relpath(FIXTURE, PROJECT)}: {len(paths)} paths, {len(errors)} error codes, "
-          f"auth {auth}, sha {sha[:12]}")
+          f"{len(error_keys)} envelope keys, auth {auth}, sha {sha[:12]}")
     return 0
 
 

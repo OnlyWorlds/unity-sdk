@@ -24,7 +24,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// parameter and header sent is one keel declares on that operation, and every key of a JSON
     /// body sent is one its request schema names. The other way round, for what the SDK reads: every
     /// key the join models map is one keel's answer declares, and every error code the
-    /// <see cref="OWApiError"/> helpers branch on is one keel's document lists.
+    /// <see cref="OWApiError"/> helpers branch on is one keel's document lists; and every key keel's
+    /// error envelope declares is one <see cref="OWApiError"/> reads, or is named with why it does not.
     /// </para>
     /// <para>
     /// The fixture is a snapshot of keel's published document (<c>Fixtures/wire/keel-wire.json</c>),
@@ -57,6 +58,37 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static readonly Dictionary<string, string> Reserved = new Dictionary<string, string>
         {
             ["world_gone"] = "OWApiError.IsAuthError names it as reserved (keel has no world_gone row yet)",
+        };
+
+        /// <summary>
+        /// The error envelope's keys <see cref="OWApiError"/> reads, each with what surfaces it. Every one is driven
+        /// through the client's own parser below, so a key named here that the code does not read fails.
+        /// </summary>
+        private static readonly Dictionary<string, string> ErrorKeysRead = new Dictionary<string, string>
+        {
+            ["type"] = "OWApiError.Type",
+            ["code"] = "OWApiError.Code",
+            ["message"] = "OWApiError.Message",
+            ["param"] = "OWApiError.Param",
+            ["doc_url"] = "OWApiError.DocUrl",
+            ["reason"] = "OWApiError.ResyncReason",
+            ["limit"] = "OWApiError.Limit",
+            ["target_type"] = "OWApiError.LinkTarget.Type",
+            ["target_id"] = "OWApiError.LinkTarget.Id",
+            ["unknown_fields"] = "OWApiError.FieldsRefusal.UnknownFields",
+            ["types_with_field"] = "OWApiError.FieldsRefusal.TypesWithField",
+            ["allowed_fields"] = "OWApiError.FieldsRefusal.AllowedFields",
+        };
+
+        /// <summary>
+        /// Keys keel's error envelope declares that <see cref="OWApiError"/> does not read yet, each with why. Each must
+        /// stay declared: when keel drops one, drop it here; when the client reads one, move it to
+        /// <see cref="ErrorKeysRead"/>.
+        /// </summary>
+        private static readonly Dictionary<string, string> ErrorKeysNotRead = new Dictionary<string, string>
+        {
+            ["refusals"] = "an AI use's 422 answer_not_parsed lists the answers it refused; OWApiError.IsAnswerNotParsed "
+                + "names the case, and the list stays in RawBody (the TypeScript SDK reads it as err.refusals)",
         };
 
         private static JObject _wire;
@@ -974,6 +1006,68 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             failures.AddRange(Reserved.Keys.Where(c => listed[c] != null)
                 .Select(c => $"'{c}' is listed by keel now; drop it from Reserved"));
+
+            Assert.IsEmpty(failures, string.Join("\n", failures));
+        }
+
+        [Test]
+        public void EveryKeyOfTheErrorEnvelope_IsOneOWApiErrorReads_AndOnlyThose()
+        {
+            var declared = (Wire["error_keys"] as JArray)?.Values<string>().ToList();
+            Assert.IsNotNull(declared, "the fixture has no error_keys: refresh it with tools/refresh_wire.py");
+
+            var failures = declared.Where(k => !ErrorKeysRead.ContainsKey(k) && !ErrorKeysNotRead.ContainsKey(k))
+                .Select(k => $"keel's error envelope declares '{k}', which OWApiError does not read: read it, or name it in ErrorKeysNotRead with why")
+                .ToList();
+            failures.AddRange(ErrorKeysRead.Keys.Concat(ErrorKeysNotRead.Keys).Where(k => !declared.Contains(k))
+                .Select(k => $"'{k}' is not in keel's error envelope: drop it from {(ErrorKeysRead.ContainsKey(k) ? "ErrorKeysRead" : "ErrorKeysNotRead")}"));
+
+            // Each key named as read is driven through the client's own parser, on the answer that carries it.
+            OWApiError Parse(int status, JObject error)
+                => OWClient.BuildError(new OWResponse { Status = status, Body = new JObject { ["error"] = error }.ToString() });
+            JObject Envelope(string code, string param) => new JObject
+            {
+                ["type"] = "invalid_request", ["code"] = code, ["message"] = "probe message", ["param"] = param,
+                ["doc_url"] = "https://example.invalid/e",
+            };
+
+            var plain = Parse(422, new JObject
+            {
+                ["type"] = "api_error", ["code"] = "probe_code", ["message"] = "probe message", ["param"] = "probe_param",
+                ["doc_url"] = "https://example.invalid/e",
+            });
+            var resync = Envelope("resync_required", "since");
+            resync["reason"] = "role";
+            var sized = Envelope("invalid_request", null);
+            sized["limit"] = "element_bytes";
+            var link = Envelope("invalid_link", "friends");
+            link["target_type"] = "probe-type";
+            link["target_id"] = "probe-id";
+            var fields = Envelope("invalid_request", "fields");
+            fields["unknown_fields"] = new JArray("probe-name");
+            fields["types_with_field"] = new JObject { ["probe-name"] = new JArray("probe-type") };
+            fields["allowed_fields"] = new JArray("probe-allowed");
+
+            var target = Parse(400, link).LinkTarget;
+            var refusal = Parse(422, fields).FieldsRefusal;
+            var surfaced = new Dictionary<string, bool>
+            {
+                ["type"] = plain.Type == "api_error",
+                ["code"] = plain.Code == "probe_code",
+                ["message"] = plain.Message.Contains("probe message"),
+                ["param"] = plain.Param == "probe_param",
+                ["doc_url"] = plain.DocUrl == "https://example.invalid/e",
+                ["reason"] = Parse(409, resync).ResyncReason == "role",
+                ["limit"] = Parse(422, sized).Limit == "element_bytes",
+                ["target_type"] = target?.Type == "probe-type",
+                ["target_id"] = target?.Id == "probe-id",
+                ["unknown_fields"] = refusal != null && refusal.UnknownFields.SequenceEqual(new[] { "probe-name" }),
+                ["types_with_field"] = refusal != null && refusal.TypesWithField.TryGetValue("probe-name", out var types)
+                    && types.SequenceEqual(new[] { "probe-type" }),
+                ["allowed_fields"] = refusal != null && refusal.AllowedFields.SequenceEqual(new[] { "probe-allowed" }),
+            };
+            failures.AddRange(ErrorKeysRead.Where(p => !surfaced.TryGetValue(p.Key, out var ok) || !ok)
+                .Select(p => $"'{p.Key}' is named as read, but {p.Value} does not surface it from an envelope that carries it"));
 
             Assert.IsEmpty(failures, string.Join("\n", failures));
         }
