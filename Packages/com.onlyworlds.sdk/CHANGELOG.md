@@ -19,7 +19,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   rule schema-dist states from serial 153: the fields the schema lists for the type, each under the key it has in a
   body, and any key with an extension prefix, matched as written; never `world`, a key the server adds, or a mark
   (`hidden`, `known_of`, `x_served_trimmed`), whatever its prefix. A type the schema does not know has only its
-  prefixed keys. A tool that shows or publishes an element's fields asks it of each key. Beside it, generated from
+  prefixed keys. The slug is matched as written, as the TypeScript SDK matches it: `"Character"` is not a slug here,
+  though `FieldNames` and the other per-type lists read a slug without case. A tool that shows or publishes an
+  element's fields asks it of each key. Beside it, generated from
   the distribution's `server_fields.json`: `ServerFields` (the nine keys the server adds) and `ExtensionPrefixes`
   (`x_`, `atlas_`, `shadow_`). `BaseFieldNames` is unchanged: the base fields and eight of the server's keys (all but
   `doors`). Held to the distribution's 14 own-fields cases. Parity with the TypeScript SDK 4.236.0 (`isOwnField`,

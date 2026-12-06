@@ -211,7 +211,9 @@ namespace OnlyWorlds.Sdk
         /// element), every key in <see cref="ServerFields"/> or among the marks (<c>hidden</c>,
         /// <c>known_of</c>, <c>x_served_trimmed</c>) whatever its prefix, and any other key, whether a list
         /// names it or not (another type's field, a tool's folder key). The key and the slug are matched as
-        /// written, case included (<c>STR</c> on a Character, never <c>str</c>). A slug that is not one of
+        /// written, case included (<c>STR</c> on a Character, never <c>str</c>), as the TypeScript SDK matches
+        /// them: <c>"Character"</c> is not a slug here, where <see cref="FieldNames"/> and the other
+        /// per-type lists read a slug without case. A slug that is not one of
         /// <see cref="Slugs"/> has only its prefixed keys. The rule is about keys: a field with an unset
         /// value is still a field. The TypeScript SDK's <c>isOwnField</c>.
         /// </remarks>
