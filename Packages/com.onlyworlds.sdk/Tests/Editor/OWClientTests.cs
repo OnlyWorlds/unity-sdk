@@ -2038,6 +2038,54 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("invalid_request", result.Items[1].Error.Code);
         }
 
+        // -- The element a refused link names (the TypeScript SDK's 4.237.0 vector) -----------------------
+
+        /// <summary>A 400 envelope with <paramref name="code"/> and, when given, the two target keys.</summary>
+        private static string LinkRefusal(string code, string targetType, string targetId)
+            => @"{""error"":{""type"":""invalid_request"",""code"":""" + code + @""",""message"":""m"",""param"":""friends"","
+               + @"""doc_url"":""https://example.test/e"""
+               + (targetType == null ? "" : @",""target_type"":""" + targetType + @"""")
+               + (targetId == null ? "" : @",""target_id"":""" + targetId + @"""") + "}}";
+
+        [Test]
+        public void LinkTarget_NamesTheElementA400InvalidLinkRefused_AndNothingElse()
+        {
+            const string Id = "b1d0c0de-0000-4000-8000-000000000001";
+            var target = CreateRefused(400, LinkRefusal("invalid_link", "location", Id)).LinkTarget;
+            Assert.IsNotNull(target, "a 400 invalid_link with both keys");
+            Assert.AreEqual("location", target.Type);
+            Assert.AreEqual(Id, target.Id);
+
+            // one of the two missing: none
+            Assert.IsNull(CreateRefused(400, LinkRefusal("invalid_link", "location", null)).LinkTarget, "target_id missing");
+            Assert.IsNull(CreateRefused(400, LinkRefusal("invalid_link", null, Id)).LinkTarget, "target_type missing");
+            // another code carrying the keys: none
+            Assert.IsNull(CreateRefused(400, LinkRefusal("invalid_request", "location", "x")).LinkTarget, "another code");
+            // the code at another status: none
+            Assert.IsNull(CreateRefused(422, LinkRefusal("invalid_link", "location", "x")).LinkTarget, "another status");
+        }
+
+        [Test]
+        public async Task LinkTarget_IsOnABulkSlotsError()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""errors"":true,""items"":[{""status"":201,""id"":""a""},{""status"":400,""error"":"
+                    + @"{""type"":""invalid_request"",""code"":""invalid_link"",""message"":""m"",""param"":""friends"","
+                    + @"""doc_url"":""https://example.test/e"",""target_type"":""character"",""target_id"":""c1""}}]}",
+            };
+            var result = await Make(t).BulkAsync(new[]
+            {
+                new OWBulkItem("character", new JObject { ["name"] = "A" }),
+                new OWBulkItem("character", new JObject { ["name"] = "B", ["friends"] = new JArray("c1") }),
+            });
+
+            Assert.IsNull(result.Items[0].Error);
+            Assert.AreEqual("invalid_link", result.Items[1].Error.Code);
+            Assert.AreEqual("character", result.Items[1].Error.TargetType);
+            Assert.AreEqual("c1", result.Items[1].Error.TargetId);
+        }
+
         // -- A body JSON cannot hold (the TypeScript SDK's 4.219.1 vector) ------------------------------
 
         [Test]

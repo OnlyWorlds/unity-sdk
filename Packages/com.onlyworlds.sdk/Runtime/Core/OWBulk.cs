@@ -97,6 +97,18 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("limit")]
         public string Limit;
 
+        /// <summary>
+        /// On a 400 <c>invalid_link</c> only: the type slug of the element the refused link names (the world may not hold
+        /// it, or the caller may not link to it; the server does not say which); null otherwise.
+        /// <see cref="OWApiError.LinkTarget"/> on a thrown error.
+        /// </summary>
+        [JsonProperty("target_type")]
+        public string TargetType;
+
+        /// <summary>On a 400 <c>invalid_link</c> only: the id of the element the refused link names; null otherwise.</summary>
+        [JsonProperty("target_id")]
+        public string TargetId;
+
         public override string ToString()
             => string.IsNullOrEmpty(Param) ? $"{Code}: {Message}" : $"{Code} ({Param}): {Message}";
     }

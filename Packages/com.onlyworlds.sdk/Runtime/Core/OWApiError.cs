@@ -315,6 +315,35 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
+        /// The element a refused link names, from the envelope's <c>target_type</c> (its type slug) and <c>target_id</c>:
+        /// set on a 400 <c>invalid_link</c> only, and only when the server sends both as strings. The server answers alike
+        /// for an element the world does not hold and one the caller may not link to (hidden from it, or a Collective a
+        /// guest is not in), so this names the element and never says which. Null for any other error. Mirrors the
+        /// TypeScript SDK's <c>linkTarget</c>; a failed bulk slot carries the two keys on <see cref="OWApiErrorBody"/>.
+        /// </summary>
+        public OWLinkTarget LinkTarget
+        {
+            get
+            {
+                if (!(StatusCode == 400 && Code == "invalid_link") || string.IsNullOrEmpty(RawBody)) return null;
+
+                try
+                {
+                    var error = JObject.Parse(RawBody)["error"] as JObject;
+                    var type = error?["target_type"] as JValue;
+                    var id = error?["target_id"] as JValue;
+                    return type?.Type == JTokenType.String && id?.Type == JTokenType.String
+                        ? new OWLinkTarget((string)type, (string)id)
+                        : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>
         /// A write would make the element larger than an element may be (422, <see cref="Limit"/>
         /// <c>element_bytes</c>). Nothing is saved. Mirrors the TypeScript SDK's <c>isElementTooLarge</c>.
         /// </summary>
@@ -629,6 +658,25 @@ namespace OnlyWorlds.Sdk
             UnknownFields = unknownFields;
             TypesWithField = typesWithField;
             AllowedFields = allowedFields;
+        }
+    }
+
+    /// <summary>
+    /// The element a refused link names (<see cref="OWApiError.LinkTarget"/>): its type slug and its id. The world may
+    /// not hold it, or the caller may not link to it; the server does not say which. npm's <c>linkTarget</c>.
+    /// </summary>
+    public sealed class OWLinkTarget
+    {
+        /// <summary>The element's type slug, as a body's <c>type</c> (<c>character</c>).</summary>
+        public string Type { get; }
+
+        /// <summary>The element's id.</summary>
+        public string Id { get; }
+
+        internal OWLinkTarget(string type, string id)
+        {
+            Type = type;
+            Id = id;
         }
     }
 

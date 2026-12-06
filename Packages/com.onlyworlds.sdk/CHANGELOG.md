@@ -8,6 +8,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Added
 
+- **`OWApiError.LinkTarget`: the element a refused link names.** A 400 `invalid_link` carries `target_type` (the
+  element's type slug) and `target_id`, and `LinkTarget` reads them as an `OWLinkTarget` (`Type`, `Id`); null for any
+  other error, or when either key is missing. A failed bulk slot carries the two keys on `OWApiErrorBody`
+  (`TargetType`, `TargetId`). The server answers alike for an element the world does not hold and one the caller may
+  not link to, so `LinkTarget` names the element and never says which. Parity with the TypeScript SDK 4.237.0, its
+  test vector ported.
 - **`OWClient.BacklinksAsync(type, id, query)`: what links to an element**, one page of the server's
   `GET /{type}/{id}/backlinks`. Its rows (`OWBacklinkRow`) are the elements you can read, of every type, that name the
   element in a link field or as a Pin's `element`: a short head with `Via`, the fields that carry the id, and any
