@@ -27,7 +27,8 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// A world's id, for a client that holds an account token (<c>ow_a_</c>) or no key. <see cref="OWClient.ListAsync{T}"/>,
         /// <see cref="OWClient.ListAllAsync{T}"/> (every page), <see cref="OWClient.GetAsync{T}"/>,
-        /// <see cref="OWClient.GetWorldAsync"/> and <see cref="OWClient.DraughtAsync"/> then read that world, sending
+        /// <see cref="OWClient.GetWorldAsync"/>, <see cref="OWClient.DraughtAsync"/> and <see cref="OWClient.BacklinksAsync"/>
+        /// then read that world, sending
         /// <c>world=&lt;id&gt;</c>: an account token reads it as that account's own access there (the owner the whole world, a member its member key's view,
         /// anyone else the public view, and a world not open to the public is a 404), and no key reads it as the public
         /// does. Null by default.

@@ -19,6 +19,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
+- `OWClientConfig.World`'s doc comment names `BacklinksAsync` among the reads a client with no key, or an account
+  token, makes with `World` set; the refusals that list those reads have named it since `BacklinksAsync` came. Words
+  only. Parity with the TypeScript SDK 4.235.1.
 - **Public text names the server as a reader meets it.** The doc comments and three messages (`CreateAccountWorldAsync`'s
   and `MintWorldKeyAsync`'s key name refusals, `SignInWithOnlyWorlds`' missing client id) now say "the server" or
   "the API document" where they used the server's internal name. Only the name and the words a sentence needs
