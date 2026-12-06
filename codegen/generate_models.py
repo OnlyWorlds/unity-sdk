@@ -357,9 +357,56 @@ def base_field_names() -> list[str]:
     Reading the YAML rather than restating it means a base_properties change
     reaches this list on the next regeneration instead of never.
     """
+    return schema_base_field_names() + SERVER_MANAGED_FIELDS
+
+
+def schema_base_field_names() -> list[str]:
+    """base_properties.yaml's fields alone, lowercased to their wire spelling: schema.json's `base`, `world`
+    included (it names the element's world and is not a field of it, so IsOwnField leaves it out)."""
     doc = walk.load_yaml(SCHEMA_DIR, "base_properties")
-    names = [key.lower() for key in (doc.get("properties") or {})]
-    return names + SERVER_MANAGED_FIELDS
+    return [key.lower() for key in (doc.get("properties") or {})]
+
+
+SERVER_FIELDS_FILE = DIST_DIR / "server_fields.json"
+
+# The base field that names the element's world and is not a field of it (rulings.yaml
+# required-world-wire-caveat; the dist README's "Reading schema.json", serial 153).
+WORLD_KEY = "world"
+
+
+def server_fields() -> dict[str, list[str]]:
+    """server_fields.json (serial 153 on), read as data: the names of its three lists, in the file's order.
+
+    Refuses a version other than 1, a list that is empty or holds an entry with no name, a key named twice, and a
+    prefix that is not lower case ending in `_`, so a file this emitter cannot read never becomes a partial list.
+    """
+    import json
+
+    doc = json.loads(SERVER_FIELDS_FILE.read_text(encoding="utf-8"))
+    if doc.get("version") != 1:
+        raise SystemExit(f"server_fields.json: version {doc.get('version')!r}, this emitter reads 1")
+
+    def names(key: str) -> list[str]:
+        rows = doc.get(key)
+        if not isinstance(rows, list) or not rows:
+            raise SystemExit(f"server_fields.json: {key} is not a list")
+        out = []
+        for row in rows:
+            name = row.get("name") if isinstance(row, dict) else None
+            if not isinstance(name, str) or not name:
+                raise SystemExit(f"server_fields.json: {key} holds an entry with no name")
+            out.append(name)
+        return out
+
+    server, marks = names("server_fields"), names("marks")
+    prefixes = doc.get("extension_prefixes")
+    if (not isinstance(prefixes, list) or not prefixes
+            or not all(isinstance(p, str) and p.endswith("_") and p[:-1].isalpha() and p == p.lower() for p in prefixes)):
+        raise SystemExit("server_fields.json: extension_prefixes is not a list of lower-case prefixes ending in _")
+    listed = server + marks
+    if len(set(listed)) != len(listed):
+        raise SystemExit("server_fields.json names one key twice")
+    return {"server_fields": server, "marks": marks, "extension_prefixes": list(prefixes)}
 
 
 # Base keys that are strings in base_properties.yaml but are NOT scalar text:
@@ -505,12 +552,78 @@ def emit_registry(per_type: dict[str, list[dict]]) -> str:
     lines.append("        /// <c>codegen/generate_models.py</c> beside <see cref=\"OWElement\"/>, never here.")
     lines.append("        /// It sits next to the generated per-type lists so a caller can ask \"does this")
     lines.append("        /// model know this key?\" in one place.")
+    lines.append("        /// It mixes two lists: <see cref=\"SchemaBaseFieldNames\"/> and eight of the nine")
+    lines.append("        /// <see cref=\"ServerFields\"/> (not <c>doors</c>). To ask whether a key is one of an element's own")
+    lines.append("        /// fields, use <see cref=\"IsOwnField\"/>.")
     lines.append("        /// </remarks>")
     lines.append("        public static readonly string[] BaseFieldNames =")
     lines.append("        {")
     for chunk in _chunk(base_field_names(), 6):
         lines.append("            " + " ".join(f'"{n}",' for n in chunk))
     lines.append("        };")
+    lines.append("")
+    sf = server_fields()
+
+    def literal_lines(names: list[str]) -> None:
+        lines.append("        {")
+        for chunk in _chunk(names, 6):
+            lines.append("            " + " ".join(f'"{n}",' for n in chunk))
+        lines.append("        };")
+        lines.append("")
+
+    lines.append("        /// <summary>")
+    lines.append("        /// The base fields every element has, as <c>schema.json</c>'s <c>base</c> lists them, and nothing else:")
+    lines.append("        /// <see cref=\"BaseFieldNames\"/> without the server's keys. <c>world</c> is among them; it names the")
+    lines.append("        /// element's world, a served body does not carry it, and it is not one of the element's own fields.")
+    lines.append("        /// </summary>")
+    lines.append("        public static readonly string[] SchemaBaseFieldNames =")
+    literal_lines(schema_base_field_names())
+    lines.append("        /// <summary>")
+    lines.append("        /// The keys the server adds to an element body it serves (<c>server_fields.json</c>'s <c>server_fields</c>,")
+    lines.append("        /// in its order): the type, the times and <c>change_seq</c>, and who made the element and its last write,")
+    lines.append("        /// through which door. None of them is a field of the world.")
+    lines.append("        /// </summary>")
+    lines.append("        public static readonly string[] ServerFields =")
+    literal_lines(sf["server_fields"])
+    lines.append("        /// <summary>")
+    lines.append("        /// The marks the server sets on an element it serves (<c>server_fields.json</c>'s <c>marks</c>): a hidden")
+    lines.append("        /// element, a stub the reader knows of, the names served with ids left out. A reader shows them as marks;")
+    lines.append("        /// none is a field of the world, whatever its prefix (<c>x_served_trimmed</c>).")
+    lines.append("        /// </summary>")
+    lines.append("        public static readonly string[] Marks =")
+    literal_lines(sf["marks"])
+    lines.append("        /// <summary>")
+    lines.append("        /// The prefixes that make a key an extension field of the world (<c>server_fields.json</c>'s")
+    lines.append("        /// <c>extension_prefixes</c>), matched as written: <c>X_mood</c> and <c>xenon</c> are not extensions.")
+    lines.append("        /// </summary>")
+    lines.append("        public static readonly string[] ExtensionPrefixes =")
+    literal_lines(sf["extension_prefixes"])
+    lines.append("        /// <summary>")
+    lines.append("        /// True when <paramref name=\"key\"/> in an element body of type <paramref name=\"slug\"/> is one of the")
+    lines.append("        /// element's own fields, the rule under the schema distribution README's \"Reading schema.json\".")
+    lines.append("        /// </summary>")
+    lines.append("        /// <remarks>")
+    lines.append("        /// Own fields are the base fields and the type's fields, each under the key it has in a body (a Pin's")
+    lines.append("        /// generic link is <c>element_type</c> and <c>element_id</c>, never <c>element</c>), and any key that")
+    lines.append("        /// starts with one of <see cref=\"ExtensionPrefixes\"/>. Not fields: <c>world</c>, every key in")
+    lines.append("        /// <see cref=\"ServerFields\"/> or <see cref=\"Marks\"/> whatever its prefix, and any other key, whether a")
+    lines.append("        /// list names it or not (another type's field, a tool's folder key). A field is matched as written,")
+    lines.append("        /// case included (<c>STR</c> on a Character, never <c>str</c>); the slug without case, as")
+    lines.append("        /// <see cref=\"FieldNames\"/> is. A slug that is not one of the 22 has its base fields and its")
+    lines.append("        /// extension keys only. The rule is about keys: a field with an unset value is still a field.")
+    lines.append("        /// </remarks>")
+    lines.append("        public static bool IsOwnField(string slug, string key)")
+    lines.append("        {")
+    lines.append("            if (string.IsNullOrEmpty(key)) return false;")
+    lines.append("            if (Array.IndexOf(ServerFields, key) >= 0 || Array.IndexOf(Marks, key) >= 0) return false;")
+    lines.append(f"            if (key == \"{WORLD_KEY}\") return false;")
+    lines.append("            foreach (var prefix in ExtensionPrefixes)")
+    lines.append("                if (key.StartsWith(prefix, StringComparison.Ordinal)) return true;")
+    lines.append("            if (Array.IndexOf(SchemaBaseFieldNames, key) >= 0) return true;")
+    lines.append("            return !string.IsNullOrEmpty(slug)")
+    lines.append("                && FieldNames.TryGetValue(slug, out var own)")
+    lines.append("                && Array.IndexOf(own, key) >= 0;")
+    lines.append("        }")
     lines.append("")
     lines.append("        /// <summary>")
     lines.append("        /// The SCALAR string fields each generated model carries, per slug -- NOT including the")

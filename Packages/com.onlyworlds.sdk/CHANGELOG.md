@@ -15,6 +15,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   and `Total`. `OWBacklinksQuery` takes `SourceType` (one type), `Field` and `Fields` (with it), `Limit`, `Cursor` and
   `ViewAs`. It reads as `ListAsync` does: a world key, or with `World` set an account token or no key on an open
   world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
+- **`OWElementTypes.IsOwnField(slug, key)`: whether a key in an element body is one of the world's own fields**, the
+  rule schema-dist states from serial 153: the base fields and the type's fields, each under the key it has in a body,
+  and any key with an extension prefix; never `world`, a key the server adds, or a mark, whatever its prefix. A tool
+  that shows or publishes an element's fields asks it of each key. Beside it, generated from the distribution's
+  `server_fields.json`: `ServerFields` (the nine keys the server adds), `Marks` (`hidden`, `known_of`,
+  `x_served_trimmed`) and `ExtensionPrefixes` (`x_`, `atlas_`, `shadow_`); and `SchemaBaseFieldNames`, the base
+  fields alone. `BaseFieldNames` is unchanged: the base fields and eight of the server's keys (all but `doors`).
+  Held to the distribution's 14 own-fields cases.
 - `AGENTS.md` in the package: for an AI working in a project that uses it, what the package is, how to try it with no account, where to read next and what not to invent. The README's docs links and `documentationUrl` now point at docs.onlyworlds.com.
 
 ### Changed
