@@ -595,7 +595,7 @@ namespace OnlyWorlds.Sdk
         /// <c>fixtures/folder-reader/own-fields.cases.json</c> (14 bodies and the keys of each that are its own fields), the
         /// rule the README states under "Reading schema.json". <c>walk/lint_folder.py</c> names folder format 0.3.27 (the own-fields
         /// rule; the check gained none, and lists all nine server keys in its docstring); <see cref="OWFolderExport.FormatVersion"/>
-        /// stays 0.3.26, as the reference writers stamp. The generated models changed in their serial stamp only.
+        /// moves to 0.3.27 with it, as the Python package's does from 0.164.0. The generated models changed in their serial stamp only.
         /// </para>
         /// </remarks>
         public const string ManifestSha256 =
