@@ -376,6 +376,21 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("a,end_turn,7 | e,end_turn,9007199254740991", Rows(err.Refusals));
         }
 
+        // The vector "client.ai: a refusal row whose output_tokens is written 7.0 or 1e3 is kept, as the Python package
+        // keeps it" (npm 403e903, test/ai.test.mjs): the body as the server's bytes, so the number's spelling reaches the
+        // parser. An exponent is a whole number too; 1.5 and 2^53 written with a fraction are left out.
+        [Test]
+        public void Refusals_KeepOutputTokensWritten7Point0Or1e3()
+        {
+            var err = RefusedLens(422, @"{""type"": ""invalid_request"", ""code"": ""answer_not_parsed"", ""param"": ""answer"", ""message"": ""m"", ""refusals"": ["
+                + @"{""word"": ""not_json"", ""stop_reason"": ""max_tokens"", ""output_tokens"": 7.0}, "
+                + @"{""word"": ""empty"", ""stop_reason"": ""end_turn"", ""output_tokens"": 1e3}, "
+                + @"{""word"": ""x"", ""stop_reason"": ""y"", ""output_tokens"": 1.5}, "
+                + @"{""word"": ""x"", ""stop_reason"": ""y"", ""output_tokens"": 9007199254740992.0}]}");
+            Assert.IsTrue(err.IsAnswerNotParsed);
+            Assert.AreEqual("not_json,max_tokens,7 | empty,end_turn,1000", Rows(err.Refusals));
+        }
+
         // 4.139.0: ask() and sort() deprecated in favour of ai('ask') and ai('sort'), as a warning that names the call to
         // use instead, never an error, so a present caller keeps compiling (OWAskRouteTests holds that they keep working).
         // The message says since which release and the release it leaves in, first, as tools/verify_promise.py reads it.

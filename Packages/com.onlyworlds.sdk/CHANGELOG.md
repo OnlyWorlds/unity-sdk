@@ -18,6 +18,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   `MANIFEST.json`, 2 refused). The package's JSON reader turns half of a surrogate pair into U+FFFD, so a row read
   from the file cannot carry the half to the writer: the test builds the two ids in C#, checks each against the
   file's own spelling, and the writer refuses both in the file's words, with nothing written.
+- A test now holds that a refused answer's row whose `output_tokens` is written `1e3` is kept, as 1000, beside the
+  `7.0` row already held; `1.5` and 2^53 written with a fraction are left out. The reader already did this, so no
+  behaviour changed. Parity with the TypeScript SDK 4.238.0 (`403e903`), its test vector ported.
 
 ## [0.64.0] - 2026-12-07
 
