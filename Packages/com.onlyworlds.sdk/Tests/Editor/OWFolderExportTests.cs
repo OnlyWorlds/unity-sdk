@@ -387,6 +387,58 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("atlas", ((JObject)read["doors"]).Properties().First().Name);
         }
 
+        // -- The key a tool sends back (v0.3.29): kept with its copy on disk, read back, sent in a write's body -----------
+
+        /// <summary>
+        /// The one key of the vendored <c>server_fields.json</c>'s <c>sent_back</c>, and the own-fields case whose body
+        /// carries it (a Character served with ids left out), both read from the pinned dist.
+        /// </summary>
+        private static (string Key, JObject Body) SentBackCase()
+        {
+            var list = TestPackage.DistFile("server_fields.json");
+            var cases = TestPackage.DistFile("fixtures/folder-reader/own-fields.cases.json");
+            if (list == null || cases == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
+            var sentBack = OWJson.ParseObject(Text(list))["sent_back"].Select(e => (string)e["name"]).ToArray();
+            CollectionAssert.AreEqual(new[] { "left_out_seal" }, sentBack, "server_fields.json's sent_back");
+            var body = OWJson.ParseObject(Text(cases))["cases"].Select(c => (JObject)c["body"]).Single(b => b.ContainsKey(sentBack[0]));
+            return (sentBack[0], body);
+        }
+
+        [Test]
+        public async Task Export_KeepsTheSealWithItsCopy_TheFolderReadsItBack_AndAWriteSendsIt()
+        {
+            var (key, served) = SentBackCase();
+            var id = (string)served["id"];
+            var seal = (string)served[key];
+            await OWFolderExport.ExportAsync(Client(Testmoor().Type("character", Page(served.ToString(Newtonsoft.Json.Formatting.None)))),
+                _folder, NoMedia);
+
+            // The export writes the copy as served, the seal beside its values, byte for byte.
+            var path = Directory.GetFiles(Path.Combine(_folder, "elements", "character")).Single();
+            Assert.AreEqual(OWFolderWriter.Serialize(served), Text(path), "the file is the served copy, every key in its order");
+            StringAssert.Contains("  \"" + key + "\": \"" + seal + "\"\n", Text(path));
+
+            // The folder reader keeps it in the body it reads.
+            var read = OWFolderReader.Read(_folder).Elements.Single(e => e.Id == id).Body;
+            Assert.AreEqual(seal, (string)read[key], "the reader keeps the seal");
+
+            // The folder writer, handed the body read, writes the same bytes into another folder.
+            var again = Path.Combine(_parent, "again");
+            OWFolderWriter.WriteWorld(again, new JObject { ["id"] = "w-again", ["name"] = "again" });
+            var rewritten = OWFolderWriter.WriteElement(again, read);
+            Assert.AreEqual(Text(path), Text(rewritten), "the writer keeps the seal with the copy's values, byte for byte");
+            Assert.AreEqual(seal, (string)OWFolderReader.Read(again).Elements.Single(e => e.Id == id).Body[key]);
+
+            // A whole replace from that copy sends the seal as a key of its cleaned body, from a JObject and from a model.
+            var t = new FakeTransport();
+            await Client(t).UpsertAsync<JObject>("character", id, read);
+            Assert.AreEqual(seal, (string)t.LastBody[key], "a PUT's cleaned body keeps the seal");
+            Assert.IsFalse(t.LastBody.ContainsKey("change_seq"), "and is cleaned (change_seq left out)");
+            var model = JObject.Parse(read.ToString()).ToObject<OWCharacter>(Newtonsoft.Json.JsonSerializer.Create(OWJson.Settings));
+            await Client(t).UpsertAsync<JObject>("character", id, model);
+            Assert.AreEqual(seal, (string)t.LastBody[key], "a model keeps the seal in its extensions, and a PUT sends it");
+        }
+
         [Test]
         public async Task Export_ReportsWhatItWrote()
         {

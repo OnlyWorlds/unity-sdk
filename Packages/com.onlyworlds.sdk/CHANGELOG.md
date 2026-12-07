@@ -16,7 +16,7 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   Folder exports now stamp `format_version` 0.3.29, the version that lets an element's file keep the key with that
   copy's values. For a game nothing changes in what the package sends: a read element's `left_out_seal` stays with
   its copy, through the folder reader and writer, an export and a write's body, as any key the package does not know
-  does. The platform does not serve the key yet.
+  does; a test now holds it, from the dist's own case. The platform does not serve the key yet.
 - Schema pin to `v0.34.1-dist.154` (`78a0252`); canonical 00.34.01 unchanged (`OWSchemaPin.DistSerial` 154). No
   field or type moved, so the generated models change only in their header lines. The folder writers' shared
   unsafe-id cases now write two more ids (`abc` with U+FFFD, `abc` with an emoji: 24 refused, 7 written), and the two
