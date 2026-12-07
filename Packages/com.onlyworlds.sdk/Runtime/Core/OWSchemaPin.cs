@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 154;
+        public const int DistSerial = 155;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.154";
+        public const string Tag = "v0.34.1-dist.155";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -608,9 +608,20 @@ namespace OnlyWorlds.Sdk
         /// <c>scalar_bool</c> kind and the marks the lint passes; <c>profiles/markdown.md</c> is reworded. The generated models
         /// changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>154 -> 155 (2026-12-07)</b>: canonical unchanged, no schema file moved. <c>server_fields.json</c> gains a fourth
+        /// list, <c>sent_back</c>, holding <c>left_out_seal</c>: an opaque string in a copy of an element served to a reader
+        /// who is not served all of the world, which a write made from that copy sends back (version still 1). It is not a
+        /// field of the world, and <c>fixtures/folder-reader/own-fields.cases.json</c> gains a 15th case saying so, which
+        /// <see cref="OWElementTypes.IsOwnField"/> already passed. <c>walk/lint_folder.py</c> names folder format 0.3.29 (an
+        /// element file keeps the key byte for byte with that copy's values; the lint passes it when it is a string that is
+        /// not empty); <see cref="OWFolderExport.FormatVersion"/> moves to 0.3.29 with it. The reader, the writer, the export
+        /// and a write's cleaned body already keep the key as they keep any key they do not know. The platform does not serve
+        /// it yet. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "ce5aeb6cc84c889ff31a25abf8cc6c9d10780b661512ce2420a8dbbfdaaa9da7";
+            "fc0167e2a39ce5d70b6853fa6da67e05a0c659729d3776ed59881fd5787d5051";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
