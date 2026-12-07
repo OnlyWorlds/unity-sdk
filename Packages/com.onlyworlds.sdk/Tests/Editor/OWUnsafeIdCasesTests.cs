@@ -26,7 +26,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private const string CasesPath = "fixtures/folder-writer/unsafe-ids.cases.json";
 
         private const int RefusedCount = 24;
-        private const int WrittenCount = 5;
+        private const int WrittenCount = 7;
 
         private string _parent;
 

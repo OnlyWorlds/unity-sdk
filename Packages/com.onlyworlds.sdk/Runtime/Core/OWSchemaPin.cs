@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 153;
+        public const int DistSerial = 154;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.153";
+        public const string Tag = "v0.34.1-dist.154";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -597,9 +597,20 @@ namespace OnlyWorlds.Sdk
         /// rule; the check gained none, and lists all nine server keys in its docstring); <see cref="OWFolderExport.FormatVersion"/>
         /// moves to 0.3.27 with it, as the Python package's does from 0.164.0. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>153 -> 154 (2026-12-07)</b>: canonical unchanged, no schema file moved. The two ids holding half of a surrogate
+        /// pair leave <c>fixtures/folder-writer/unsafe-ids.cases.json</c> (now 24 refused and 7 written: <c>abc</c> + U+FFFD and
+        /// <c>abc</c> + an emoji are written) for <c>fixtures/folder-writer/lone-surrogate-ids.cases.json</c> (2 refused), kept
+        /// apart because a JSON reader may refuse that file or change such an id; this package's reader turns the half into
+        /// U+FFFD, so its test builds the two ids in C#. <c>walk/lint_folder.py</c> names folder format 0.3.28 (a world file's
+        /// name check refuses a name that is not well-formed Unicode, which the writer's id check already enforced; the lint
+        /// gained no check); <see cref="OWFolderExport.FormatVersion"/> moves to 0.3.28 with it. The README lists the
+        /// <c>scalar_bool</c> kind and the marks the lint passes; <c>profiles/markdown.md</c> is reworded. The generated models
+        /// changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "f2c58e3c2d7709ee372d8e61cc9713456158e23f93d3d99961a78112fa7346d0";
+            "ce5aeb6cc84c889ff31a25abf8cc6c9d10780b661512ce2420a8dbbfdaaa9da7";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -613,7 +624,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-06";
+        public const string PinnedOn = "2026-12-07";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
