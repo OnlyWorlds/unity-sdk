@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.64.1] - 2026-12-09
+
+A patch release: no public API is added and nothing a game sends changes. The schema pin moves two serials, to
+`v0.34.1-dist.155`, and folder exports stamp `format_version` 0.3.29; a copy's `left_out_seal`, which the platform
+does not serve yet, is held by a test to stay with its copy. Parity with the TypeScript SDK 4.240.0.
+
 ### Changed
 
 - Schema pin to `v0.34.1-dist.155` (`9c80552`); canonical 00.34.01 unchanged (`OWSchemaPin.DistSerial` 155). No
