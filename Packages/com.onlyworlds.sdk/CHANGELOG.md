@@ -40,6 +40,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   without `Agent` sends what it sent before. The wire test now holds the other way too: every call an agent client
   makes to an operation the document declares `X-OW-Agent` on carries it, read per operation from the document (it
   failed on these five before the fix). Parity with the TypeScript SDK 4.240.3, its test vectors ported.
+- `OWFolderElement.Path`'s doc said the path is always absolute. It now says which path it holds: from
+  `OWFolderReader.Read`, the folder path as given joined with the file's (absolute only when that folder path is);
+  from `OWFolderReader.ReadEntries` and an `.owworld` read, the path inside the world, forward slashes
+  (`elements/character/x.json`). The values did not change.
 
 ## [0.64.1] - 2026-12-09
 

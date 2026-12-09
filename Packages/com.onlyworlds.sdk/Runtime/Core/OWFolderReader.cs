@@ -119,7 +119,13 @@ namespace OnlyWorlds.Sdk
         /// <summary>The element body, verbatim.</summary>
         public JObject Body;
 
-        /// <summary>Absolute path this element was read from.</summary>
+        /// <summary>
+        /// Where this element was read from. From <see cref="OWFolderReader.Read(string, bool)"/>, its file's path: the
+        /// folder path given, joined with <c>elements/&lt;type&gt;/&lt;file&gt;</c> by the platform's separator, so it is
+        /// absolute only when the folder path given is. From <see cref="OWFolderReader.ReadEntries"/> and an
+        /// <c>.owworld</c> read (<see cref="OWWorldArchive"/>), its path inside the world, forward slashes
+        /// (<c>elements/character/x.json</c>).
+        /// </summary>
         public string Path;
 
         /// <summary>
