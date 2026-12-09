@@ -6,6 +6,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.64.2] - 2026-12-09
+
+A patch release: no public API is added. One id given to the folder writer under two or more types is written under
+none of them, the writer naming it; an agent client sends `X-OW-Agent` on hide, unhide, propose, accept and review.
+The schema pin moves to `v0.34.1-dist.156` and folder exports stamp `format_version` 0.3.30. Parity with the
+TypeScript SDK 4.241.0.
+
 ### Changed
 
 - Schema pin to `v0.34.1-dist.156` (`8dd364d`); canonical 00.34.01 unchanged (`OWSchemaPin.DistSerial` 156). No
