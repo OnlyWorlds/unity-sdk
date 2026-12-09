@@ -196,8 +196,9 @@ namespace OnlyWorlds.Sdk
         /// name in another case (<see cref="OWWorldArchiveReason.NameCase"/>), or an id cannot be one file name inside
         /// its type folder (see <see cref="WriteElement"/>), or two of its elements (or one and a file in the folder)
         /// would take one file name once case is folded (<see cref="OWWorldArchiveReason.Collision"/>, see
-        /// <see cref="WriteElement"/>). Every body is checked before the first is written, so a refused batch writes
-        /// nothing.
+        /// <see cref="WriteElement"/>), or one id is given under two or more types (folder spec §4: no file for it under
+        /// any type, the id named, <c>Element id dup1 was given under both character and location; nothing was
+        /// written.</c>). Every body is checked before the first is written, so a refused batch writes nothing.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -216,7 +217,8 @@ namespace OnlyWorlds.Sdk
         /// </para>
         /// <para>
         /// A body repeated in the batch keeps its LAST copy: the order is stable, so the later one is
-        /// written later.
+        /// written later. That is within one type; one id given under two types is two elements, and a writer cannot
+        /// pick one, so the batch is refused and names it (folder spec §4).
         /// </para>
         /// </remarks>
         public static List<string> Write(string folder, IEnumerable<JObject> bodies)
@@ -245,6 +247,7 @@ namespace OnlyWorlds.Sdk
             }
 
             var ids = list.Select(body => IdOf(body)).ToList();
+            RefuseOneIdUnderTwoTypes(ids, types);
             var order = Enumerable.Range(0, list.Count).ToList();
             order.Sort((x, y) =>
             {
@@ -285,6 +288,32 @@ namespace OnlyWorlds.Sdk
         private static void RefuseFixedNameInAnotherCase(string folder)
         {
             if (Directory.Exists(folder)) OWFixedNames.RefuseFolder(folder);
+        }
+
+        /// <summary>
+        /// Refuses a batch that gives one id under two or more types (folder spec §4): those are two elements, and a writer
+        /// cannot pick one, so no file is written for the id under any type and the id is named. Of several such ids the
+        /// lowest in code point order is named, its types in ordinal order, in the words of the API export's own refusal:
+        /// <c>Element id dup1 was given under both character and location; nothing was written.</c> (three or more:
+        /// <c>under character, location and pin</c>). A batch is all a writer is given: a file of that id under another
+        /// type already in the folder is not checked.
+        /// </summary>
+        private static void RefuseOneIdUnderTwoTypes(IReadOnlyList<string> ids, IReadOnlyList<string> types)
+        {
+            var byId = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+            for (var i = 0; i < ids.Count; i++)
+            {
+                if (!byId.TryGetValue(ids[i], out var under)) byId[ids[i]] = under = new SortedSet<string>(StringComparer.Ordinal);
+                under.Add(types[i]);
+            }
+
+            var named = byId.Where(pair => pair.Value.Count > 1).Select(pair => pair.Key)
+                .OrderBy(id => id, OWCodePointComparer.Instance).FirstOrDefault();
+            if (named == null) return;
+            var all = byId[named].ToList();
+            var words = string.Join(", ", all.Take(all.Count - 1)) + " and " + all.Last();
+            if (all.Count == 2) words = "both " + words;
+            throw new OWFolderFormatException($"Element id {named} was given under {words}; nothing was written.");
         }
 
         /// <summary>The body's id and type, or the refusal a writer gives without them.</summary>
