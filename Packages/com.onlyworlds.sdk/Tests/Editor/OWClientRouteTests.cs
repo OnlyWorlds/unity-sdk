@@ -172,12 +172,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         // -- HideAsync, UnhideAsync, ListHiddenAsync --------------------------------------------------------
 
-        // The TypeScript SDK's hide() (4.45.0): PUT /{type}/{id}/hidden with {}, the PIN, a 204 with no body. keel's
-        // document declares no header there, so neither X-OW-Agent nor X-OW-Client goes, where the TypeScript SDK sends
-        // X-OW-Agent on an agent client (the wire wins). Kills: the wrong verb or path, a body with keys or none, the PIN
-        // left off, a write header sent, or an empty 204 read as an error.
+        // The TypeScript SDK's hide() (4.45.0; X-OW-Agent from 4.240.3): PUT /{type}/{id}/hidden with {}, the PIN, a 204
+        // with no body. keel's document declares X-OW-Agent there (kept as the mark's set_via) and no X-OW-Client, so an
+        // agent client sends the one and never the other. Kills: the wrong verb or path, a body with keys or none, the PIN
+        // left off, X-OW-Agent left off or X-OW-Client sent, or an empty 204 read as an error.
         [Test]
-        public async Task Hide_SendsPutHidden_AnEmptyBody_WithThePin_NoAgentOrClientHeader()
+        public async Task Hide_SendsPutHidden_AnEmptyBody_WithThePin_TheAgentHeader_NoClientHeader()
         {
             var t = new FakeTransport { Status = 204, ResponseBody = "" };
             await Make(t).HideAsync("location", "l1");
@@ -186,14 +186,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("PUT", a.Method);
             Assert.AreEqual(Base + "/location/l1/hidden", a.Url, "the path, no query");
             Assert.AreEqual("{}", a.Body);
-            CollectionAssert.AreEquivalent(new[] { "API-Key", "API-Pin", "Content-Type" }, a.Headers.Keys.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "API-Key", "API-Pin", "Content-Type", "X-OW-Agent" }, a.Headers.Keys.ToArray());
             Assert.AreEqual("1234", a.Headers["API-Pin"]);
+            Assert.AreEqual("1", a.Headers["X-OW-Agent"]);
         }
 
-        // The TypeScript SDK's unhide() (4.45.0): DELETE /{type}/{id}/hidden, no body, the PIN; no write header, as on
-        // the hide. Kills: the wrong verb or path, a body sent, the PIN left off, or a write header sent.
+        // The TypeScript SDK's unhide() (4.45.0; X-OW-Agent from 4.240.3): DELETE /{type}/{id}/hidden, no body, the PIN;
+        // X-OW-Agent on an agent client (kept as cleared_via) and no X-OW-Client, as on the hide. Kills: the wrong verb or
+        // path, a body sent, the PIN left off, X-OW-Agent left off or X-OW-Client sent.
         [Test]
-        public async Task Unhide_SendsDeleteHidden_NoBody_WithThePin_NoAgentOrClientHeader()
+        public async Task Unhide_SendsDeleteHidden_NoBody_WithThePin_TheAgentHeader_NoClientHeader()
         {
             var t = new FakeTransport { Status = 204, ResponseBody = "" };
             await Make(t).UnhideAsync("location", "l1");
@@ -202,7 +204,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("DELETE", a.Method);
             Assert.AreEqual(Base + "/location/l1/hidden", a.Url, "the path, no query");
             Assert.IsNull(a.Body);
-            CollectionAssert.AreEquivalent(new[] { "API-Key", "API-Pin" }, a.Headers.Keys.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "API-Key", "API-Pin", "X-OW-Agent" }, a.Headers.Keys.ToArray());
+            Assert.AreEqual("1", a.Headers["X-OW-Agent"]);
         }
 
         // The TypeScript SDK's listHidden() (4.48.0): GET /world/hidden, the key alone (a read: no PIN), the rows of

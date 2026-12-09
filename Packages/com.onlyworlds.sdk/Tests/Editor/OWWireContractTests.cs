@@ -163,15 +163,41 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static async Task<List<OWRequest>> RecordEveryCall()
             => (await RecordAllCalls()).Where(IsKeel).ToList();
 
-        /// <summary>Every request the recording sends, keel's and the upload host's, in order.</summary>
-        private static async Task<List<OWRequest>> RecordAllCalls()
+        /// <summary>
+        /// A transport in front of the recording's that notes each request an agent client (<see cref="OWClientConfig.Agent"/>)
+        /// sends, so a check can hold those requests to what keel declares for an agent.
+        /// </summary>
+        private sealed class AgentTransport : IOWTransport
+        {
+            private readonly IOWTransport _inner;
+            private readonly ISet<OWRequest> _sent;
+
+            public AgentTransport(IOWTransport inner, ISet<OWRequest> sent)
+            {
+                _inner = inner;
+                _sent = sent;
+            }
+
+            public Task<OWResponse> SendAsync(OWRequest request, System.Threading.CancellationToken ct = default)
+            {
+                _sent.Add(request);
+                return _inner.SendAsync(request, ct);
+            }
+        }
+
+        /// <summary>
+        /// Every request the recording sends, keel's and the upload host's, in order; those the agent clients send are
+        /// also added to <paramref name="agentCalls"/> when it is given.
+        /// </summary>
+        private static async Task<List<OWRequest>> RecordAllCalls(ISet<OWRequest> agentCalls = null)
         {
             var t = new FakeTransport();
+            var agentTransport = new AgentTransport(t, agentCalls ?? new HashSet<OWRequest>());
             var c = new OWClient(new OWClientConfig
             {
                 ApiKey = "ow_w_test",
                 ApiPin = "0000",
-                Transport = t,
+                Transport = agentTransport,
                 BaseUrl = Base,
                 Agent = true,
             });
@@ -235,7 +261,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             await c.BulkAsync(new[] { new OWBulkItem { Type = "character", Element = new JObject { ["name"] = "B" } } },
                 atomic: true, idempotencyKey: "k", createOnly: true);
             await c.AdoptAsync<JObject>("character", "c1", "m1");
-            // The hidden mark on an agent client: neither write header goes, which the header check holds.
+            // The hidden mark on an agent client: X-OW-Agent goes and X-OW-Client does not, as keel declares there.
             await c.HideAsync("character", "c1");
             await c.UnhideAsync("character", "c1");
             await c.ListHiddenAsync();
@@ -293,7 +319,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             });
 
             // The account's world create takes an account token: every member given, on the same transport.
-            var account = new OWClient(new OWClientConfig { ApiKey = "ow_a_test", ApiPin = "0000", Transport = t, BaseUrl = Base, Agent = true });
+            var account = new OWClient(new OWClientConfig { ApiKey = "ow_a_test", ApiPin = "0000", Transport = agentTransport, BaseUrl = Base, Agent = true });
             t.ResponseBody = @"{""id"":""w1"",""name"":""W"",""role"":""owner"",""public_read"":false,""keys"":[],""key"":""ow_w_x""}";
             await account.CreateAccountWorldAsync(new OWAccountWorldCreate
             {
@@ -579,6 +605,47 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             }
 
             Assert.IsEmpty(failures, string.Join("\n", failures));
+        }
+
+        // The other way from the check above (the TypeScript SDK's wire check, 058a95a): every request an agent client
+        // sends to an operation keel's document declares X-OW-Agent on carries it, read per operation from the document,
+        // so a hand list of the writes cannot miss one. Hide, unhide, propose, accept and review went without it after keel
+        // declared it there (2026-12-05) until the TypeScript SDK's 4.240.3 and this package's next release. An operation
+        // that declares none must not gain it: EveryHeader_IsOneKeelDeclares holds that.
+        [Test]
+        public async Task AnAgentClient_SendsXOWAgent_WhereverKeelDeclaresIt()
+        {
+            var agentCalls = new HashSet<OWRequest>();
+            var calls = (await RecordAllCalls(agentCalls)).Where(IsKeel).Where(agentCalls.Contains).ToList();
+            var failures = new List<string>();
+            var held = new HashSet<string>();
+
+            foreach (var call in calls)
+            {
+                var op = FindOperation(call, out _);
+                if (op == null || !op["header"].Values<string>().Contains("X-OW-Agent", StringComparer.OrdinalIgnoreCase)) continue;
+
+                var operation = call.Method + " " + DocumentPath(call);
+                if (call.Headers.Keys.Contains("X-OW-Agent", StringComparer.OrdinalIgnoreCase)) held.Add(operation);
+                else failures.Add($"{operation}: keel declares X-OW-Agent there, and an agent client did not send it");
+            }
+
+            var missed = failures.Distinct().ToList();
+            Assert.IsEmpty(missed, string.Join("\n", missed));
+
+            // The check must have held something: the agent clients reached operations keel declares the header on, the
+            // five it came to on 2026-12-05 among them.
+            foreach (var operation in new[]
+            {
+                "PUT /api/v2/character/{id}/hidden", "DELETE /api/v2/character/{id}/hidden", "POST /api/v2/character/{id}/proposals",
+                "POST /api/v2/character/{id}/proposals/{pid}/accept", "POST /api/v2/character/{id}/review",
+            })
+            {
+                Assert.That(held, Does.Contain(operation), "an agent client's call is judged there");
+            }
+
+            Assert.AreEqual(13, held.Count, "the operations keel declares X-OW-Agent on that the agent clients reach: "
+                + string.Join(", ", held.OrderBy(o => o, StringComparer.Ordinal)));
         }
 
         [Test]

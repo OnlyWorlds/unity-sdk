@@ -6,6 +6,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An agent client says so on hide, unhide, propose, accept and review too.** With `Agent = true`, `HideAsync`,
+  `UnhideAsync`, `ProposeAsync`, `AcceptProposalAsync` and `ReviewNewElementAsync` now send `X-OW-Agent`, which
+  onlyworlds.com's API document declares on them, so a proposal records the agent's door (`via`) instead of `api`,
+  and a hide or an unhide records it as its `set_via` or `cleared_via`, as an element write does. `X-OW-Client` still
+  goes on propose, accept and review and not on hide or unhide. `DeclineProposalAsync`, `WithdrawProposalAsync`,
+  `SetMyCharacterAsync` and the account routes still send none: the document declares it on none of them. A client
+  without `Agent` sends what it sent before. The wire test now holds the other way too: every call an agent client
+  makes to an operation the document declares `X-OW-Agent` on carries it, read per operation from the document (it
+  failed on these five before the fix). Parity with the TypeScript SDK 4.240.3, its test vectors ported.
+
 ## [0.64.1] - 2026-12-09
 
 A patch release: no public API is added and nothing a game sends changes. The schema pin moves two serials, to
