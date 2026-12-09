@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.64.3] - 2026-12-09
+
+A patch release: no public API is added. Reading a large `.owworld` file is faster, most of all in a browser: a
+20,930-entry world read in 1.2 to 2.1 s in a web player where it took 4.6 to 6.2 s. What is read and what is refused
+are unchanged.
+
 ### Changed
 
 - `OWWorldArchive.Read` is faster on a large world, most of all in a browser: a name's case fold answers ASCII
