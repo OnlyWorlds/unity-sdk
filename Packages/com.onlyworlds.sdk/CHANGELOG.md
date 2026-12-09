@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-09
+
+A minor release because a public call changes what it does: `OWClient.AdoptAsync` no longer sends, since the API
+no longer moves an element's maker (below). Nothing is added.
+
 ### Deprecated
 
 - **`OWClient.AdoptAsync` refuses before sending, and is deprecated.** The API no longer changes who made an element:
