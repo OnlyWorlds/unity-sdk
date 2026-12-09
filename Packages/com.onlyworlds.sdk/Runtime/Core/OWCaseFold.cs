@@ -412,8 +412,14 @@ namespace OnlyWorlds.Sdk
         };
 
         /// <summary>One code point's simple case fold: itself when the table does not name it.</summary>
+        /// <remarks>
+        /// Below U+0080 the table names only A to Z, each folding to its lower case, so ASCII is answered without the
+        /// search: a world's paths are almost all ASCII, and a browser's names pass over a 20,930-entry archive, which folds
+        /// every folder above every path, took 2.1 to 2.9 s (Windrose's web player, measured 2026-12-09).
+        /// </remarks>
         internal static int Fold(int codePoint)
         {
+            if (codePoint < 0x80) return codePoint >= 'A' && codePoint <= 'Z' ? codePoint + 32 : codePoint;
             var at = Array.BinarySearch(From, codePoint);
             return at >= 0 ? To[at] : codePoint;
         }
