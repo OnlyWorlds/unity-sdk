@@ -260,7 +260,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // Every option given, so create_only is judged as a body key (keel's document from 5a9aac72138c).
             await c.BulkAsync(new[] { new OWBulkItem { Type = "character", Element = new JObject { ["name"] = "B" } } },
                 atomic: true, idempotencyKey: "k", createOnly: true);
-            await c.AdoptAsync<JObject>("character", "c1", "m1");
+            // AdoptAsync is not here: it refuses before sending since 0.65.0 (deprecated), so it sends no route, as the
+            // TypeScript SDK's wire check names its adopt since 4.242.0.
             // The hidden mark on an agent client: X-OW-Agent goes and X-OW-Client does not, as keel declares there.
             await c.HideAsync("character", "c1");
             await c.UnhideAsync("character", "c1");
@@ -644,7 +645,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 Assert.That(held, Does.Contain(operation), "an agent client's call is judged there");
             }
 
-            Assert.AreEqual(13, held.Count, "the operations keel declares X-OW-Agent on that the agent clients reach: "
+            // 12: POST /{type}/{id}/adopt left the count when AdoptAsync stopped sending (0.65.0).
+            Assert.AreEqual(12, held.Count, "the operations keel declares X-OW-Agent on that the agent clients reach: "
                 + string.Join(", ", held.OrderBy(o => o, StringComparer.Ordinal)));
         }
 
@@ -1188,7 +1190,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             // An empty recording would pass the checks above with nothing checked.
             var calls = await RecordEveryCall();
-            Assert.AreEqual(101, calls.Count);
+            Assert.AreEqual(100, calls.Count);
 
             // The bulk write with create_only is on the wire here, so the body check above judged the key.
             Assert.That(calls.Any(c => c.Method == "POST" && new Uri(c.Url).AbsolutePath.EndsWith("/api/v2/bulk/")
