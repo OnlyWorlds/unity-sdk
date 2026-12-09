@@ -6,6 +6,19 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Schema pin to `v0.34.1-dist.156` (`8dd364d`); canonical 00.34.01 unchanged (`OWSchemaPin.DistSerial` 156). No
+  field or type moved, so the generated models change only in their header lines. Folder exports now stamp
+  `format_version` 0.3.30, the version that says a world file's name check refuses the 22 device names and no other
+  (`com0`, `lpt0` and `com` or `lpt` with a superscript digit are written), that an id given twice in one type is one
+  element, as it was last given, that an id given under two or more types is written under none of them (the entry
+  under Fixed), and that of three or more elements still one name once folded, a writer names at least the two whose
+  ids come first in code point order. The folder writer already did all four, so nothing it writes changes. Its
+  shared cases grow to 39 refused and 16 written ids (`unsafe-ids.cases.json`) and 21 and 12 (`case-collide.cases.json`),
+  and `one-id-twice.cases.json` (3 and 5) is now read from the vendored distribution, held to its `MANIFEST.json`, in
+  place of the copy the tests held. Every row passes.
+
 ### Fixed
 
 - **One id given to the folder writer under two or more types is written under none of them, and the writer names
@@ -17,8 +30,7 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   character and location; nothing was written.` (three or more: `under character, location and pin`). Within one type
   a repeated id still keeps its last body. Only the batch is checked: a file of that id under another type already in
   the folder is not. `OWFolderExport.ExportAsync` already refused it, in its own words. The shared cases
-  (`one-id-twice.cases.json`, now eight) run from a copy in `Tests/Editor/Fixtures/` until the serial that publishes
-  them.
+  (`one-id-twice.cases.json`, eight) are the distribution's since serial 156 (above).
 - **An agent client says so on hide, unhide, propose, accept and review too.** With `Agent = true`, `HideAsync`,
   `UnhideAsync`, `ProposeAsync`, `AcceptProposalAsync` and `ReviewNewElementAsync` now send `X-OW-Agent`, which
   onlyworlds.com's API document declares on them, so a proposal records the agent's door (`via`) instead of `api`,

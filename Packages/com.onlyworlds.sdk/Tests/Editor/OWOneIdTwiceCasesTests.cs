@@ -17,14 +17,13 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// one batch in the order listed, since the order decides the answer, and served to the API export in that order.
     /// </summary>
     /// <remarks>
-    /// The cases are a copy of schema-dist's <c>codegen/fixtures/folder-writer/one-id-twice.cases.json</c>, written for
-    /// serial 156 and not yet in the vendored tree: <c>Fixtures/one-id-twice/one-id-twice.cases.json</c>, sha256
-    /// <c>3d1b6af84ca0314dedf217a0ef70126f1310789248967ee263c26529eaff4f98</c>. The serial's repin reads it with
-    /// <see cref="TestPackage.DistFile"/>, holds it to the MANIFEST and drops the copy.
+    /// The cases are schema-dist's (<c>codegen/schema-dist/fixtures/folder-writer/one-id-twice.cases.json</c>, serial 156
+    /// on, held to the vendored <c>MANIFEST.json</c>; the same bytes as the TypeScript SDK's and the Python package's).
     /// </remarks>
     public class OWOneIdTwiceCasesTests
     {
-        private const string Sha256 = "3d1b6af84ca0314dedf217a0ef70126f1310789248967ee263c26529eaff4f98";
+        private const string CasesPath = "fixtures/folder-writer/one-id-twice.cases.json";
+
         private const int RefusedCount = 3;
         private const int WrittenCount = 5;
 
@@ -46,10 +45,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             get
             {
-                var root = TestPackage.Root();
-                Assert.IsNotNull(root, "the package's own path is how the cases are found");
-                var path = Path.Combine(root, "Tests", "Editor", "Fixtures", "one-id-twice", "one-id-twice.cases.json");
-                Assert.IsTrue(File.Exists(path), path);
+                var path = TestPackage.DistFile(CasesPath);
+                if (path == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
                 return path;
             }
         }
@@ -151,10 +148,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 .Select(e => $"{(string)e["type"]} {JsonConvert.ToString((string)e["id"])} name \"{(string)e["name"]}\""));
 
         [Test]
-        public void TheCasesFile_IsTheCopyNamed()
+        public void TheCasesFile_IsTheDists()
         {
-            Assert.AreEqual(Sha256, TestPackage.Sha256Of(FixturePath),
-                "the cases are not the copy this test names (a checkout's line endings change the bytes)");
+            var want = TestPackage.DistSha256(CasesPath);
+            Assert.IsNotNull(want, "MANIFEST.json records the cases file");
+            Assert.AreEqual(want, TestPackage.Sha256Of(FixturePath),
+                "the vendored cases are not the dist's bytes: re-vendor them (a checkout's line endings change the bytes)");
             Assert.AreEqual(RefusedCount, Doc()["refused"].Count(), "the refused cases' count");
         }
 

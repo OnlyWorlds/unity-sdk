@@ -20,8 +20,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     {
         private const string CasesPath = "fixtures/folder-writer/case-collide.cases.json";
 
-        private const int RefusedCount = 16;
-        private const int WrittenCount = 10;
+        private const int RefusedCount = 21;
+        private const int WrittenCount = 12;
 
         private string _parent;
 

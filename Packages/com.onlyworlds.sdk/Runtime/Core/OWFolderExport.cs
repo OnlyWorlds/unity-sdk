@@ -109,7 +109,7 @@ namespace OnlyWorlds.Sdk
     {
         /// <summary>
         /// The OW Folder Format version an export declares in <c>world.json</c>: the dist's folder lint's
-        /// <c>FORMAT_VERSION</c> (schema-dist serial 155, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
+        /// <c>FORMAT_VERSION</c> (schema-dist serial 156, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
         /// 0.3.24 says a multi-link names each element once, and 0.3.25 that a file nested past 200 is not read; none
         /// changes a writer's bytes. 0.3.26 is the writers' naming rules: an id checked as <c>&lt;id&gt;.json</c> whatever
         /// its name, the tail in code points. 0.3.27 says which keys of a body are the world's own fields, a reading rule
@@ -117,9 +117,13 @@ namespace OnlyWorlds.Sdk
         /// refuses a name that is not well-formed Unicode, so an id holding half of a surrogate pair is not written, which
         /// the writer's id check already did; it changes no writer's bytes. 0.3.29 says an element's file may keep
         /// <c>left_out_seal</c>, the key a tool sends back with a write, byte for byte with that copy's values; the reader,
-        /// the writer and the export keep it as they keep any key, so it changes no writer's bytes.
+        /// the writer and the export keep it as they keep any key, so it changes no writer's bytes. 0.3.30 says a world
+        /// file's name check refuses the 22 device names and no other (<c>com0</c>, <c>lpt0</c> and a superscript digit
+        /// pass), that an id given twice in one type is one element, as it was last given, that an id given under two or
+        /// more types is written under none of them, and that of three or more still one name once folded the first two by
+        /// code point are named; the writer already did all four, so it changes no writer's bytes.
         /// </summary>
-        public const string FormatVersion = "0.3.29";
+        public const string FormatVersion = "0.3.30";
 
         /// <summary>The name this package publishes under: the <c>tool</c> of the <c>producer</c> line it writes.</summary>
         public const string ProducerTool = "com.onlyworlds.sdk";
