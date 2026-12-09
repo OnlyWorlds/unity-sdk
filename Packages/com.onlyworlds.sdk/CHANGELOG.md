@@ -8,6 +8,17 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Fixed
 
+- **One id given to the folder writer under two or more types is written under none of them, and the writer names
+  it** (folder spec §4, ruled for the next serial: those are two elements, since an element does not change its type,
+  and a writer cannot pick one). Before, `OWFolderWriter.Write` wrote one file in each type folder
+  (`elements/character/ann--dup1.json` and `elements/location/bob--dup1.json`), a folder whose reader then serves the
+  first and skips the second as a duplicate. Now the batch is refused before any file is written, with an
+  `OWFolderFormatException` naming the id and its types in ordinal order: `Element id dup1 was given under both
+  character and location; nothing was written.` (three or more: `under character, location and pin`). Within one type
+  a repeated id still keeps its last body. Only the batch is checked: a file of that id under another type already in
+  the folder is not. `OWFolderExport.ExportAsync` already refused it, in its own words. The shared cases
+  (`one-id-twice.cases.json`, now eight) run from a copy in `Tests/Editor/Fixtures/` until the serial that publishes
+  them.
 - **An agent client says so on hide, unhide, propose, accept and review too.** With `Agent = true`, `HideAsync`,
   `UnhideAsync`, `ProposeAsync`, `AcceptProposalAsync` and `ReviewNewElementAsync` now send `X-OW-Agent`, which
   onlyworlds.com's API document declares on them, so a proposal records the agent's door (`via`) instead of `api`,
