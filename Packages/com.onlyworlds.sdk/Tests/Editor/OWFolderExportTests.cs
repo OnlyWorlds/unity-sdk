@@ -71,7 +71,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     public class OWFolderExportTests
     {
         private const string Key = "ow_w_s3cr3tkeyvalue";
-        private const string Pin = "4242";
+        // Ten digits, not four: every exported file is searched for the PIN's text, and four digits can turn up inside a
+        // random id (a media id holding "4242" failed the test once, 2026-12-09).
+        private const string Pin = "7305918264";
 
         private string _parent;
         private string _folder;
