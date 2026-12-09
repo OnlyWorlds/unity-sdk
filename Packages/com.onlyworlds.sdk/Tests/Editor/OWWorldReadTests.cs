@@ -258,9 +258,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         // and no world= on any client (HealthAsync), `SignIn` sends no credential of the client's and no world= on any
         // client (the sign-ins: its answers are scripted elsewhere, so a refusal of the answer here is swallowed),
         // `Nothing` sends no request at all (SignInWithOnlyWorlds), `Refused` is an InvalidOperationException before the
-        // transport is called. A method the table does not hold fails the sweep, so a new call is classified when it is added.
+        // transport is called, `Gone` is one on every client, whatever it holds (AdoptAsync, deprecated since 0.65.0: the
+        // API no longer changes who made an element). A method the table does not hold fails the sweep, so a new call is
+        // classified when it is added.
 
-        private enum Does { Read, Named, Path, Account, Open, SignIn, Nothing, Refused }
+        private enum Does { Read, Named, Path, Account, Open, SignIn, Nothing, Refused, Gone }
+
+        /// <summary>A <see cref="Does.Gone"/> call on <paramref name="client"/>: refused in its own words, nothing sent.</summary>
+        private static void AssertGone(string name, (Does Does, Func<OWClient, Task> Run) row, OWClient client, FakeTransport t)
+        {
+            var e = Assert.ThrowsAsync<InvalidOperationException>(() => row.Run(client), name);
+            StringAssert.Contains("no longer changes who made an element", e.Message, name);
+            StringAssert.EndsWith("nothing was sent", e.Message, name);
+            Assert.IsEmpty(t.Calls, $"{name}: nothing sent");
+        }
 
         /// <summary>A sign-in run for what it sends: the answer this sweep's transport gives it is refused, and that refusal is not the sweep's.</summary>
         private static async Task Sent(Func<Task> signIn)
@@ -286,7 +297,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 ["BacklinksAsync"] = (Does.Read, c => c.BacklinksAsync("location", El)),
                 ["CreateAsync"] = (Does.Refused, c => c.CreateAsync<JObject>("location", new JObject { ["name"] = "H" })),
                 ["UpsertAsync"] = (Does.Refused, c => c.UpsertAsync<JObject>("location", El, new JObject { ["name"] = "H" })),
-                ["AdoptAsync"] = (Does.Refused, c => c.AdoptAsync<JObject>("location", El, "owner")),
+#pragma warning disable CS0618 // deprecated since 0.65.0: refuses on every client
+                ["AdoptAsync"] = (Does.Gone, c => c.AdoptAsync<JObject>("location", El, "owner")),
+#pragma warning restore CS0618
                 ["HideAsync"] = (Does.Refused, c => c.HideAsync("location", El)),
                 ["UnhideAsync"] = (Does.Refused, c => c.UnhideAsync("location", El)),
                 ["ListHiddenAsync"] = (Does.Refused, c => c.ListHiddenAsync()),
@@ -451,6 +464,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 var name = row.Key;
                 var t = Answering();
 
+                if (row.Value.Does == Does.Gone)
+                {
+                    AssertGone(name, row.Value, Account(t), t);
+                    continue;
+                }
+
                 if (row.Value.Does == Does.Refused)
                 {
                     var e = Assert.ThrowsAsync<InvalidOperationException>(() => row.Value.Run(Account(t)), name);
@@ -516,6 +535,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 var name = row.Key;
                 var t = Answering();
 
+                if (row.Value.Does == Does.Gone)
+                {
+                    AssertGone(name, row.Value, Keyless(t), t);
+                    continue;
+                }
+
                 if (row.Value.Does != Does.Read && row.Value.Does != Does.Open && row.Value.Does != Does.SignIn
                     && row.Value.Does != Does.Nothing)
                 {
@@ -565,6 +590,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 var name = row.Key;
                 var t = Answering();
                 var bare = new OWClient(new OWClientConfig { Transport = t, BaseUrl = Api });
+
+                if (row.Value.Does == Does.Gone)
+                {
+                    AssertGone(name, row.Value, bare, t);
+                    continue;
+                }
 
                 if (row.Value.Does == Does.Open || row.Value.Does == Does.SignIn || row.Value.Does == Does.Nothing)
                 {

@@ -958,33 +958,28 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// POST /{type}/{id}/adopt -- change who made an element: its <c>created_by</c> becomes
-        /// <paramref name="member"/>. Returns the element as written.
+        /// Refuses, before anything is sent: the API no longer changes who made an element. An element's
+        /// <c>created_by</c> is set when it is made and never changes after, and <c>POST /{type}/{id}/adopt</c>, which
+        /// moved it, is being removed from the API. Throws for every call; no argument is read.
         /// </summary>
-        /// <param name="member">
-        /// A membership id of this world (a person or a seat, as <see cref="GetMembersAsync"/> lists them), or
-        /// <c>owner</c>, which sets <c>created_by</c> to null.
-        /// </param>
         /// <remarks>
-        /// The world's owner key or a co-builder's (a person's or a seat's), with its PIN; a contributor's is a 403
-        /// <c>not_author</c>, a member the world lacks a 404. Nothing else in the element changes, but the write stamps
-        /// <c>changed_by</c> and <c>changed_via</c> and takes a new <c>change_seq</c>, so the feed carries the element with
-        /// its new maker. A contributor changes only what it created, so this hands it an element someone else made, or
-        /// takes one back. An element write: <c>X-OW-Client</c> goes with it, and <c>X-OW-Agent</c> on an agent client.
-        /// Mirrors the TypeScript SDK's <c>adopt</c> (4.43.0).
+        /// Deprecated since 0.65.0. There is no replacement: who made an element stays who made it. This name keeps
+        /// working, as a refusal, until 1.0. Mirrors the TypeScript SDK's <c>adopt</c> (deprecated since 4.242.0, which
+        /// throws a <c>TypeError</c> in the same words); here it is an <see cref="InvalidOperationException"/>, the
+        /// exception this client throws for every other call it refuses before sending that is no argument's fault.
         /// </remarks>
-        /// <exception cref="ArgumentException"><paramref name="member"/> is null or empty; nothing was sent.</exception>
+        /// <exception cref="InvalidOperationException">Always; nothing was sent.</exception>
+        [Obsolete(AdoptDeprecated)]
         public Task<T> AdoptAsync<T>(string type, string id, string member, CancellationToken ct = default)
         {
-            if (string.IsNullOrEmpty(member))
-            {
-                throw new ArgumentException(
-                    "adopt: member must be a membership id or 'owner'. Nothing was sent.", nameof(member));
-            }
-
-            return RequestAsync<T>("POST", $"/{Seg("type", type)}/{Seg("id", id)}/adopt", body: new JObject { ["member"] = member },
-                write: true, ct: ct);
+            throw new InvalidOperationException(
+                "adopt: the API no longer changes who made an element (created_by is set when an element is made and never "
+                + "changes after); nothing was sent");
         }
+
+        private const string AdoptDeprecated =
+            "Since 0.65.0. Leaves in 1.0. The API no longer changes who made an element: created_by is set when an element "
+            + "is made and never changes after. Nothing replaces it; AdoptAsync refuses every call, sending nothing.";
 
         // -- The hidden mark -----------------------------------------------------
         //

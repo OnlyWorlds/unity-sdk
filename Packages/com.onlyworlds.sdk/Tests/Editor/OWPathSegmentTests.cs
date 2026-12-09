@@ -152,7 +152,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 : new OWClientConfig { ApiKey = "ow_w_test", ApiPin = "1234", Transport = t, BaseUrl = Base });
 
         /// <summary>
-        /// The TypeScript SDK's 16 refusals (its <c>test/path-segments.test.mjs</c>), then this client's other routes
+        /// The TypeScript SDK's 15 refusals (its <c>test/path-segments.test.mjs</c>), then this client's other routes
         /// with a value in the path (files, proposals, review, create, the account routes), then a trailing newline,
         /// which a .NET <c>$</c> would let through.
         /// </summary>
@@ -168,7 +168,6 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             yield return Case("Delete", c => c.DeleteAsync("character", Id), "id");
             yield return Case("EditLinksId", c => c.EditLinksAsync<JObject>("character", Id, "friends", add: new string[0]), "id");
             yield return Case("EditLinksField", c => c.EditLinksAsync<JObject>("character", Uuid, "friends/x", add: new string[0]), "field");
-            yield return Case("Adopt", c => c.AdoptAsync<JObject>("character", Id, "owner"), "id");
             yield return Case("Hide", c => c.HideAsync("character", Id), "id");
             yield return Case("Unhide", c => c.UnhideAsync("character", Id), "id");
             yield return Case("Draught", c => c.DraughtAsync(Id), "characterId");

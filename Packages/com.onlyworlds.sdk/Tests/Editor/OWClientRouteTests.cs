@@ -128,46 +128,47 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         // -- AdoptAsync -------------------------------------------------------------------------------------
 
-        // The TypeScript SDK's adopt() (4.43.0): POST /{type}/{id}/adopt with { member } alone, a membership id or
-        // 'owner', the PIN, X-OW-Agent and X-OW-Client (both declared there). Kills: the wrong verb or path, the member
-        // under another key or beside others, 'owner' turned into null, the PIN or either write header left off, or
-        // the answer reshaped.
+        // The TypeScript SDK's adopt() since 4.242.0: the API no longer changes who made an element, so every call is
+        // refused before anything is sent, in npm's words, whatever its arguments (none is read: a path segment that
+        // would be refused, a member that would be refused, and none, all meet the same refusal), on every kind of
+        // client. Kills: any adopt reaching the transport, an argument read before the refusal, another exception type
+        // or other words, the deprecation mark dropped.
         [Test]
-        public async Task Adopt_SendsPostAdopt_TheMemberAlone_WithThePinAgentAndClient_AndAnswersTheElement()
+        public void Adopt_DeprecatedSince0650_RefusesEveryCall_NothingSent_InTheTypeScriptSDKsWords()
         {
+            const string Words = "adopt: the API no longer changes who made an element (created_by is set when an element "
+                + "is made and never changes after); nothing was sent";
             var t = new FakeTransport { ResponseBody = @"{""id"":""l1"",""name"":""Harbour"",""created_by"":""m1""}" };
-            var c = Make(t);
-
-            var answer = await c.AdoptAsync<OWLocation>("location", "l1", "m1");
-            Assert.AreEqual("l1", answer.Id);
-            await c.AdoptAsync<JObject>("location", "l1", "owner");
-
-            Assert.AreEqual(2, t.Calls.Count);
-            var a = t.Calls[0];
-            Assert.AreEqual("POST", a.Method);
-            Assert.AreEqual(Base + "/location/l1/adopt", a.Url, "the path, no query");
-            Assert.AreEqual(@"{""member"":""m1""}", a.Body);
-            CollectionAssert.AreEquivalent(
-                new[] { "API-Key", "API-Pin", "Content-Type", "X-OW-Agent", "X-OW-Client" }, a.Headers.Keys.ToArray());
-            Assert.AreEqual("atlas", a.Headers["X-OW-Client"]);
-
-            Assert.AreEqual(@"{""member"":""owner""}", t.Calls[1].Body, "'owner' goes as the word");
-        }
-
-        // Kills: an adopt with no member reaching the transport (keel would 422; the TypeScript SDK refuses it first).
-        [Test]
-        public void Adopt_NoMember_IsRefused_NothingSent()
-        {
-            var t = new FakeTransport();
-            foreach (var member in new[] { null, "" })
+            var clients = new[]
             {
-                var e = Assert.ThrowsAsync<ArgumentException>(() => Make(t).AdoptAsync<JObject>("location", "l1", member),
-                    member ?? "null");
-                StringAssert.Contains("member must be a membership id or 'owner'", e.Message);
-                StringAssert.Contains("Nothing was sent", e.Message);
-            }
+                Make(t),
+                Make(t, key: "ow_a_acct", pin: null, world: "w1"),
+                new OWClient(new OWClientConfig { Transport = t, BaseUrl = Base }),
+            };
 
-            Assert.IsEmpty(t.Calls);
+#pragma warning disable CS0618 // deprecated: what it does until it leaves is refuse
+            foreach (var c in clients)
+            {
+                foreach (var (type, id, member) in new[]
+                {
+                    ("location", "l1", "m1"), ("location", "l1", "owner"), ("location", "l1", ""), ("location", "l1", null),
+                    ("Location", "l/1", "m1"), (null, null, null),
+                })
+                {
+                    var e = Assert.ThrowsAsync<InvalidOperationException>(() => c.AdoptAsync<JObject>(type, id, member),
+                        $"{type} {id} {member ?? "null"}");
+                    Assert.AreEqual(Words, e.Message);
+                }
+            }
+#pragma warning restore CS0618
+
+            Assert.IsEmpty(t.Calls, "nothing sent");
+
+            var mark = (ObsoleteAttribute)Attribute.GetCustomAttribute(
+                typeof(OWClient).GetMethod(nameof(OWClient.AdoptAsync)), typeof(ObsoleteAttribute), false);
+            Assert.IsNotNull(mark, "AdoptAsync is not marked [Obsolete]");
+            Assert.IsFalse(mark.IsError, "a warning, never an error");
+            StringAssert.StartsWith("Since 0.65.0. Leaves in 1.0.", mark.Message);
         }
 
         // -- HideAsync, UnhideAsync, ListHiddenAsync --------------------------------------------------------

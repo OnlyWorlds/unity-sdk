@@ -496,7 +496,12 @@
   "OnlyWorlds.Sdk.OWClient": {},
   "OnlyWorlds.Sdk.OWClient.AcceptJoinAsync": {},
   "OnlyWorlds.Sdk.OWClient.AcceptProposalAsync": {},
-  "OnlyWorlds.Sdk.OWClient.AdoptAsync`1": {},
+  "OnlyWorlds.Sdk.OWClient.AdoptAsync`1": {
+   "deprecated": {
+    "since": "0.65.0",
+    "leaves": "1.0"
+   }
+  },
   "OnlyWorlds.Sdk.OWClient.AiAsync": {},
   "OnlyWorlds.Sdk.OWClient.AiUsesAsync": {},
   "OnlyWorlds.Sdk.OWClient.AllowanceAsync": {},

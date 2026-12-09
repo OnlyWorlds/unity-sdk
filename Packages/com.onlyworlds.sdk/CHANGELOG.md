@@ -6,6 +6,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Deprecated
+
+- **`OWClient.AdoptAsync` refuses before sending, and is deprecated.** The API no longer changes who made an element:
+  `created_by` is set when an element is made and never changes after, and `POST /{type}/{id}/adopt` is being removed.
+  `AdoptAsync` now throws an `InvalidOperationException` for every call, reads none of its arguments and sends nothing,
+  so no caller meets a bare 404 when the route is gone. It has no replacement. It is marked `[Obsolete("Since 0.65.0.
+  Leaves in 1.0. ...")]`, a warning, and the name stays, as this refusal, until 1.0. Parity with the TypeScript SDK
+  4.242.0, whose `adopt` throws a `TypeError` in the same words.
+
 ## [0.64.3] - 2026-12-09
 
 A patch release: no public API is added. Reading a large `.owworld` file is faster, most of all in a browser: a
