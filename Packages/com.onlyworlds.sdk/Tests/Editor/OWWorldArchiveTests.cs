@@ -530,6 +530,28 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void Read_Stored_RefusesAnEntryWhoseLocalHeaderSignatureIsBroken()
+        {
+            // A stored entry is read from the archive's own stream, not through ZipArchiveEntry.Open, so
+            // the signature check that Open made is the SDK's own: a broken one refuses the archive as before.
+            var root = Path.Combine(_temp, "w");
+            Write(root, "world.json", WorldJson("0695db52-0000-7000-8000-0000000000aa", "W"));
+            Write(root, "elements/character/one--000000e1.json", ElementBody);
+            var stored = PackStoredTo(root, "stored.owworld");
+            Assert.IsNotNull(OWWorldArchive.Read(stored), "The pack reads before it is broken.");
+
+            var raw = File.ReadAllBytes(stored);
+            var element = CentralRecords(raw).Single(r => r.name == "w/elements/character/one--000000e1.json");
+            Assert.AreEqual(0x04034b50u, BitConverter.ToUInt32(raw, (int)element.offset), "The record leads to a local header.");
+            raw[element.offset + 3] ^= 0x01;
+            File.WriteAllBytes(stored, raw);
+
+            var refused = Assert.Throws<OWFolderFormatException>(() => OWWorldArchive.Read(stored));
+            Assert.AreEqual(OWWorldArchiveReason.NotOpenable, refused.Reason, refused.Message);
+            StringAssert.Contains("one--000000e1.json", refused.Message);
+        }
+
+        [Test]
         public void Pack_StoredForWebPlayers_ReadsBackEqualToTheFolder_AndToTheDeflatedPack_AnAbbey()
         {
             var root = MakeAbbey();

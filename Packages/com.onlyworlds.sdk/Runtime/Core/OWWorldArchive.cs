@@ -1606,6 +1606,7 @@ namespace OnlyWorlds.Sdk
                 var filePaths = new HashSet<string>(StringComparer.Ordinal);
                 var folderPaths = new HashSet<string>(StringComparer.Ordinal);
                 var folded = new Dictionary<string, string>(StringComparer.Ordinal);
+                var spelled = new HashSet<string>(StringComparer.Ordinal);
                 var files = 0;
                 long declared = 0;
                 for (var i = 0; i < zip.Entries.Count; i++)
@@ -1631,7 +1632,7 @@ namespace OnlyWorlds.Sdk
 
                     if (!names.Add(isFolder ? path + "/" : path))
                         throw Hostile(OWWorldArchiveReason.Duplicate, entry.FullName, $"is a second entry named '{path}'");
-                    var collision = CollisionFault(path, folded);
+                    var collision = CollisionFault(path, folded, spelled);
                     if (collision != null) throw Hostile(OWWorldArchiveReason.Collision, entry.FullName, collision);
                     AddFolders(path, isFolder, folderPaths);
                     if (!isFolder) filePaths.Add(path);
@@ -1818,7 +1819,9 @@ namespace OnlyWorlds.Sdk
             long total = 0;
             try
             {
-                using (var input = entry.Open())
+                using (var input = record.Method == MethodStored && record.LocalHeader >= 0
+                           ? StoredBytes(archive, entry, record)
+                           : entry.Open())
                 {
                     int read;
                     while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
@@ -1896,6 +1899,63 @@ namespace OnlyWorlds.Sdk
         }
 
         private const int LocalHeaderSize = 30;
+
+        /// <summary>A local file header's signature, "PK\x03\x04" read little-endian.</summary>
+        private const uint LocalHeaderSignature = 0x04034b50;
+
+        /// <summary>
+        /// A stored entry's bytes, read from the archive's own stream at the data its local header leads to: the
+        /// signature checked as <see cref="ZipArchiveEntry.Open"/> checks it, the name and extra field read through.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="ZipArchiveEntry.Open"/> seeks the zip's stream back to each entry's local header, and that seek
+        /// was most of the content pass in a browser (0.33 to 0.66 s of Sikelia's 20,930 entries in Windrose's web player,
+        /// measured 2026-12-09). Entries are read in the archive's order, so this stream is already where the next
+        /// local header starts and reads on without seeking. The window ends at the entry's declared size; a file that
+        /// ends sooner reads short, and <see cref="Inflate"/> refuses the entry for holding fewer bytes than it declares.
+        /// </remarks>
+        /// <exception cref="InvalidDataException">The local header's signature is wrong.</exception>
+        /// <exception cref="EndOfStreamException">The file ends inside the local header.</exception>
+        private static Stream StoredBytes(Stream raw, ZipArchiveEntry entry, DirectoryRecord record)
+        {
+            if (raw.Position != record.LocalHeader) raw.Seek(record.LocalHeader, SeekOrigin.Begin);
+            var header = ReadExactly(raw, LocalHeaderSize);
+            if (U32(header, 0) != LocalHeaderSignature)
+                throw new InvalidDataException("its local header does not start with the local header signature");
+            ReadExactly(raw, U16(header, 26) + U16(header, 28));
+            return new Window(raw, entry.Length);
+        }
+
+        /// <summary>A read-only view of the next <c>length</c> bytes of a stream, left open when disposed.</summary>
+        private sealed class Window : Stream
+        {
+            private readonly Stream _inner;
+            private long _left;
+
+            public Window(Stream inner, long length)
+            {
+                _inner = inner;
+                _left = length;
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (_left <= 0) return 0;
+                var read = _inner.Read(buffer, offset, (int)Math.Min(count, _left));
+                _left -= read;
+                return read;
+            }
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        }
 
         /// <summary>The walk's stream's buffer: most entries are a few hundred bytes, so one read holds many.</summary>
         private const int RawBufferSize = 1 << 16;
@@ -1981,13 +2041,14 @@ namespace OnlyWorlds.Sdk
             var names = new HashSet<string>(StringComparer.Ordinal);
             var folders = new HashSet<string>(StringComparer.Ordinal);
             var folded = new Dictionary<string, string>(StringComparer.Ordinal);
+            var spelled = new HashSet<string>(StringComparer.Ordinal);
             foreach (var name in entryNames)
             {
                 string fault;
                 if ((fault = PathFault(name)) != null) reason = OWWorldArchiveReason.UnsafePath;
                 else if ((fault = NameFault(name)) != null) reason = OWWorldArchiveReason.Name;
                 else if (!names.Add(name)) (reason, fault) = (OWWorldArchiveReason.UnsafePath, "is listed twice");
-                else if ((fault = CollisionFault(name, folded)) != null) reason = OWWorldArchiveReason.Collision;
+                else if ((fault = CollisionFault(name, folded, spelled)) != null) reason = OWWorldArchiveReason.Collision;
                 else reason = null;
                 if (fault != null) return $"The world file's entry '{name}' {fault}; nothing was written.";
                 AddFolders(name, false, folders);
@@ -2173,15 +2234,18 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// Why a path (or any folder above it) is another one once case and Unicode normalization are ignored, one file on
         /// Windows and on macOS, or null. <paramref name="folded"/> maps each fold to the first spelling; the reader and
-        /// <see cref="EntryNamesFault"/> both ask it.
+        /// <see cref="EntryNamesFault"/> both ask it. <paramref name="spelled"/> holds every spelling already asked
+        /// about and passed: it folds to the same key as before, which already maps to it, so it is not folded again
+        /// (a world's folders are a prefix of every path under them, so most folds were repeats).
         /// </summary>
-        private static string CollisionFault(string path, Dictionary<string, string> folded)
+        private static string CollisionFault(string path, Dictionary<string, string> folded, HashSet<string> spelled)
         {
             var at = 0;
             while (at >= 0)
             {
                 at = path.IndexOf('/', at + 1);
                 var prefix = at < 0 ? path : path.Substring(0, at);
+                if (!spelled.Add(prefix)) continue;
                 var key = Fold(prefix);
                 if (!folded.TryGetValue(key, out var first))
                 {

@@ -6,6 +6,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `OWWorldArchive.Read` is faster on a large world, most of all in a browser: a name's case fold answers ASCII
+  without searching Unicode's table, each folder above a path is folded once rather than once per path under it, and
+  a stored entry is read from the archive's own stream in order instead of seeking back to its local header (whose
+  signature is still checked). What is read and what is refused are unchanged.
+
 ## [0.64.2] - 2026-12-09
 
 A patch release: no public API is added. One id given to the folder writer under two or more types is written under
