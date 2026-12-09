@@ -59,7 +59,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Declare this client an AI agent: every element write (create, upsert, patch, delete,
-        /// link edit, bulk, adopt) carries <c>X-OW-Agent</c>, and the server records it as agent-made
+        /// link edit, bulk, adopt), the file ticket, a hide or an unhide, and a proposal, its acceptance or a review
+        /// carry <c>X-OW-Agent</c>, the operations the API document declares it on, and the server records them as agent-made
         /// (<see cref="OWElement.ChangedVia"/> reads <see cref="OWWriteDoor.Declared"/>; the server stores that
         /// the header was there, never its value). Off by default, and it must stay off in a tool
         /// people use: it describes the caller, so only the caller can set it. An agent seat's key is
@@ -107,13 +108,13 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// A write the API document lists <c>X-OW-Agent</c> on (the element writes, the links route, bulk, adopt, the file
-        /// ticket): an agent client (<see cref="OWClientConfig.Agent"/>) sends it.
+        /// ticket, hide, unhide, propose, accept, review): an agent client (<see cref="OWClientConfig.Agent"/>) sends it.
         /// </summary>
         public bool Write;
 
         /// <summary>
         /// One of the writes the server reads <c>X-OW-Client</c> on (create, put, patch, delete, links, bulk, adopt, propose,
-        /// accept): the client's name (<see cref="OWClient.ClientName"/>) goes.
+        /// accept, review): the client's name (<see cref="OWClient.ClientName"/>) goes.
         /// </summary>
         public bool ElementWrite;
 
@@ -989,8 +990,10 @@ namespace OnlyWorlds.Sdk
         //
         // A hidden element is seen only by the world's owner, its co-builders and the member who created it; to every
         // other key it is a 404, left out of lists, search, counts and the link arrays that name it
-        // (OWPayload.IsHidden reads the mark on a body). The API document declares no X-OW-Agent or X-OW-Client on these
-        // routes, so neither is sent. Mirrors the TypeScript SDK's hide, unhide (4.45.0) and listHidden (4.48.0).
+        // (OWPayload.IsHidden reads the mark on a body). The API document declares X-OW-Agent on the hide and the unhide,
+        // so an agent client sends it (the server keeps the door as the row's set_via and cleared_via), and no X-OW-Client,
+        // which it declares on neither. Mirrors the TypeScript SDK's hide, unhide (4.45.0; X-OW-Agent from 4.240.3) and
+        // listHidden (4.48.0).
 
         /// <summary>
         /// PUT /{type}/{id}/hidden -- hide an element. Hiding a hidden element again changes nothing, and the element's
@@ -1003,14 +1006,15 @@ namespace OnlyWorlds.Sdk
         /// others lose it from their copies as a delete.
         /// </remarks>
         public Task HideAsync(string type, string id, CancellationToken ct = default)
-            => RequestAsync<object>("PUT", $"/{Seg("type", type)}/{Seg("id", id)}/hidden", body: new JObject(), allowEmpty: true, ct: ct);
+            => RequestAsync<object>("PUT", $"/{Seg("type", type)}/{Seg("id", id)}/hidden", body: new JObject(), allowEmpty: true,
+                agentOnly: true, ct: ct);
 
         /// <summary>
         /// DELETE /{type}/{id}/hidden -- clear the mark; an element that is not hidden stays as it is. Answers 204. The
         /// same keys as <see cref="HideAsync"/>, with the PIN.
         /// </summary>
         public Task UnhideAsync(string type, string id, CancellationToken ct = default)
-            => RequestAsync<object>("DELETE", $"/{Seg("type", type)}/{Seg("id", id)}/hidden", allowEmpty: true, ct: ct);
+            => RequestAsync<object>("DELETE", $"/{Seg("type", type)}/{Seg("id", id)}/hidden", allowEmpty: true, agentOnly: true, ct: ct);
 
         /// <summary>
         /// GET /world/hidden -- every hidden element of the world, newest first, the rows of the server's <c>{data}</c> (no
@@ -1549,7 +1553,8 @@ namespace OnlyWorlds.Sdk
         /// fields now as the row's <see cref="OWProposal.Base"/>. Refusals: 422 <see cref="OWApiError.IsFieldNotVisible"/>,
         /// 422 <see cref="OWApiError.IsTooManyOpen"/> (5 open per element per proposer, 50 per world), 400
         /// <c>invalid_link</c>, 403 for a read key with no member, 404 for an element this key cannot see.
-        /// <c>X-OW-Client</c> goes with it (kept as the row's <see cref="OWProposal.Client"/>); <c>X-OW-Agent</c> does not.
+        /// <c>X-OW-Client</c> goes with it (kept as the row's <see cref="OWProposal.Client"/>), and <c>X-OW-Agent</c> on an
+        /// agent client (kept as the row's door): the API document declares both here.
         /// </remarks>
         /// <exception cref="ArgumentNullException"><paramref name="fields"/> is null; nothing was sent.</exception>
         /// <exception cref="ArgumentException">The fields are a known-of stub (<see cref="OWPayload.IsKnownOf"/>); nothing was sent.</exception>
@@ -1567,7 +1572,7 @@ namespace OnlyWorlds.Sdk
             if (expires.HasValue) body["expires"] = Utc(expires.Value);
 
             var answer = await RequestAsync<JObject>("POST", ProposalsPath(type, id), body: body,
-                idempotencyKey: idempotencyKey, named: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
+                idempotencyKey: idempotencyKey, write: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
             return ProposalOf(answer);
         }
 
@@ -1656,7 +1661,7 @@ namespace OnlyWorlds.Sdk
         /// </remarks>
         public Task<OWProposalAccepted> AcceptProposalAsync(string type, string id, string pid, CancellationToken ct = default)
             => RequestAsync<OWProposalAccepted>("POST", $"{ProposalsPath(type, id)}/{Seg("pid", pid)}/accept",
-                named: true, ct: ct);
+                write: true, ct: ct);
 
         /// <summary>
         /// POST /{type}/{id}/proposals/{pid}/decline -- the row turns declined, with an optional
@@ -1693,7 +1698,7 @@ namespace OnlyWorlds.Sdk
         /// The owner's key or a co-builder's, with its PIN. Refusals: 422 <see cref="OWApiError.IsNotProposed"/> (the
         /// element carries no mark: never marked, or an accept already landed), 403 <see cref="OWApiError.IsProposedOnly"/>
         /// (the member the mark names, or an agent seat while the world holds its writes), 403 for any key but a keeper's.
-        /// <c>X-OW-Client</c> goes with it; <c>X-OW-Agent</c> does not. A proposed change to an existing element is decided
+        /// <c>X-OW-Client</c> goes with it, and <c>X-OW-Agent</c> on an agent client. A proposed change to an existing element is decided
         /// with <see cref="AcceptProposalAsync"/> or <see cref="DeclineProposalAsync"/> instead. Mirrors the npm SDK's
         /// <c>reviewNewElement</c> (4.66.0) and the Python package's <c>review_new_element</c> (0.35.0), whose refusal of
         /// a reason on an accept this follows (the server answers one 422).
@@ -1721,7 +1726,7 @@ namespace OnlyWorlds.Sdk
             if (reason != null) body["reason"] = reason;
 
             var path = $"/{Seg("type", type)}/{Seg("id", id)}/review";
-            var answer = await RequestAsync<OWReviewed>("POST", path, body: body, named: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
+            var answer = await RequestAsync<OWReviewed>("POST", path, body: body, write: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
 
             // The server answers exactly one of the two; a 200 without the one this decision settles is never read as settled.
             var settled = decision == OWReviewed.Accept ? answer?.Element != null : answer?.Deleted != null;
@@ -3778,7 +3783,7 @@ namespace OnlyWorlds.Sdk
         /// <param name="notModified">A 304 is returned with a default value instead of thrown; the caller reads the status.</param>
         /// <param name="ifMatch">A <c>change_seq</c> sent as <c>If-Match</c>, quoted.</param>
         /// <param name="named">
-        /// A write the server reads <c>X-OW-Client</c> on but not <c>X-OW-Agent</c> (propose and accept).
+        /// A call the server reads <c>X-OW-Client</c> on but the API document declares no <c>X-OW-Agent</c> on (the AI door).
         /// </param>
         /// <param name="proposable">
         /// A write the server may answer 202 with <c>{proposal}</c> (a patch, a link edit): a 202 then throws an
@@ -3889,12 +3894,12 @@ namespace OnlyWorlds.Sdk
             if (body != null) headers["Content-Type"] = "application/json";
             if (!string.IsNullOrEmpty(idempotencyKey)) headers["Idempotency-Key"] = idempotencyKey;
 
-            // Presence is the declaration, the value is never stored. Opt-in, and
-            // on the element writes and the file ticket alone, the operations the API document declares it on.
+            // Presence is the declaration, the value is never stored. Opt-in, and only on the writes the API document
+            // declares it on: the element writes, propose, accept and review (write), the file ticket, hide and unhide (agentOnly).
             if (_agent && (write || agentOnly)) headers["X-OW-Agent"] = "1";
 
-            // The client's own name, on the element writes and on propose and accept (where the
-            // document lists X-OW-Client and not X-OW-Agent), never on a read nor on a decline or a withdrawal.
+            // The client's own name, on the element writes, propose, accept and review, and on the AI door's calls
+            // (named), never on a read nor on a decline or a withdrawal.
             if (write || named) headers["X-OW-Client"] = ClientName;
 
             if (ifNoneMatch != null) headers["If-None-Match"] = ifNoneMatch;

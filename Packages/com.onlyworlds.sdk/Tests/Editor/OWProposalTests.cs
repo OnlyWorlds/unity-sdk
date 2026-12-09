@@ -141,17 +141,41 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(0, t.Calls.Count);
         }
 
+        // The TypeScript SDK's vector (4.240.3, 1908a82): an agent client sends X-OW-Agent on propose, accept and review,
+        // the proposal routes keel's document declares it on (kept as the row's via), and not on decline or withdraw,
+        // where it declares none; a client that is not an agent sends it nowhere. Kills: the header left off any of the
+        // three, or sent on a decline, a withdrawal or by a plain client.
         [Test]
-        public async Task Propose_AndAccept_AnAgentClientSendsNoAgentHeader()
+        public async Task AnAgentClient_SendsTheAgentHeader_OnProposeAcceptAndReview_NotOnDeclineOrWithdraw()
         {
-            // The document lists X-OW-Client on the proposal routes and X-OW-Agent on none.
-            var t = new FakeTransport { Status = 201, ResponseBody = Proposed(Proposal) };
-            var c = Make(t, agent: true);
-            await c.ProposeAsync("location", El, new JObject { ["name"] = "H" }, "x");
-            t.ResponseBody = new JObject { ["proposal"] = Proposal, ["element"] = Element }.ToString();
-            await c.AcceptProposalAsync("location", El, Pid);
+            async Task<List<string>> Sent(bool agent)
+            {
+                var t = new FakeTransport { Status = 201, ResponseBody = Proposed(Proposal) };
+                var c = Make(t, agent: agent);
+                await c.ProposeAsync("location", El, new JObject { ["name"] = "H" }, "x");
+                t.ResponseBody = new JObject { ["proposal"] = Proposal, ["element"] = Element }.ToString();
+                await c.AcceptProposalAsync("location", El, Pid);
+                t.Status = 200;
+                t.ResponseBody = new JObject { ["element"] = Element }.ToString();
+                await c.ReviewNewElementAsync("character", NewEl, OWReviewed.Accept);
+                t.ResponseBody = Proposed(Proposal);
+                await c.DeclineProposalAsync("location", El, Pid);
+                t.Status = 204;
+                t.ResponseBody = "";
+                await c.WithdrawProposalAsync("location", El, Pid);
+                return t.Calls.Select(r => $"{r.Method} {r.Url.Substring(Api.Length)} "
+                    + (r.Headers.TryGetValue("X-OW-Agent", out var v) ? v : "-")).ToList();
+            }
 
-            foreach (var call in t.Calls) Assert.IsFalse(call.Headers.ContainsKey("X-OW-Agent"), call.Url);
+            CollectionAssert.AreEqual(new[]
+            {
+                $"POST /location/{El}/proposals 1",
+                $"POST /location/{El}/proposals/{Pid}/accept 1",
+                $"POST /character/{NewEl}/review 1",
+                $"POST /location/{El}/proposals/{Pid}/decline -",
+                $"DELETE /location/{El}/proposals/{Pid} -",
+            }, await Sent(agent: true));
+            foreach (var line in await Sent(agent: false)) Assert.That(line, Does.EndWith(" -"), line);
         }
 
         // -- the lists ---------------------------------------------------------
@@ -573,9 +597,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public async Task ReviewNewElement_AnAgentClientSendsNoAgentHeader_AndItsOwnClientName()
+        public async Task ReviewNewElement_AnAgentClientSendsTheAgentHeader_OnADeclineToo_AndItsOwnClientName()
         {
-            // The document lists X-OW-Client on the review route and X-OW-Agent nowhere there.
+            // The document declares both X-OW-Client and X-OW-Agent on the review route (the TypeScript SDK 4.240.3).
             var t = new FakeTransport { ResponseBody = new JObject { ["deleted"] = NewEl }.ToString() };
             var c = new OWClient(new OWClientConfig
             {
@@ -583,7 +607,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             });
             await c.ReviewNewElementAsync("character", NewEl, "decline");
 
-            Assert.IsFalse(t.Last.Headers.ContainsKey("X-OW-Agent"));
+            Assert.AreEqual("1", t.Last.Headers["X-OW-Agent"]);
             Assert.AreEqual("atlas", t.Last.Headers["X-OW-Client"]);
         }
 
