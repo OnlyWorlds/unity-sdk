@@ -25,6 +25,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
+- **Schema pin to serial 157** (`v0.34.1-dist.157`): prose only. The standard's README now says onlyworlds.com serves
+  `left_out_seal`, and its report profile no longer says a keeper may move an element's maker. No schema file moved;
+  the generated models changed in their serial stamp only.
 - The API test fixture is refetched from the live document: `POST /{type}/{id}/adopt` has left the API (it answers
   404), which `AdoptAsync` already expected since 0.65.0, and the seat rows carry the three fields above.
 

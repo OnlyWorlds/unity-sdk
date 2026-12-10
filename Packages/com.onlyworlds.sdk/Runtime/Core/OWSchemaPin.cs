@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 156;
+        public const int DistSerial = 157;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.156";
+        public const string Tag = "v0.34.1-dist.157";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -631,9 +631,15 @@ namespace OnlyWorlds.Sdk
         /// gains a block naming who reads it. The writer passes every row as it stood. The generated models changed in
         /// their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>156 -> 157 (2026-12-10)</b>: canonical unchanged, no schema file moved, prose only. The README says the platform
+        /// now serves <c>left_out_seal</c> (it went on in production that day), and <c>profiles/report.md</c> no longer says a
+        /// keeper may move an element's maker (the platform stopped moving one). <see cref="OWEdit{T}.BuildPatch"/> carries
+        /// the read's seal from this release on. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "e272020eb359d4c1977c97ced976ac6e8e77d172249b97f98b0654428d81ed6f";
+            "8fdb8ec5449e059ef16271fd022ba1240589c936b0b3f5d89936e134990021b9";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -647,7 +653,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-09";
+        public const string PinnedOn = "2026-12-10";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
