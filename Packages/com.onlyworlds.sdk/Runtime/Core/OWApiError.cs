@@ -141,7 +141,8 @@ namespace OnlyWorlds.Sdk
         /// on a body it served with ids the reader's key may not see left out. The mark is never written, and this
         /// client sends a body as it was read, so the refusal is the signal that a trimmed body is being written back.
         /// Drop the mark and send again: a trimmed list sent back loses nobody, because the server keeps the ids the
-        /// writer cannot see.
+        /// writer cannot see. Keep the same read's <c>left_out_seal</c> in it: that keeps a link the copy left out and
+        /// that was shown since. Mirrors the TypeScript SDK's <c>isServedTrimmedNotWritable</c>.
         /// </summary>
         public bool IsServedTrimmedNotWritable => StatusCode == 422 && Code == "served_trimmed_not_writable";
 

@@ -14,6 +14,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   known, as on a seat whose newest key is older than the API's record) and `KeysIssued` (the count, its first key
   included). `GetMembersAsync` already passes them through as served.
 
+### Fixed
+
+- **`OWEdit.BuildPatch` sends the read's `left_out_seal` with any change.** onlyworlds.com now serves the seal on a
+  copy of an element read by a guest, a contributor or an AI seat, and asks for it back with the values that copy
+  served: the write then keeps a link that was hidden from you when you read and has been shown since. The seal never
+  changes between a read and an edit, so the patch left it out; it now rides every non-empty patch made from a copy
+  that has one (an empty patch still sends nothing). `ChangedFields` does not name it. A PUT of a whole element and
+  a folder's bodies already kept the key.
+
 ### Changed
 
 - The API test fixture is refetched from the live document: `POST /{type}/{id}/adopt` has left the API (it answers

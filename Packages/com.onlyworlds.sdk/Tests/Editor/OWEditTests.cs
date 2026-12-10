@@ -175,6 +175,31 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 + "being mentioned -- and PATCH only destroys what it receives.");
         }
 
+        // Keel's write duty since the seal went on (Keel #2799, 2026-12-10; the API document's left_out_seal: "send it
+        // back in the PATCH, PUT or /bulk item that sends those values"). The seal never changes between the read and the
+        // edit, so a diff alone would leave it out, and a link hidden at the read and shown since would be lost. Kills:
+        // the seal skipped as unchanged; the seal sent with an empty patch; a seal invented for a copy that had none.
+        [Test]
+        public void TheReadsSeal_RidesAPatchThatSendsAnything_AndNothingElse()
+        {
+            var sealedCopy = OWJson.Deserialize<OWCharacter>(CharacterJson.Replace(
+                @"""x_atlas_pinned"": true", @"""x_atlas_pinned"": true, ""left_out_seal"": ""AAECAwQFBgcICQoLDA0ODw"""));
+            var edit = OWEdit.Begin(sealedCopy);
+            Assert.AreEqual(0, edit.BuildPatch().Count, "nothing changed: nothing is sent, the seal neither");
+
+            sealedCopy.Name = "changed";
+            var patch = edit.BuildPatch();
+            Assert.AreEqual("AAECAwQFBgcICQoLDA0ODw", (string)patch["left_out_seal"], "the read's seal rides the patch");
+            Assert.AreEqual("changed", (string)patch["name"]);
+            Assert.IsNull(patch["x_atlas_pinned"], "the seal is the one unchanged key that goes back");
+            CollectionAssert.AreEqual(new[] { "name" }, edit.ChangedFields(), "the seal rides along but is not an edit");
+
+            var plain = Load();
+            var plainEdit = OWEdit.Begin(plain);
+            plain.Name = "changed";
+            Assert.IsNull(plainEdit.BuildPatch()["left_out_seal"], "a copy served with no seal sends none");
+        }
+
         [Test]
         public void ChangedFields_AreNameable()
         {

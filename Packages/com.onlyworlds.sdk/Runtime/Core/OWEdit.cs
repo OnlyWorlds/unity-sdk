@@ -41,6 +41,8 @@ namespace OnlyWorlds.Sdk
     /// </example>
     public class OWEdit<T> where T : OWElement
     {
+        private const string SealKey = "left_out_seal";
+
         private readonly T _element;
         private readonly JObject _baseline;
 
@@ -92,6 +94,13 @@ namespace OnlyWorlds.Sdk
 
                 patch[property.Name] = property.Value;
             }
+
+            // The read's seal goes back with any write made from that read (the API document's
+            // left_out_seal: "send it back in the PATCH, PUT or /bulk item that sends those values"),
+            // so a link hidden from this reader at the read and shown since is not removed by the
+            // save. It never changes between the read and the edit, so the diff above skips it.
+            if (patch.Count > 0 && current[SealKey] is JValue seal && seal.Type == JTokenType.String)
+                patch[SealKey] = seal.DeepClone();
 
             // A key present in the baseline but gone from the current form has been removed from
             // the model itself. That is a model-shape change rather than a value edit, and
@@ -148,7 +157,8 @@ namespace OnlyWorlds.Sdk
         /// <summary>Names of the fields that would be sent. Useful for logging and confirmations.</summary>
         public IEnumerable<string> ChangedFields()
         {
-            foreach (var property in BuildPatch().Properties()) yield return property.Name;
+            foreach (var property in BuildPatch().Properties())
+                if (property.Name != SealKey) yield return property.Name; // the seal rides along; it is no edit
         }
     }
 
