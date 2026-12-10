@@ -960,7 +960,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// Refuses, before anything is sent: the API no longer changes who made an element. An element's
         /// <c>created_by</c> is set when it is made and never changes after, and <c>POST /{type}/{id}/adopt</c>, which
-        /// moved it, is being removed from the API. Throws for every call; no argument is read.
+        /// moved it, is no longer in the API (it answers 404 since 2026-12-10). Throws for every call; no argument is read.
         /// </summary>
         /// <remarks>
         /// Deprecated since 0.65.0. There is no replacement: who made an element stays who made it. This name keeps

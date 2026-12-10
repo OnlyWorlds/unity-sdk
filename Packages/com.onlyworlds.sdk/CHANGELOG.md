@@ -6,6 +6,19 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A seat says when its newest key was issued, who asked for it, and how many keys it has had.** `OWSeat` (from
+  `ListSeatsAsync`) reads three fields the API now serves on an AI seat's row: `KeyIssuedAt` (ISO 8601, UTC, as served,
+  or null when not known), `KeyIssuedBy` (`owner`, `join`, or the membership id of the member who asked; null when not
+  known, as on a seat whose newest key is older than the API's record) and `KeysIssued` (the count, its first key
+  included). `GetMembersAsync` already passes them through as served.
+
+### Changed
+
+- The API test fixture is refetched from the live document: `POST /{type}/{id}/adopt` has left the API (it answers
+  404), which `AdoptAsync` already expected since 0.65.0, and the seat rows carry the three fields above.
+
 ## [0.65.0] - 2026-12-09
 
 A minor release because a public call changes what it does: `OWClient.AdoptAsync` no longer sends, since the API

@@ -862,6 +862,31 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(((OWSeatTalk)null, (OWSeatTalk)null), (seats[2].Talk, seats[3].Talk), "null, and absent, read as no talk");
         }
 
+        // Keel D386 (Keel #2844, 2026-12-10): a seat row says when its newest key was issued, who asked for it and how many
+        // keys it has had, in the seats list's own spelling (Z). A seat from before the record reads an unknown asker; a
+        // removed one 0 and null; a server that does not send them, null and 0. Kills: any of the three unmapped or
+        // misspelt, or a count left at its default.
+        [Test]
+        public async Task ListSeats_ReadsTheNewestKeysTimeAskerAndCount()
+        {
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""data"":[{""id"":""s1"",""name"":""Scout"",""kind"":""agent"",""key_issued_at"":""2026-12-10T08:59:00Z"","
+                    + @"""key_issued_by"":""owner"",""keys_issued"":2},"
+                    + @"{""id"":""s2"",""name"":""Tally"",""kind"":""agent"",""key_issued_at"":""2026-12-01T10:00:00Z"",""key_issued_by"":null,""keys_issued"":1},"
+                    + @"{""id"":""s3"",""name"":""Gone"",""kind"":""agent"",""key_issued_at"":null,""key_issued_by"":null,""keys_issued"":0},"
+                    + @"{""id"":""s4"",""name"":""Old"",""kind"":""agent""}]}",
+            };
+            var seats = await Make(t).ListSeatsAsync("w1");
+
+            Assert.AreEqual(("2026-12-10T08:59:00Z", "owner", 2), (seats[0].KeyIssuedAt, seats[0].KeyIssuedBy, seats[0].KeysIssued));
+            Assert.AreEqual(("2026-12-01T10:00:00Z", (string)null, 1), (seats[1].KeyIssuedAt, seats[1].KeyIssuedBy, seats[1].KeysIssued),
+                "an asker from before the record reads null");
+            Assert.AreEqual(((string)null, (string)null, 0), (seats[2].KeyIssuedAt, seats[2].KeyIssuedBy, seats[2].KeysIssued));
+            Assert.AreEqual(((string)null, (string)null, 0), (seats[3].KeyIssuedAt, seats[3].KeyIssuedBy, seats[3].KeysIssued),
+                "absent reads as unknown");
+        }
+
         // The TypeScript SDK's rekeySeat() (4.29.0): POST /account/worlds/{id}/seats/{seat_id}/key with no body, the
         // Bearer alone, answered as a created seat. Kills: the wrong path (the seat itself, which is the removal's), either
         // id unescaped, a body or a Content-Type sent (keel's document declares none), or the new key misread.

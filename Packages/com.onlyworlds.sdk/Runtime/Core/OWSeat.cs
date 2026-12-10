@@ -78,6 +78,29 @@ namespace OnlyWorlds.Sdk
         public string EndsAt;
 
         /// <summary>
+        /// When the seat's newest key was issued (ISO 8601, UTC, as served), or null when it is not known. A new key
+        /// (<see cref="OWClient.RekeySeatAsync"/>) replaces the seat's old key and secret.
+        /// </summary>
+        [JsonProperty("key_issued_at")]
+        public string KeyIssuedAt;
+
+        /// <summary>
+        /// Who asked for the seat's newest key, as it was when the key was issued: <c>owner</c> for the world's owner
+        /// (also when the owner answers for the seat), <c>join</c> when a join code was redeemed, or the membership id of
+        /// the member who asked (their row on the members list, live or removed); null when it is not known, as on a seat
+        /// whose newest key is older than the API's record of it.
+        /// </summary>
+        [JsonProperty("key_issued_by")]
+        public string KeyIssuedBy;
+
+        /// <summary>
+        /// How many keys the seat has been issued, its first included. For a seat whose keys were issued before the API
+        /// recorded this, the keys it still held then, which may be fewer.
+        /// </summary>
+        [JsonProperty("keys_issued")]
+        public int KeysIssued;
+
+        /// <summary>
         /// On the seat a talk address made (POST /account/worlds/{world_id}/talks): who it talks with, until when, and
         /// whether it has ended; null on every other seat. The talk ends at its next answer when this seat is no longer as
         /// the talk was made. The SDK has no call that makes a talk address.
