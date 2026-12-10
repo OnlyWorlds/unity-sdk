@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-10
+
+A minor release because it adds public API: a seat names its newest key (below). It also sends the read's seal back
+on a patch, follows the standard to serial 157, and follows the API's removal of `adopt`.
+
 ### Added
 
 - **A seat says when its newest key was issued, who asked for it, and how many keys it has had.** `OWSeat` (from
