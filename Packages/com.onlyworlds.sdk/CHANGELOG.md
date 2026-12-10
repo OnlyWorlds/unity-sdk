@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `OWApiError.IsNotAuthor`'s summary names the one exception onlyworlds.com now makes: a contributor whose owner gave
+  them the right may change the Character they play (`may_change_character` on `GetMeAsync`'s body), never delete it,
+  and that delete answers this same 403. Parity with the TypeScript SDK 4.245.0.
+
 ## [0.66.0] - 2026-12-10
 
 A minor release because it adds public API: a seat names its newest key (below). It also sends the read's seal back

@@ -148,7 +148,10 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// A contributor or guest key changed, relinked or deleted an element someone else created
-        /// (403 <c>not_author</c>). Retrying will not help.
+        /// (403 <c>not_author</c>). Retrying will not help: the element is not theirs, unless it is the Character they
+        /// play and the owner gave them the right to change it (<c>may_change_character</c> on
+        /// <see cref="OWClient.GetMeAsync"/>'s body); that right never covers its delete, which answers this same 403
+        /// ("You can change this Character, never delete it."). Mirrors the TypeScript SDK's <c>isNotAuthor</c>.
         /// </summary>
         public bool IsNotAuthor => StatusCode == 403 && Code == "not_author";
 
