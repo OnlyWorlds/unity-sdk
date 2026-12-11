@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.66.1] - 2026-12-11
+
+A patch release: no call added. `OWElement.Extensions` reads an extension key that holds `null` as the key left out,
+as the standard's serial 158 now rules; folder exports stamp format 0.3.31.
+
 ### Changed
 
 - **Schema pin to serial 158** (`v0.34.1-dist.158`) and folder exports stamp `format_version` 0.3.31. The standard
