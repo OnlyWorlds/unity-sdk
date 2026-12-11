@@ -214,6 +214,13 @@ namespace OnlyWorlds.Sdk
         /// directly would return whatever the last serialization pass left there -- empty on an
         /// element that has only ever been deserialized from JSON, which is the common case and
         /// which made this property silently lie before 2026-07-29.
+        /// <para>
+        /// An extension key (<see cref="OWElementTypes.ExtensionPrefixes"/>, matched as written) that holds
+        /// <c>null</c> is not listed: it reads as the key left out (schema-dist <c>walk/rulings.yaml</c>,
+        /// <c>extension-null-is-unset</c>). The element still holds it, so a write sends it back as read. Only
+        /// <c>null</c> folds: an empty string, list or object is listed as the value it is, and a <c>null</c> inside
+        /// a value is kept in its raw JSON. A key outside the prefixes is listed whatever it holds.
+        /// </para>
         /// </remarks>
         public IReadOnlyList<OWExtensionField> Extensions
         {
@@ -224,11 +231,21 @@ namespace OnlyWorlds.Sdk
 
                 foreach (var pair in _extensions)
                 {
+                    if (IsUnsetExtension(pair.Key, pair.Value)) continue;
                     projected.Add(new OWExtensionField(pair.Key, pair.Value == null ? null : OWJson.Write(pair.Value)));
                 }
 
                 return projected;
             }
+        }
+
+        /// <summary>True for an extension key that holds null, which reads as the key left out.</summary>
+        private static bool IsUnsetExtension(string key, Newtonsoft.Json.Linq.JToken value)
+        {
+            if (value != null && value.Type != Newtonsoft.Json.Linq.JTokenType.Null) return false;
+            foreach (var prefix in OWElementTypes.ExtensionPrefixes)
+                if (key.StartsWith(prefix, StringComparison.Ordinal)) return true;
+            return false;
         }
 
         /// <summary>

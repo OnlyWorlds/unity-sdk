@@ -124,10 +124,15 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 var typed = (OWElement)JsonConvert.DeserializeObject(
                     element.Body.ToString(), type, OWJson.Settings);
                 var bag = new HashSet<string>(typed.Extensions.Select(e => e.Key), StringComparer.Ordinal);
+                // An extension key that holds null is not listed (it reads as the key left out); it is carried when a
+                // write still sends it back.
+                var written = JObject.Parse(OWJson.Serialize(typed));
 
                 foreach (var name in undeclared)
                 {
-                    if (bag.Contains(name)) carried.Add($"{element.Type}.{name}");
+                    if (bag.Contains(name) || (element.Body[name]?.Type == JTokenType.Null
+                                               && written[name]?.Type == JTokenType.Null))
+                        carried.Add($"{element.Type}.{name}");
                     else losses.Add($"{element.Type}.{name} ({Path.GetFileName(element.Path)})");
                 }
             }
