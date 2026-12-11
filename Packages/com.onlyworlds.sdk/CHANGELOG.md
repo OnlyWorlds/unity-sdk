@@ -8,6 +8,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
+- **Schema pin to serial 158** (`v0.34.1-dist.158`) and folder exports stamp `format_version` 0.3.31. The standard
+  now rules that an extension key holding `null` reads as the key left out (a reader reads the two alike; a writer may
+  keep the `null` or leave the key out), and lists `date_labels`, a key the platform's MCP server adds to a body it
+  serves, as derived: not a field of the world, never sent in a write. No schema file moved; the generated models
+  changed in their serial stamp only, and `OWElementTypes.IsOwnField` already left `date_labels` out.
 - `OWApiError.IsNotAuthor`'s summary names the one exception onlyworlds.com now makes: a contributor whose owner gave
   them the right may change the Character they play (`may_change_character` on `GetMeAsync`'s body), never delete it,
   and that delete answers this same 403. Parity with the TypeScript SDK 4.245.0.

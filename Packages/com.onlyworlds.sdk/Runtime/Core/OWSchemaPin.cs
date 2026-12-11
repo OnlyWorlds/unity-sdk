@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 157;
+        public const int DistSerial = 158;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.157";
+        public const string Tag = "v0.34.1-dist.158";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -637,9 +637,24 @@ namespace OnlyWorlds.Sdk
         /// keeper may move an element's maker (the platform stopped moving one). <see cref="OWEdit{T}.BuildPatch"/> carries
         /// the read's seal from this release on. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>157 -> 158 (2026-12-11)</b>: canonical unchanged, no schema file moved. <c>walk/rulings.yaml</c> gains
+        /// <c>extension-null-is-unset</c>: an extension key that holds null says what the key left out says, unset; a reader
+        /// reads the two alike, a writer may keep the null or leave the key out, and a comparer of two folders counts them
+        /// equal. Only null folds: an empty string, list or object holds a value, and a null inside a value is data. Its
+        /// cases are <c>fixtures/folder-reader/null-extension-key.cases.json</c> (one pair of world folders, four pairs of
+        /// bodies). <c>server_fields.json</c> gains a fifth list, <c>derived</c>, holding <c>date_labels</c>: a key a door
+        /// computes each time it serves a body (the platform's MCP server, never the REST API this client reads), stored
+        /// nowhere and never carried by a write (version still 1). It is not a field of the world, and
+        /// <c>fixtures/folder-reader/own-fields.cases.json</c> gains a 16th case saying so, which
+        /// <see cref="OWElementTypes.IsOwnField"/> already passed. <c>walk/lint_folder.py</c> names folder format 0.3.31 (it
+        /// passes <c>date_labels</c> when it is an object and gains no check for the null);
+        /// <see cref="OWFolderExport.FormatVersion"/> moves to 0.3.31 with it. The generated models changed in their serial
+        /// stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "8fdb8ec5449e059ef16271fd022ba1240589c936b0b3f5d89936e134990021b9";
+            "6cd2760db217ac2887e85b30e78b68c15b5462e93ee0d864d1509e15b2c10eeb";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -653,7 +668,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-10";
+        public const string PinnedOn = "2026-12-11";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.

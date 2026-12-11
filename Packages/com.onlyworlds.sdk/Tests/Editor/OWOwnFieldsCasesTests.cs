@@ -19,7 +19,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private const string CasesPath = "fixtures/folder-reader/own-fields.cases.json";
         private const string ServerFieldsPath = "server_fields.json";
 
-        private const int CaseCount = 15;
+        private const int CaseCount = 16;
 
         private static string Dist(string relative)
         {
