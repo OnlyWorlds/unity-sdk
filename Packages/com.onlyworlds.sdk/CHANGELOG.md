@@ -13,6 +13,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   keep the `null` or leave the key out), and lists `date_labels`, a key the platform's MCP server adds to a body it
   serves, as derived: not a field of the world, never sent in a write. No schema file moved; the generated models
   changed in their serial stamp only, and `OWElementTypes.IsOwnField` already left `date_labels` out.
+- **`OWElement.Extensions` no longer lists an extension key that holds `null`**, so an element read with
+  `"x_mood": null` shows the same extensions as one read without the key, as the standard's new rule asks. The element
+  still holds the key, so a write of the whole element or a folder sends it back as it was read. Only `null` is
+  left out: an extension key holding `""`, `[]` or `{}` is listed with its value, and a key without an extension prefix
+  is listed whatever it holds. A test replays the standard's cases (`null-extension-key.cases.json`).
 - `OWApiError.IsNotAuthor`'s summary names the one exception onlyworlds.com now makes: a contributor whose owner gave
   them the right may change the Character they play (`may_change_character` on `GetMeAsync`'s body), never delete it,
   and that delete answers this same 403. Parity with the TypeScript SDK 4.245.0.

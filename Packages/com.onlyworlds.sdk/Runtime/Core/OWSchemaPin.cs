@@ -643,7 +643,8 @@ namespace OnlyWorlds.Sdk
         /// reads the two alike, a writer may keep the null or leave the key out, and a comparer of two folders counts them
         /// equal. Only null folds: an empty string, list or object holds a value, and a null inside a value is data. Its
         /// cases are <c>fixtures/folder-reader/null-extension-key.cases.json</c> (one pair of world folders, four pairs of
-        /// bodies). <c>server_fields.json</c> gains a fifth list, <c>derived</c>, holding <c>date_labels</c>: a key a door
+        /// bodies); <see cref="OWElement.Extensions"/> leaves such a key out from this release on, and the element still
+        /// writes it back as read. <c>server_fields.json</c> gains a fifth list, <c>derived</c>, holding <c>date_labels</c>: a key a door
         /// computes each time it serves a body (the platform's MCP server, never the REST API this client reads), stored
         /// nowhere and never carried by a write (version still 1). It is not a field of the world, and
         /// <c>fixtures/folder-reader/own-fields.cases.json</c> gains a 16th case saying so, which
