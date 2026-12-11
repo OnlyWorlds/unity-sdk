@@ -6,6 +6,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Documented
+
+- **`OWFileAddedBy.Name` says what a reader who sees no usernames is served.** On onlyworlds.com a reader the world's
+  member list shows no usernames (anyone but the owner and the co-builders) reads "a member" for a person member's file
+  and "the owner" for the owner's own, since 2026-12-11. `Membership` and `Owner` say whose file it is; the name is for
+  showing. Parity with the TypeScript SDK's note on `OwFileAddedBy.name`. No code changed.
+- The wire test's copy of the platform's API document is refetched: the document now lists `left_out_seal` on every
+  element it serves and `may_change_character` on the account's answer, both of which this package already reads.
+
 ## [0.66.1] - 2026-12-11
 
 A patch release: no call added. `OWElement.Extensions` reads an extension key that holds `null` as the key left out,
