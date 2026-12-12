@@ -80,6 +80,12 @@ namespace OnlyWorlds.Sdk
         public bool ReadOnly => _readOnly;
         public int Count => _elements.Count;
 
+        /// <summary>
+        /// True while an <see cref="OWSync"/> sync is in flight on this cache, from before its first request to its answer
+        /// or its throw (a cancel included): a second sync asked meanwhile is refused, nothing sent. Not serialized.
+        /// </summary>
+        public bool Syncing { get; internal set; }
+
         public void Initialize(OWWorldKey key, string worldName, bool readOnly = false)
         {
             _key = key;

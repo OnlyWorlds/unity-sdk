@@ -19,8 +19,19 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   new key.", which `OWApiError.NeedsSignIn` reads true. `MintWorldKeyAsync`'s doc also says the server's other new
   rule: `keep: true` from a token that has an end is refused with a 422. Parity with the TypeScript SDK 4.252.0, its
   test vector ported.
+- **`OWWorldCache.Syncing`**: true while an `OWSync` sync is in flight on the cache, from before its first request to
+  its answer or its throw. Not serialized.
 
 ### Fixed
+
+- **A second sync on a cache already syncing is refused, nothing sent.** `OWSync.BaselineAsync` and
+  `IncrementalAsync` let two syncs run on one cache at once (a scene starts a sync, the next starts another before the
+  first has answered). The two walks interleaved on one copy, and when the first threw after the second had answered
+  (a dropped connection, a 500, a cancel), the first put the cache back as it had held it: the game read an older
+  world after a sync that reported success, until the next sync. A sync asked while another is in flight now throws
+  `InvalidOperationException` ("A sync is already in flight on the cache ... Nothing was sent."), as a read-only
+  cache already does, and leaves the first to finish. The mark is cleared on every way out, a throw and a cancel
+  included, so the next sync is accepted. The Unreal and Godot SDKs refuse the same way.
 
 - **`OWEdit.CommitAsync` no longer loses a change made while its patch is in flight.** A commit awaits the server's
   answer, and a game can change the element meanwhile (a frame later, another system). The session used to re-base

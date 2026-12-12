@@ -60,7 +60,8 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// Uses the per-type list endpoints rather than <c>/changes</c>. The tip is read first, and
         /// its <c>cursor</c> and <c>epoch</c> are stored with its <c>head</c>, so the next
-        /// incremental sync resumes exactly where the baseline sits.
+        /// incremental sync resumes exactly where the baseline sits. A cache with a sync already in flight
+        /// (<see cref="OWWorldCache.Syncing"/>) is refused with an <see cref="InvalidOperationException"/>, nothing sent.
         /// </remarks>
         public static async Task<OWSyncResult> BaselineAsync(
             OWClient client, OWWorldCache cache,
@@ -69,7 +70,22 @@ namespace OnlyWorlds.Sdk
             if (client == null) throw new ArgumentNullException(nameof(client));
             if (cache == null) throw new ArgumentNullException(nameof(cache));
             GuardWritable(cache);
+            GuardIdle(cache);
 
+            cache.Syncing = true;
+            try
+            {
+                return await BaselineWalkAsync(client, cache, onType, ct).ConfigureAwait(OWAwait.OnCaller);
+            }
+            finally
+            {
+                cache.Syncing = false;
+            }
+        }
+
+        private static async Task<OWSyncResult> BaselineWalkAsync(
+            OWClient client, OWWorldCache cache, Action<string, int> onType, CancellationToken ct)
+        {
             // Read the tip BEFORE fetching. Taking it afterwards would mean any change landing
             // during the walk is silently below the recorded cursor and never syncs again.
             var tip = await client.ChangesAsync(headOnly: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
@@ -149,6 +165,11 @@ namespace OnlyWorlds.Sdk
         /// World-meta edits do NOT appear in <c>/changes</c> and do not bump <c>change_seq</c>.
         /// Poll <c>GetWorldAsync</c> separately if meta freshness matters.
         /// </para>
+        /// <para>
+        /// One sync at a time on a cache: one asked while another is in flight on it (<see cref="OWWorldCache.Syncing"/>)
+        /// is refused with an <see cref="InvalidOperationException"/>, nothing sent. Two walks on one copy would
+        /// interleave, and the one that failed last would put back what the other had written.
+        /// </para>
         /// </remarks>
         public static async Task<OWSyncResult> IncrementalAsync(
             OWClient client, OWWorldCache cache, CancellationToken ct = default)
@@ -156,10 +177,25 @@ namespace OnlyWorlds.Sdk
             if (client == null) throw new ArgumentNullException(nameof(client));
             if (cache == null) throw new ArgumentNullException(nameof(cache));
             GuardWritable(cache);
+            GuardIdle(cache);
 
+            cache.Syncing = true;
+            try
+            {
+                return await IncrementalWalkAsync(client, cache, ct).ConfigureAwait(OWAwait.OnCaller);
+            }
+            finally
+            {
+                cache.Syncing = false;
+            }
+        }
+
+        private static async Task<OWSyncResult> IncrementalWalkAsync(
+            OWClient client, OWWorldCache cache, CancellationToken ct)
+        {
             if (cache.Cursor <= 0 && string.IsNullOrEmpty(cache.CursorToken))
             {
-                return await BaselineAsync(client, cache, ct: ct).ConfigureAwait(OWAwait.OnCaller);
+                return await BaselineWalkAsync(client, cache, null, ct).ConfigureAwait(OWAwait.OnCaller);
             }
 
             var tip = await client.ChangesAsync(headOnly: true, ct: ct).ConfigureAwait(OWAwait.OnCaller);
@@ -314,7 +350,7 @@ namespace OnlyWorlds.Sdk
             var held = Held.Of(cache);
 
             // A baseline that throws has put the cache and its cursor back itself.
-            var result = await BaselineAsync(client, cache, ct: ct).ConfigureAwait(OWAwait.OnCaller);
+            var result = await BaselineWalkAsync(client, cache, null, ct).ConfigureAwait(OWAwait.OnCaller);
 
             if (keep)
             {
@@ -393,6 +429,20 @@ namespace OnlyWorlds.Sdk
             throw new InvalidOperationException(
                 $"Cache '{cache.Key}' is marked read-only (a frozen snapshot). Syncing would "
                 + "overwrite the capture it exists to preserve.");
+        }
+
+        /// <summary>Refuses a second sync on a cache that already has one in flight, before anything is sent.</summary>
+        /// <remarks>
+        /// Two walks on one copy interleave, and the one that fails last puts back what the other had written: an older
+        /// world under a sync that reported success.
+        /// </remarks>
+        private static void GuardIdle(OWWorldCache cache)
+        {
+            if (!cache.Syncing) return;
+
+            throw new InvalidOperationException(
+                $"A sync is already in flight on the cache '{cache.Key}'; two walks would interleave on one copy. "
+                + "Nothing was sent.");
         }
 
         private static string NowIso() => DateTime.UtcNow.ToString("o");

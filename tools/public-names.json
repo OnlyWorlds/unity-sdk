@@ -2381,6 +2381,7 @@
   "OnlyWorlds.Sdk.OWWorldCache.Resolve`1": {},
   "OnlyWorlds.Sdk.OWWorldCache.SetCursor": {},
   "OnlyWorlds.Sdk.OWWorldCache.SyncedAt": {},
+  "OnlyWorlds.Sdk.OWWorldCache.Syncing": {},
   "OnlyWorlds.Sdk.OWWorldCache.Upsert": {},
   "OnlyWorlds.Sdk.OWWorldCache.WorldName": {},
   "OnlyWorlds.Sdk.OWWorldFault": {},

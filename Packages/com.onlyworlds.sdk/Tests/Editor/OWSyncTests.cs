@@ -588,5 +588,178 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             _transport.Bodies.Enqueue(GuestHead(100, 4));
             Assert.IsTrue(await OWSync.HasChangesAsync(Client(), _cache), "Head unmoved, view changed: a sync is due.");
         }
+
+        // -- One sync at a time on a cache ------------------------------------
+
+        /// <summary>
+        /// Answers from a script, and holds one request (by its index) until the test calls <see cref="Release"/>: a walk
+        /// in flight that another sync can meet.
+        /// </summary>
+        private sealed class PausedTransport : IOWTransport
+        {
+            public readonly System.Collections.Generic.List<OWRequest> Calls = new System.Collections.Generic.List<OWRequest>();
+            public readonly System.Collections.Generic.Queue<(int Status, string Body)> Answers =
+                new System.Collections.Generic.Queue<(int Status, string Body)>();
+            public int HoldAt = -1;
+            private readonly TaskCompletionSource<OWResponse> _gate = new TaskCompletionSource<OWResponse>();
+            private (int Status, string Body) _held;
+
+            public Task<OWResponse> SendAsync(OWRequest request, System.Threading.CancellationToken ct = default)
+            {
+                Calls.Add(request);
+                var a = Answers.Count > 0 ? Answers.Dequeue() : (200, "{}");
+                if (Calls.Count - 1 == HoldAt)
+                {
+                    _held = a;
+                    return _gate.Task;
+                }
+
+                return Task.FromResult(Answer(a));
+            }
+
+            public void Release() => _gate.SetResult(Answer(_held));
+
+            private static OWResponse Answer((int Status, string Body) a) => new OWResponse
+            {
+                Status = a.Status,
+                Body = a.Body,
+                Headers = new System.Collections.Generic.Dictionary<string, string>(),
+            };
+        }
+
+        private static OWClient ClientOf(IOWTransport transport) => new OWClient(new OWClientConfig
+        {
+            ApiKey = "ow_w_test",
+            ApiPin = "1234",
+            Transport = transport,
+            BaseUrl = "https://example.test/api/v2",
+        });
+
+        /// <summary>A baseline whose last list request is held, then answers 500: a first sync that fails late.</summary>
+        private static PausedTransport HeldBaseline()
+        {
+            var p = new PausedTransport { HoldAt = OWSync.ElementTypes.Length };
+            p.Answers.Enqueue((200, Head(9)));
+            for (var i = 0; i < OWSync.ElementTypes.Length - 1; i++) p.Answers.Enqueue((200, EmptyPage));
+            p.Answers.Enqueue((500, "{}"));
+            return p;
+        }
+
+        private void CacheAtFive()
+        {
+            _cache.Upsert(IdA, "character", $@"{{""id"":""{IdA}"",""name"":""Held""}}");
+            _cache.SetCursor(5, "5", null, "2026-12-12T00:00:00Z");
+        }
+
+        // A scene starts a sync and the next scene starts another on the same cache before the first has answered. The
+        // second is refused, nothing sent, and the first answers its own failure and puts the cache back. Without the
+        // refusal the second walked beside the first, answered at cursor 9, and the first's put-back then rolled the
+        // cache back to cursor 5 under a sync that had reported success.
+        [Test]
+        public async Task ASecondSync_WhileOneIsInFlight_IsRefused()
+        {
+            CacheAtFive();
+            var first = HeldBaseline();
+            var firstSync = OWSync.BaselineAsync(ClientOf(first), _cache);
+            Assert.AreEqual(OWSync.ElementTypes.Length + 1, first.Calls.Count, "the first sync's last list request is in flight");
+            Assert.IsFalse(firstSync.IsCompleted);
+            Assert.IsTrue(_cache.Syncing, "the cache says a sync is in flight");
+
+            var second = new FakeTransport();
+            second.Bodies.Enqueue(Head(9));
+            foreach (var type in OWSync.ElementTypes)
+            {
+                second.Bodies.Enqueue(type == "character"
+                    ? $@"{{""data"":[{{""id"":""{IdB}"",""name"":""New""}}],""has_more"":false}}"
+                    : EmptyPage);
+            }
+
+            System.InvalidOperationException refused = null;
+            OWSyncResult? answered = null;
+            try
+            {
+                answered = await OWSync.IncrementalAsync(ClientOf(second), _cache);
+            }
+            catch (System.InvalidOperationException e)
+            {
+                refused = e;
+            }
+
+            var third = new FakeTransport();
+            System.InvalidOperationException refusedBaseline = null;
+            try
+            {
+                await OWSync.BaselineAsync(ClientOf(third), _cache);
+            }
+            catch (System.InvalidOperationException e)
+            {
+                refusedBaseline = e;
+            }
+
+            first.Release();
+            var failed = Assert.CatchAsync<OWApiError>(async () => await firstSync, "the first sync answers its own failure");
+            Assert.AreEqual(500, failed.StatusCode);
+
+            if (answered.HasValue)
+            {
+                Assert.AreEqual(answered.Value.Cursor, _cache.Cursor, "a sync that answered ok is not rolled back under it");
+            }
+
+            Assert.IsNotNull(refused, "the second sync is refused");
+            StringAssert.Contains("already in flight", refused.Message);
+            StringAssert.EndsWith("Nothing was sent.", refused.Message);
+            Assert.AreEqual(0, second.Calls.Count, "the second sync sent nothing");
+            Assert.IsNotNull(refusedBaseline, "a baseline is refused too: a refusal leaves the first's mark");
+            Assert.AreEqual(0, third.Calls.Count);
+
+            Assert.AreEqual(1, _cache.Count, "the first's failure puts the cache back as it was");
+            Assert.AreEqual(5, _cache.Cursor);
+            Assert.AreEqual("5", _cache.CursorToken);
+            Assert.IsFalse(_cache.Syncing, "and no sync is in flight any more");
+        }
+
+        // The mark is cleared on every way out: after a walk that failed, a tip read that failed and a cancel, the next
+        // sync is accepted.
+        [Test]
+        public async Task ASync_AfterOneThatFailed_IsAccepted()
+        {
+            CacheAtFive();
+            var first = HeldBaseline();
+            var firstSync = OWSync.BaselineAsync(ClientOf(first), _cache);
+            first.Release();
+            Assert.CatchAsync<OWApiError>(async () => await firstSync, "the first sync failed");
+            Assert.IsFalse(_cache.Syncing, "a failed walk clears the mark");
+
+            var fake = new FakeTransport();
+            fake.Then(200, Head(9));
+            fake.Then(200, $@"{{""cursor"":""9:x"",""has_more"":false,""head"":9,""epoch"":null,""changes"":[{Upsert(IdB, 9, "New")}]}}");
+            await OWSync.IncrementalAsync(ClientOf(fake), _cache);
+            Assert.AreEqual(2, fake.Calls.Count, "a sync after a failed one is accepted: the tip, then the feed");
+            Assert.AreEqual(9, _cache.Cursor);
+            Assert.IsTrue(_cache.Contains(IdB));
+
+            var tipFailed = new FakeTransport();
+            tipFailed.Then(503, "{}");
+            Assert.CatchAsync<OWApiError>(async () => await OWSync.IncrementalAsync(ClientOf(tipFailed), _cache),
+                "a sync whose tip read fails");
+
+            var cancel = new System.Threading.CancellationTokenSource();
+            var cancelled = new FakeTransport();
+            cancelled.Bodies.Enqueue(Head(10));
+            for (var i = 0; i < OWSync.ElementTypes.Length; i++) cancelled.Bodies.Enqueue(EmptyPage);
+            Assert.CatchAsync<System.OperationCanceledException>(async () =>
+                await OWSync.BaselineAsync(ClientOf(cancelled), _cache, onType: (t, n) => cancel.Cancel(), ct: cancel.Token),
+                "a baseline cancelled after its first type");
+            Assert.AreEqual(9, _cache.Cursor, "the cancel put the cache back");
+            Assert.IsFalse(_cache.Syncing, "and cleared the mark");
+
+            var after = new FakeTransport();
+            after.Then(200, Head(10));
+            after.Then(200, @"{""cursor"":""10:x"",""has_more"":false,""head"":10,""epoch"":null,""changes"":[]}");
+            await OWSync.IncrementalAsync(ClientOf(after), _cache);
+            Assert.AreEqual(2, after.Calls.Count, "the next is accepted: the failures and the cancel cleared the mark");
+            Assert.AreEqual(10, _cache.Cursor);
+            Assert.IsFalse(_cache.Syncing, "a success clears it too");
+        }
     }
 }
