@@ -101,14 +101,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         private const string WorldsBody =
             @"{""data"":[{""id"":""w1"",""name"":""Ostvik"",""role"":""owner"",""public_read"":true,""keys"":["
-            + @"{""name"":""atlas"",""last4"":""abcd"",""scope"":""WRITE"",""revoked"":false},"
-            + @"{""name"":"""",""last4"":""wxyz"",""scope"":""READ"",""revoked"":true}]},"
+            + @"{""name"":""atlas"",""last4"":""abcd"",""scope"":""WRITE"",""revoked"":false,""ended"":true},"
+            + @"{""name"":"""",""last4"":""wxyz"",""scope"":""READ"",""revoked"":true,""ended"":false}]},"
             + @"{""id"":""w2"",""name"":""Brine"",""role"":""collaborator"",""public_read"":false,""keys"":[],""member_role"":""co_builder""}]}";
 
         // The TypeScript SDK's listAccountWorlds() (4.45.0): GET /account/worlds, the Bearer alone (no PIN, no write
         // header), the rows of keel's { data } in its order. Kills: the wrong verb or path, a query, the PIN or a write
-        // header sent, the rows reordered or a key misread (member_role on a collaborator's row, a key's scope or revoked),
-        // or an answer without data thrown on.
+        // header sent, the rows reordered or a key misread (member_role on a collaborator's row, a key's scope, revoked or
+        // ended, npm 4.252.0's, which is not revoked), or an answer without data thrown on.
         [Test]
         public async Task ListAccountWorlds_SendsGetAccountWorlds_TheBearerAlone_AndAnswersTheRowsInOrder()
         {
@@ -125,8 +125,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(2, worlds.Count);
             Assert.AreEqual(("w1", "Ostvik", "owner", (string)null, true), (worlds[0].Id, worlds[0].Name, worlds[0].Role, worlds[0].MemberRole, worlds[0].PublicRead));
             Assert.AreEqual(2, worlds[0].Keys.Count);
-            Assert.AreEqual(("atlas", "abcd", "WRITE", false), (worlds[0].Keys[0].Name, worlds[0].Keys[0].Last4, worlds[0].Keys[0].Scope, worlds[0].Keys[0].Revoked));
-            Assert.AreEqual(("", "wxyz", "READ", true), (worlds[0].Keys[1].Name, worlds[0].Keys[1].Last4, worlds[0].Keys[1].Scope, worlds[0].Keys[1].Revoked));
+            Assert.AreEqual(("atlas", "abcd", "WRITE", false, true), (worlds[0].Keys[0].Name, worlds[0].Keys[0].Last4, worlds[0].Keys[0].Scope, worlds[0].Keys[0].Revoked, worlds[0].Keys[0].Ended));
+            Assert.AreEqual(("", "wxyz", "READ", true, false), (worlds[0].Keys[1].Name, worlds[0].Keys[1].Last4, worlds[0].Keys[1].Scope, worlds[0].Keys[1].Revoked, worlds[0].Keys[1].Ended));
             Assert.AreEqual(("w2", "collaborator", "co_builder", false), (worlds[1].Id, worlds[1].Role, worlds[1].MemberRole, worlds[1].PublicRead));
             CollectionAssert.IsEmpty(worlds[1].Keys);
 
@@ -181,7 +181,57 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsNull(minted.LastUsedAt);
             Assert.IsFalse(minted.Revoked);
             Assert.IsFalse(minted.Kept);
+            Assert.IsFalse(minted.Bound, "absent from the answer: false");
+            Assert.IsFalse(minted.Ended, "absent from the answer: false");
             Assert.AreEqual("ada", (string)minted.Member["username"]);
+        }
+
+        // The TypeScript SDK's mintWorldKey({ bound }) (4.252.0, af04332; its test v2-client.test.mjs, "mintWorldKey: bound
+        // is sent as given..."): bound is sent as given, true or false, and left out of the body when not given; with keep
+        // both go to the server, which owns the rule that refuses them together (422). The answer's bound and ended are
+        // read. npm's two refusals before sending (a bound that is not a boolean, an unknown option) have no C# form: a
+        // bool? holds no other value, and an unknown named argument does not compile. Kills: bound dropped, sent when not
+        // given, sent under another key or as a string, refused with keep on the client's side, or the answer's bound or
+        // ended unmapped.
+        [Test]
+        public async Task MintWorldKey_Bound_IsSentAsGiven_LeftOutWhenNotGiven_AndWithKeepGoesToTheServer()
+        {
+            var answer = @"{""id"":""k3"",""name"":"""",""last4"":""yyyy"",""scope"":""WRITE"",""last_used_at"":null,"
+                + @"""revoked"":false,""key"":""ow_w_full"",""bound"":true,""ended"":false}";
+            var t = new FakeTransport { Status = 201, ResponseBody = answer };
+            var c = Make(t);
+
+            var minted = await c.MintWorldKeyAsync("w1", scope: "write", bound: true);
+            Assert.AreEqual(@"{""scope"":""write"",""bound"":true}", t.Calls[0].Body);
+            Assert.AreEqual(("k3", "ow_w_full", true, false), (minted.Id, minted.Key, minted.Bound, minted.Ended));
+
+            await c.MintWorldKeyAsync("w1", bound: false);
+            Assert.AreEqual(@"{""bound"":false}", t.Calls[1].Body);
+
+            await c.MintWorldKeyAsync("w1", scope: "read", name: "k");
+            Assert.IsFalse(JObject.Parse(t.Calls[2].Body).ContainsKey("bound"), "no bound in the body when not given");
+
+            // The server owns the rule that refuses bound with keep: the client sends both as given.
+            await c.MintWorldKeyAsync("w1", keep: true, bound: true);
+            Assert.AreEqual(@"{""keep"":true,""bound"":true}", t.Calls[3].Body);
+
+            Assert.AreEqual(4, t.Calls.Count);
+        }
+
+        // An ended key answers its row with ended true (npm 4.252.0's OwMintedKey.ended), revoked keeping its own meaning.
+        // Kills: ended read from revoked, or unmapped.
+        [Test]
+        public async Task MintWorldKey_TheAnswersEnded_IsReadApartFromRevoked()
+        {
+            var t = new FakeTransport
+            {
+                Status = 201,
+                ResponseBody = MintedBody.Replace(@"""kept"":false", @"""kept"":false,""bound"":false,""ended"":true"),
+            };
+            var minted = await Make(t).MintWorldKeyAsync("w1");
+            Assert.IsTrue(minted.Ended);
+            Assert.IsFalse(minted.Revoked);
+            Assert.IsFalse(minted.Bound);
         }
 
         // Kills: a 409 pin_required read as anything but IsPinRequired, or the error's message carrying a key.
@@ -339,8 +389,24 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsNull(row.LastUsedAt);
             Assert.IsFalse(row.Revoked);
             Assert.IsTrue(row.Kept);
+            Assert.IsFalse(row.Bound, "absent from the row: false");
+            Assert.IsFalse(row.Ended, "absent from the row: false");
             Assert.IsNull(row.Member, "an owner key has no member");
             Assert.IsNotInstanceOf<OWMintedKey>(row, "the row never carries the key");
+        }
+
+        // The made key's row carries bound and ended (npm 4.252.0's OwWorldKeyRow), each read as served. Kills: either
+        // unmapped, or one read into the other.
+        [Test]
+        public async Task MadeWorldKey_TheRowsBoundAndEnded_AreReadAsServed()
+        {
+            var t = new FakeTransport { ResponseBody = MadeRow.Replace(@"""kept"":true", @"""kept"":false,""bound"":true,""ended"":false") };
+            var row = await Make(t).MadeWorldKeyAsync("w1", "k");
+            Assert.AreEqual((true, false, false), (row.Bound, row.Ended, row.Kept));
+
+            t.ResponseBody = MadeRow.Replace(@"""kept"":true", @"""kept"":false,""bound"":false,""ended"":true");
+            row = await Make(t).MadeWorldKeyAsync("w1", "k");
+            Assert.AreEqual((false, true, false), (row.Bound, row.Ended, row.Revoked));
         }
 
         // Kills: a revoked key read as none made, or its revoked flag lost.

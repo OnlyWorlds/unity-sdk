@@ -6,10 +6,25 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`MintWorldKeyAsync(worldId, bound: true)`: a key bound to the token that minted it.** Such a key is never passed
+  to the tool's newest token, and revoking its own token revokes it. Sent only when given, true or false. The server
+  refuses `bound` together with `keep` (422), and for a token that keeps its keys; the client sends both as given and
+  leaves both rules to it. The new parameter comes last, so a call that passes the others by position keeps working.
+- **`Bound` and `Ended` on a world key's row** (`OWWorldKeyRow`, so `OWMintedKey` too), and **`Ended` on the keys of
+  an account world's row** (`OWAccountWorldKey`, read by `ListAccountWorldsAsync` and `CreateAccountWorldAsync`).
+  `Ended` is true for a key that is not kept and whose sign-in token has reached its end; `Revoked` keeps its own
+  meaning. A request with such a key answers 401 `key_revoked`, "This key ended with its sign-in. Sign in again for a
+  new key.", which `OWApiError.NeedsSignIn` reads true. `MintWorldKeyAsync`'s doc also says the server's other new
+  rule: `keep: true` from a token that has an end is refused with a 422. Parity with the TypeScript SDK 4.252.0, its
+  test vector ported.
+
 ### Documented
 
 - The wire test's copy of the platform's API document is refetched: a world key's mint now takes `bound`, its answer
-  and the made key's row carry `bound` and `ended`, and the key on a created world's row carries `ended`.
+  and the made key's row carry `bound` and `ended`, and the key on a created world's row carries `ended`. The wire
+  test now holds `MintWorldKeyAsync`'s body and the made key's row (`OWWorldKeyRow`) to them.
 
 ## [0.67.0] - 2026-12-12
 

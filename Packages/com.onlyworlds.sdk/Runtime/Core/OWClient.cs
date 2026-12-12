@@ -1886,7 +1886,17 @@ namespace OnlyWorlds.Sdk
         /// True keeps the key across a sign-out: no revoke of the token that minted it takes it, while disconnecting the
         /// tool, or a replay of the sign-in code that gave the token, still does (a tool that stores the key on the
         /// device passes it). Null or false: revoking the token revokes the key, unless the tool holds another live
-        /// token. The answer says <see cref="OWMintedKey.Kept"/>.
+        /// token. The answer says <see cref="OWMintedKey.Kept"/>. A token that has an end
+        /// (<see cref="OWAccountToken.ExpiresAt"/>) is refused <c>keep: true</c> with a 422. A key that is not kept ends
+        /// with its token: once the token reaches its end, the key's row says <see cref="OWWorldKeyRow.Ended"/> and a
+        /// request with the key answers 401 <c>key_revoked</c>, "This key ended with its sign-in. Sign in again for a new
+        /// key."
+        /// </param>
+        /// <param name="bound">
+        /// True binds the key to the token that minted it: it is never passed to the tool's newest token, and revoking
+        /// its own token revokes it. The answer says <see cref="OWWorldKeyRow.Bound"/>. Null: not sent. The server refuses
+        /// <c>bound</c> together with <paramref name="keep"/> (422), and for a token that keeps its keys; the client
+        /// sends both as given and leaves both rules to it.
         /// </param>
         /// <param name="idempotencyKey">
         /// Sent as <c>Idempotency-Key</c>, which the server remembers on the key's row and never replays: a second mint with the
@@ -1906,7 +1916,7 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// <para>
         /// Each option is sent only when given, as given, under the server's own key (<c>scope</c>, <c>name</c>,
-        /// <c>keep</c>); with none given no body is sent, which the API document makes optional, all of it, and mints with
+        /// <c>keep</c>, <c>bound</c>); with none given no body is sent, which the API document makes optional, all of it, and mints with
         /// its defaults: a write key, with no name, not kept (the TypeScript SDK sends <c>{}</c> there, the same mint).
         /// The name is checked as the server checks it, trimmed of what Python's <c>str.strip()</c> trims and counted in code
         /// points, so no name the server takes is refused here; the server trims the name it stores.
@@ -1921,12 +1931,13 @@ namespace OnlyWorlds.Sdk
         /// a network error, a timeout or a cancel, ask <see cref="MadeWorldKeyAsync"/> and revoke the id it names
         /// (<see cref="RevokeWorldKeyAsync"/>), then mint again with a new idempotency key. Believe its "none made" only a
         /// couple of minutes after the send, since a cancel stops the wait, not the server's work. Mirrors the TypeScript SDK's
-        /// <c>mintWorldKey</c> (4.45.0; without <c>X-OW-Agent</c> from 4.120.0; <c>idempotencyKey</c> from 4.134.0).
+        /// <c>mintWorldKey</c> (4.45.0; without <c>X-OW-Agent</c> from 4.120.0; <c>idempotencyKey</c> from 4.134.0;
+        /// <c>bound</c> from 4.252.0).
         /// </para>
         /// </remarks>
         public Task<OWMintedKey> MintWorldKeyAsync(
             string worldId, CancellationToken ct = default, string scope = null, string name = null, bool? keep = null,
-            string idempotencyKey = null)
+            string idempotencyKey = null, bool? bound = null)
         {
             RequireAccountToken(nameof(MintWorldKeyAsync));
             if (idempotencyKey != null && idempotencyKey.Length == 0)
@@ -1955,6 +1966,7 @@ namespace OnlyWorlds.Sdk
             if (!string.IsNullOrEmpty(scope)) body["scope"] = scope;
             if (!string.IsNullOrEmpty(name)) body["name"] = name;
             if (keep.HasValue) body["keep"] = keep.Value;
+            if (bound.HasValue) body["bound"] = bound.Value;
 
             return RequestAsync<OWMintedKey>("POST", $"/account/worlds/{Seg("worldId", worldId)}/keys",
                 body: body.Count > 0 ? body : null, idempotencyKey: idempotencyKey, ct: ct);

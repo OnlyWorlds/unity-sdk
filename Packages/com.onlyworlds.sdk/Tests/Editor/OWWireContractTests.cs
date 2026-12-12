@@ -336,6 +336,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             t.ResponseBody = "{}";
             // The key mint with every option, so each body key is checked.
             await account.MintWorldKeyAsync("w1", scope: "read", name: "laptop", keep: true);
+            // bound alone, as the server takes it (it refuses bound with keep), so its body key is checked too.
+            await account.MintWorldKeyAsync("w1", bound: true);
             await account.RevokeWorldKeyAsync("w1", "k1");
             await account.AcceptJoinAsync("ow_j_x");
             // An invite link with every option at once (no real link takes all of them), so each body key is checked.
@@ -751,6 +753,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [TestCase(typeof(OWReviewed), "/api/v2/character/{id}/review", "POST")]
         [TestCase(typeof(OWAccountWorldCreated), "/api/v2/account/worlds", "POST")]
         [TestCase(typeof(OWMintedKey), "/api/v2/account/worlds/{world_id}/keys", "POST")]
+        [TestCase(typeof(OWWorldKeyRow), "/api/v2/account/worlds/{world_id}/keys/made", "GET")]
         [TestCase(typeof(OWJoinedMembership), "/api/v2/account/join", "POST")]
         [TestCase(typeof(OWWorldLinkCreated), "/api/v2/account/worlds/{world_id}/links", "POST")]
         [TestCase(typeof(OWSeatCreated), "/api/v2/account/worlds/{world_id}/seats", "POST")]
@@ -839,23 +842,25 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [Test]
         public void TheAccountsWorldsAndTheKeyMint_AreTheRowsKeelDocuments()
         {
-            // keel documents these since a5158cb (PR 385): the mint's body (scope, name, keep, none required), its 201 row
-            // with the full key, and GET /account/worlds' rows. MintWorldKeyAsync sends exactly the body's three keys, and
-            // OWMintedKey reads every key of the 201 (member as served), so a key keel adds there fails here.
+            // keel documents these since a5158cb (PR 385): the mint's body (scope, name, keep, and bound since the document
+            // of 2026-12-12; none required), its 201 row with the full key, and GET /account/worlds' rows.
+            // MintWorldKeyAsync sends exactly the body's four keys, and OWMintedKey reads every key of the 201 (member as
+            // served, bound and ended among them), so a key keel adds there fails here.
             var mint = (JObject)Wire["paths"]["/api/v2/account/worlds/{world_id}/keys"]["POST"];
-            CollectionAssert.AreEquivalent(new[] { "scope", "name", "keep" }, mint["body"].Values<string>());
+            CollectionAssert.AreEquivalent(new[] { "scope", "name", "keep", "bound" }, mint["body"].Values<string>());
             CollectionAssert.AreEquivalent(
                 mint["response"].Values<string>().Where(k => !k.Contains('.')),
                 MappedKeys(typeof(OWMintedKey), false));
 
             // The fixture lists a list row's keys one level down, so a world's keys stop at data[].keys: keel's document
-            // names theirs (name, last4, scope READ or WRITE, revoked, all required; read off it by hand 2026-10-31), which
-            // OWAccountWorldKey maps. When the fixture reaches them, this fails: check OWAccountWorldKey against it then.
+            // names theirs (name, last4, scope READ or WRITE, revoked, all required; read off it by hand 2026-10-31; ended
+            // since 2026-12-12, which the created world's row below lists), which OWAccountWorldKey maps. When the fixture
+            // reaches them, this fails: check OWAccountWorldKey against it then.
             var worlds = Wire["paths"]["/api/v2/account/worlds"]["GET"]["response"].Values<string>().ToList();
             Assert.That(worlds, Does.Contain("data[].keys").And.Not.Contains("data[].keys[].name"),
                 "the fixture names a world's keys' keys now: check OWAccountWorldKey against them");
             CollectionAssert.AreEquivalent(
-                new[] { "name", "last4", "scope", "revoked" }, MappedKeys(typeof(OWAccountWorldKey)));
+                new[] { "name", "last4", "scope", "revoked", "ended" }, MappedKeys(typeof(OWAccountWorldKey)));
 
             // The created world's row is the listed row's, plus its key (keel's AccountWorldCreated).
             var created = Wire["paths"]["/api/v2/account/worlds"]["POST"]["response"].Values<string>().ToList();
@@ -1221,7 +1226,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             // An empty recording would pass the checks above with nothing checked.
             var calls = await RecordEveryCall();
-            Assert.AreEqual(102, calls.Count);
+            Assert.AreEqual(103, calls.Count);
+
+            // The key mint with bound, so the body check above judged the key.
+            Assert.That(calls.Any(c => c.Method == "POST" && new Uri(c.Url).AbsolutePath.EndsWith("/keys")
+                && c.Body != null && JObject.Parse(c.Body)["bound"]?.Type == JTokenType.Boolean),
+                "a key mint with bound is recorded");
 
             // The kept place: a walk from it (since=kept) and the move, so the checks above judged both.
             Assert.That(calls.Any(c => c.Method == "GET" && new Uri(c.Url).AbsolutePath.EndsWith("/api/v2/changes/")

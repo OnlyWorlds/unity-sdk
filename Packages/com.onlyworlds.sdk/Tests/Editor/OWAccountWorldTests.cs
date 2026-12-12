@@ -24,7 +24,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         private static readonly JObject Created = new JObject
         {
             ["id"] = "018f0000-0000-7000-8000-0000000000f1", ["name"] = "Ostvik", ["role"] = "owner", ["public_read"] = false,
-            ["keys"] = new JArray(new JObject { ["name"] = "atlas · windows", ["last4"] = "abcd", ["scope"] = "WRITE", ["revoked"] = false }),
+            ["keys"] = new JArray(new JObject { ["name"] = "atlas · windows", ["last4"] = "abcd", ["scope"] = "WRITE", ["revoked"] = false, ["ended"] = true }),
             ["key"] = "ow_w_fullwritekeyabcd",
         };
 
@@ -65,6 +65,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("abcd", made.Keys[0].Last4);
             Assert.AreEqual("WRITE", made.Keys[0].Scope);
             Assert.IsFalse(made.Keys[0].Revoked);
+            Assert.IsTrue(made.Keys[0].Ended, "npm 4.252.0's ended on the created world's key, apart from revoked");
         }
 
         [Test]
@@ -234,7 +235,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // As sets: GetFields promises no order, and the claim is which keys each class maps, not where they sit.
             CollectionAssert.AreEquivalent(new[] { "name", "pin", "key_name", "source", "producer" }, Mapped(typeof(OWAccountWorldCreate)));
             CollectionAssert.AreEquivalent(new[] { "id", "name", "role", "public_read", "keys", "key" }, Mapped(typeof(OWAccountWorldCreated)));
-            CollectionAssert.AreEquivalent(new[] { "name", "last4", "scope", "revoked" }, Mapped(typeof(OWAccountWorldKey)));
+            CollectionAssert.AreEquivalent(new[] { "name", "last4", "scope", "revoked", "ended" }, Mapped(typeof(OWAccountWorldKey)));
 
             var method = typeof(OWClient).GetMethod(nameof(OWClient.CreateAccountWorldAsync));
             Assert.AreEqual(typeof(Task<OWAccountWorldCreated>), method.ReturnType);

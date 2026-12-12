@@ -186,6 +186,21 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         [JsonProperty("kept")]
         public bool Kept;
+
+        /// <summary>
+        /// True when the key was minted bound to the token that minted it (<see cref="OWClient.MintWorldKeyAsync"/>'s
+        /// <c>bound</c>): it is never passed to the tool's newest token, and revoking its own token revokes it.
+        /// </summary>
+        [JsonProperty("bound")]
+        public bool Bound;
+
+        /// <summary>
+        /// True for a key that is not kept and whose sign-in token has reached its end: from then on it answers 401
+        /// <c>key_revoked</c>, "This key ended with its sign-in. Sign in again for a new key." <see cref="Revoked"/> keeps
+        /// its own meaning.
+        /// </summary>
+        [JsonProperty("ended")]
+        public bool Ended;
     }
 
     /// <summary>A world's key as the account's world list shows it (the server's <c>AccountWorldKey</c>): never the key itself.</summary>
@@ -206,6 +221,13 @@ namespace OnlyWorlds.Sdk
 
         [JsonProperty("revoked")]
         public bool Revoked;
+
+        /// <summary>
+        /// True for a key that is not kept and whose sign-in token has reached its end (it answers 401 <c>key_revoked</c>);
+        /// <see cref="Revoked"/> keeps its own meaning.
+        /// </summary>
+        [JsonProperty("ended")]
+        public bool Ended;
     }
 
     /// <summary>
