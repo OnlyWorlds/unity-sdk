@@ -58,7 +58,9 @@ namespace OnlyWorlds.Sdk
         /// A signed-in token is over: 401 <c>key_revoked</c> (expired or revoked, which the server tells apart to no one)
         /// or 401 <c>invalid_credentials</c> (a token it no longer knows). Offer the sign-in again
         /// (<see cref="OWClient.SignInForGameAsync"/>); keep what was already read. Narrower than <see cref="IsAuthError"/>,
-        /// which also takes <c>world_gone</c>, a world gone, which a new sign-in does not mend.
+        /// which also takes <c>world_gone</c>, a world gone, which a new sign-in does not mend. A world key that ended with
+        /// its sign-in (not kept, its token past its end, <see cref="OWWorldKeyRow.Ended"/>) answers the same 401
+        /// <c>key_revoked</c>, "This key ended with its sign-in. Sign in again for a new key.", and reads true here too.
         /// </summary>
         public bool NeedsSignIn => StatusCode == 401 && Code == "key_revoked" || StatusCode == 401 && Code == "invalid_credentials";
 
