@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Documented
+
+- The wire test's copy of the platform's API document is refetched: a world key's mint now takes `bound`, its answer
+  and the made key's row carry `bound` and `ended`, and the key on a created world's row carries `ended`.
+
 ## [0.67.0] - 2026-12-12
 
 A minor release because it adds public API (below): the server can keep a key's place in the change feed,
