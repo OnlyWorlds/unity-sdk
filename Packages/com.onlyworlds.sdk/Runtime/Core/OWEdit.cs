@@ -69,9 +69,11 @@ namespace OnlyWorlds.Sdk
         /// Server-owned fields are stripped by the client on the way out regardless; they are
         /// excluded here too so the diff reports what a caller can actually act on.
         /// </remarks>
-        public JObject BuildPatch()
+        public JObject BuildPatch() => PatchOf(Snapshot(_element));
+
+        // The patch from a snapshot of the element against the baseline.
+        private JObject PatchOf(JObject current)
         {
-            var current = Snapshot(_element);
             var patch = new JObject();
             var slug = OWElementTypes.SlugFor(_element.GetType());
 
@@ -119,9 +121,18 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <returns>The server's updated element, or the unchanged element if nothing differed.</returns>
         /// <remarks>
+        /// <para>
+        /// Once the PATCH lands, the new baseline is the element as it was when the patch was built
+        /// (what was sent, the read's seal as it was read), never as it is when the answer arrives: a
+        /// field changed while the patch is in flight still differs from the baseline and goes in the
+        /// next commit. A commit that throws (a failure, or a patch that became a proposal) keeps the
+        /// old baseline, so every edit stays pending.
+        /// </para>
+        /// <para>
         /// Sends nothing when there is nothing to send. A no-op PATCH still bumps
         /// <c>updated_at</c> server-side, which turns an accidental save into a false edit in
         /// everyone else's change feed.
+        /// </para>
         /// </remarks>
         public async Task<T> CommitAsync(OWClient client, string type, CancellationToken ct = default)
         {
@@ -135,23 +146,25 @@ namespace OnlyWorlds.Sdk
                     "This element has no id, so there is nothing to PATCH. Create it first.");
             }
 
-            var patch = BuildPatch();
+            var sent = Snapshot(_element);
+            var patch = PatchOf(sent);
             if (patch.Count == 0) return _element;
 
             var updated = await client.PatchAsync<T>(type, id, patch, ct).ConfigureAwait(OWAwait.OnCaller);
 
-            Rebase();
+            BaselineFrom(sent);
             return updated;
         }
 
         /// <summary>
         /// Treats the current state as the new baseline, discarding pending changes.
         /// </summary>
-        public void Rebase()
+        public void Rebase() => BaselineFrom(Snapshot(_element));
+
+        private void BaselineFrom(JObject snapshot)
         {
-            var current = Snapshot(_element);
             _baseline.RemoveAll();
-            foreach (var property in current.Properties()) _baseline[property.Name] = property.Value;
+            foreach (var property in snapshot.Properties()) _baseline[property.Name] = property.Value;
         }
 
         /// <summary>Names of the fields that would be sent. Useful for logging and confirmations.</summary>
