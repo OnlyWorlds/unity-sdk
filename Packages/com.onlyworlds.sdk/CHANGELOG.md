@@ -6,6 +6,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-12
+
+A minor release because it adds public API (below): the server can keep a key's place in the change feed,
+read with `ChangesAsync(OWKept.Place)` and moved with `KeepMyPlaceAsync`, and a tools list row may name the only
+worlds its links open (`OWToolOpen.Worlds`). It also follows the standard to serial 159, refetches the API document
+the wire test holds the client to, and says what `OWFileAddedBy.Name` holds for a reader who sees no usernames.
+
 ### Added
 
 - **The kept place: the server can keep a key's place in the change feed**, for a session that keeps nothing itself
