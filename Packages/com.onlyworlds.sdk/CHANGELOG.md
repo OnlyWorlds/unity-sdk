@@ -20,6 +20,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   rule: `keep: true` from a token that has an end is refused with a 422. Parity with the TypeScript SDK 4.252.0, its
   test vector ported.
 
+### Fixed
+
+- **`OWEdit.CommitAsync` no longer loses a change made while its patch is in flight.** A commit awaits the server's
+  answer, and a game can change the element meanwhile (a frame later, another system). The session used to re-base
+  on the element as it was when the answer arrived, so that change counted as already saved and was never sent. It
+  now re-bases on the element as it was when the patch was built, what was sent, so the change is still pending and
+  goes in the next commit. The read's `left_out_seal` is kept as it was read. A commit that throws still leaves every
+  edit pending.
+
 ### Documented
 
 - The wire test's copy of the platform's API document is refetched: a world key's mint now takes `bound`, its answer

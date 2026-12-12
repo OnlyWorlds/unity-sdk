@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -259,6 +261,65 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             character.Name = "Second";
             Assert.IsTrue(edit.HasChanges);
             CollectionAssert.AreEquivalent(new[] { "name" }, edit.ChangedFields().ToList());
+        }
+
+        /// <summary>A transport whose one answer waits until the test releases it: a patch in flight.</summary>
+        private sealed class HeldTransport : IOWTransport
+        {
+            public readonly List<OWRequest> Calls = new List<OWRequest>();
+            private readonly TaskCompletionSource<OWResponse> _gate = new TaskCompletionSource<OWResponse>();
+
+            public Task<OWResponse> SendAsync(OWRequest request, CancellationToken ct = default)
+            {
+                Calls.Add(request);
+                return _gate.Task;
+            }
+
+            public void Release(string body) => _gate.SetResult(new OWResponse
+            {
+                Status = 200,
+                Body = body,
+                Headers = new Dictionary<string, string>(),
+            });
+        }
+
+        // A game can change the element while its patch is in flight (a frame later, another system): the session
+        // starts again from the element as it was sent, never as it is when the answer comes, so that change is still
+        // to send. The read's seal rode the patch and is kept as it was read. Kills: a re-base at answer time.
+        [Test]
+        public async Task Commit_KeepsAChangeMadeWhileThePatchIsInFlight()
+        {
+            const string seal = "AAECAwQFBgcICQoLDA0ODw";
+            var held = new HeldTransport();
+            var client = new OWClient(new OWClientConfig
+            {
+                ApiKey = "ow_w_test",
+                ApiPin = "1234",
+                Transport = held,
+                BaseUrl = "https://example.test/api/v2",
+            });
+            var character = OWJson.Deserialize<OWCharacter>(CharacterJson.Replace(
+                @"""x_atlas_pinned"": true", @"""x_atlas_pinned"": true, ""left_out_seal"": """ + seal + @""""));
+            var edit = OWEdit.Begin(character);
+            character.Name = "First";
+
+            var commit = edit.CommitAsync(client, "character");
+            Assert.AreEqual(1, held.Calls.Count, "the patch is in flight");
+            Assert.IsFalse(commit.IsCompleted, "not answered yet");
+            CollectionAssert.AreEqual(new[] { "name" }, edit.ChangedFields().ToList(), "pending until the patch lands");
+
+            character.Height = 190;
+            held.Release(CharacterJson);
+            await commit;
+
+            var sent = JObject.Parse(held.Calls[0].Body);
+            Assert.AreEqual(2, sent.Count, "what was sent: the name and the seal");
+            Assert.AreEqual("First", (string)sent["name"]);
+            Assert.AreEqual(seal, (string)sent["left_out_seal"]);
+            CollectionAssert.AreEqual(new[] { "height" }, edit.ChangedFields().ToList(),
+                "the name landed; the height, set while it was in flight, is still to send");
+            Assert.AreEqual(seal, (string)edit.BuildPatch()["left_out_seal"],
+                "and the read's seal rides that next patch, as it was read");
         }
 
         [Test]
