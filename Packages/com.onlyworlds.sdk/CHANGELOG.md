@@ -6,6 +6,16 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`OWToolOpen.Worlds`: a tools list row may name the only worlds its links open.** The tools list's new optional key
+  `open.worlds` is a non-empty list of distinct world ids in lower case, for a tool that carries a few worlds of its
+  own. `OWOpeners.For` offers such a row only on a listed world and on an element of one, for a member and on a public
+  page alike, and leaves it out elsewhere; the address's world is read in either case. Left out or `null`, a row opens
+  any world, as before. A `worlds` that is not `null` or such a list is refused as a row that is not one.
+  `OWTool.FromJson` reads the key, and a new `OWToolOpen` constructor takes it. Parity with the TypeScript SDK 4.250.0:
+  the shared Open with fixture holds 14 new cases, the same bytes as the TypeScript and Python packages' copies.
+
 ### Documented
 
 - **`OWFileAddedBy.Name` says what a reader who sees no usernames is served.** On onlyworlds.com a reader the world's

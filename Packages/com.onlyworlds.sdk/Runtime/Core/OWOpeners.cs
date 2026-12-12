@@ -47,6 +47,16 @@ namespace OnlyWorlds.Sdk
         /// <param name="opensPublic">The links open a public world with nothing signed in (<see cref="OpensPublic"/>); only beside <see cref="Account"/>.</param>
         public OWToolOpen(string world, string element, string needs, IReadOnlyList<string> elementSkips, IReadOnlyList<string> elementTypes,
             bool opensPublic)
+            : this(world, element, needs, elementSkips, elementTypes, opensPublic, null)
+        {
+        }
+
+        /// <param name="elementSkips">What the element door does not open (<see cref="OWOpeners.ElementMarks"/>' words); null for none.</param>
+        /// <param name="elementTypes">The element types the element door opens (<see cref="OWElementTypes.Slugs"/>' words); null for every type.</param>
+        /// <param name="opensPublic">The links open a public world with nothing signed in (<see cref="OpensPublic"/>); only beside <see cref="Account"/>.</param>
+        /// <param name="worlds">The only worlds the links open, as world ids in lower case (<see cref="Worlds"/>); null for any world.</param>
+        public OWToolOpen(string world, string element, string needs, IReadOnlyList<string> elementSkips, IReadOnlyList<string> elementTypes,
+            bool opensPublic, IReadOnlyList<string> worlds)
         {
             World = world;
             Element = element;
@@ -54,6 +64,7 @@ namespace OnlyWorlds.Sdk
             ElementSkips = elementSkips == null ? NoSkips : Array.AsReadOnly(new List<string>(elementSkips).ToArray());
             ElementTypes = elementTypes == null ? null : Array.AsReadOnly(new List<string>(elementTypes).ToArray());
             OpensPublic = opensPublic;
+            Worlds = worlds == null ? null : Array.AsReadOnly(new List<string>(worlds).ToArray());
         }
 
         /// <summary>The link that opens a world, holding <c>{world}</c> (the world's id); null without one.</summary>
@@ -97,6 +108,14 @@ namespace OnlyWorlds.Sdk
         /// False when absent, and on a list older than the key. True beside any other <see cref="Needs"/> is refused there.
         /// </summary>
         public bool OpensPublic { get; }
+
+        /// <summary>
+        /// The only worlds the links open, as world ids (UUIDs in lower case, as keel serves them), for a tool that carries
+        /// a few worlds of its own: a menu offers the row only on those worlds and on their elements, for a member and on a
+        /// public page alike. Null when it opens any world, and on a list older than the key. An empty list, a repeat, or
+        /// anything but a lower-case world id in it is refused there.
+        /// </summary>
+        public IReadOnlyList<string> Worlds { get; }
     }
 
     /// <summary>The keys of one tools list row that <see cref="OWOpeners"/> reads; the list's other keys are not kept.</summary>
@@ -138,7 +157,8 @@ namespace OnlyWorlds.Sdk
         /// ignored; a kept key of the wrong JSON type is refused.
         /// </summary>
         /// <exception cref="ArgumentException">Not a tools row: an id or name that is not a string, an open that is not an
-        /// object or null, a template or needs that is not a string or null, an opens_public that is not true or false.</exception>
+        /// object or null, a template or needs that is not a string or null, an opens_public that is not true or false, an
+        /// element_skips, element_types or worlds that is not null or a list of strings.</exception>
         public static OWTool FromJson(JObject row)
         {
             if (row == null) throw new ArgumentNullException(nameof(row), "OWTool.FromJson: a tools row is an object");
@@ -155,7 +175,8 @@ namespace OnlyWorlds.Sdk
                 open = new OWToolOpen(Text(door, "world", rid, "open."), Text(door, "element", rid, "open."), Text(door, "needs", rid, "open."),
                     Words(door, "element_skips", rid, string.Join(", ", OWOpeners.ElementMarks)),
                     Words(door, "element_types", rid, string.Join(", ", OWElementTypes.Slugs)),
-                    Flag(door, "opens_public", rid, "open."));
+                    Flag(door, "opens_public", rid, "open."),
+                    Words(door, "worlds", rid, "world ids (UUIDs in lower case)"));
             }
 
             return new OWTool(rid, (string)name, Text(row, "url", rid, ""), Text(row, "client", rid, ""), Text(row, "rung", rid, ""), open);
@@ -409,7 +430,9 @@ namespace OnlyWorlds.Sdk
     /// open it. A world door alone opens the world, so it stays. On an element's menu, a row whose
     /// <see cref="OWToolOpen.ElementTypes"/> is a list that does not hold the address's type word is not there either,
     /// world door or not: the tool opens other kinds of element (read from the address, so no element body is needed; a
-    /// world's menu reads no element types). For the <c>public</c> audience (the signed-out reader)
+    /// world's menu reads no element types). A row whose <see cref="OWToolOpen.Worlds"/> is a list that does not hold the
+    /// address's world (read in lowercase) is not there, on a world's menu or an element's: the tool opens only the worlds
+    /// it lists. For the <c>public</c> audience (the signed-out reader)
     /// a row whose <c>needs</c> is <c>device</c> is not there, since a visitor's device holds no world of this one's, and
     /// a row whose <c>needs</c> is <c>account</c> is there and says it needs one, unless its
     /// <see cref="OWToolOpen.OpensPublic"/> is true: its links open a public world with nothing signed in, so on a public
@@ -437,7 +460,8 @@ namespace OnlyWorlds.Sdk
     /// element given for a world's menu or naming another element than the address, a tools row that is not one (a
     /// <c>needs</c>, an <c>element_skips</c> or an <c>element_types</c> word outside the list's format, an empty or repeating
     /// <c>element_types</c>, skips or types on a row with no element door, or <c>opens_public</c> true beside a
-    /// <c>needs</c> other than <c>account</c>, included, and a link that opens no app: an
+    /// <c>needs</c> other than <c>account</c>, or a <c>worlds</c> that is not null or a non-empty list of distinct world ids
+    /// in lower case, included, and a link that opens no app: an
     /// <c>open.world</c> or <c>open.element</c> that does not begin with its scheme, or whose scheme is
     /// <c>javascript</c>, <c>data</c>, <c>vbscript</c>, <c>file</c>, <c>blob</c> or <c>about</c>, in any case, on any
     /// row and either kind of menu). <see cref="OWAddressException"/>
@@ -464,6 +488,9 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>A web address: its scheme is http or https. Read from the row's filled href.</summary>
         private static readonly Regex Web = new Regex(@"^https?:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>A world's id as keel serves it, in <see cref="OWToolOpen.Worlds"/>: a UUID in lower case (<c>\z</c>: no trailing newline).</summary>
+        private static readonly Regex WorldId = new Regex(@"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z", RegexOptions.CultureInvariant);
 
         /// <summary>A link's scheme: the letters before its first colon, at its very start.</summary>
         private static readonly Regex Scheme = new Regex(@"^([A-Za-z][A-Za-z0-9+.-]*):", RegexOptions.CultureInvariant);
@@ -584,6 +611,19 @@ namespace OnlyWorlds.Sdk
             return true;
         }
 
+        /// <summary>A non-empty list of distinct world ids, each a UUID in lower case (Ordinal).</summary>
+        private static bool AreWorldIds(IReadOnlyList<string> worlds)
+        {
+            if (worlds.Count == 0) return false;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var w in worlds)
+            {
+                if (w == null || !WorldId.IsMatch(w) || !seen.Add(w)) return false;
+            }
+
+            return true;
+        }
+
         private static IEnumerable<string> WordsAsWritten(IReadOnlyList<string> words)
         {
             foreach (var w in words) yield return w == null ? "null" : "\"" + w + "\"";
@@ -664,7 +704,13 @@ namespace OnlyWorlds.Sdk
                     Fail($"tool {r.Id}: open.element_types is null or a non-empty list of distinct type words ({string.Join(", ", OWElementTypes.Slugs)}); got [{string.Join(", ", WordsAsWritten(types))}]", nameof(tools));
                 if (open.Element == null && types != null)
                     Fail($"tool {r.Id}: open.element_types names what an element door opens, and the row has none", nameof(tools));
+                var worlds = open.Worlds;
+                if (worlds != null && !AreWorldIds(worlds))
+                    Fail($"tool {r.Id}: open.worlds is null or a non-empty list of distinct world ids (UUIDs in lower case); got [{string.Join(", ", WordsAsWritten(worlds))}]", nameof(tools));
                 if (r.Rung != OWTool.Listed) continue;
+                // A tool that opens only the worlds it lists is no door on another world, nor on an element of one. The
+                // address's world is read in lowercase (above).
+                if (worlds != null && !Contains(worlds, world)) continue;
                 if (audience == OWOpenerSurface.Public && needs == OWToolOpen.Device) continue;
                 var template = kind == Element ? open.Element ?? open.World : open.World;
                 if (template == null) continue;

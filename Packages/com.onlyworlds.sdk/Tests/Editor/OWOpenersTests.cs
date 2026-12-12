@@ -20,9 +20,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     public class OWOpenersTests
     {
         /// <summary>The fixture's sha256, as both packages' suites hold it.</summary>
-        private const string FixtureSha256 = "8af6f6daded20444184303a66c73ce72b76a5aa111f639ffc4a9e9072fb07c74";
+        private const string FixtureSha256 = "df0e062ea79b2039a42116f3694995e9fc47f58fe405fd7844c3bd88f8622ccc";
 
-        private const int CaseCount = 111;
+        private const int CaseCount = 125;
 
         private const string World = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f";
         private const string Element = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e1a";
@@ -324,6 +324,36 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var e = Assert.Throws<ArgumentException>(() =>
                 OWOpeners.For(new[] { good, bad }, OWOpeners.Element, World, "character", Element, member, options));
             StringAssert.Contains("tool lark: open.needs", e.Message);
+        }
+
+        /// <summary>
+        /// A row's <c>open.worlds</c> is read into <see cref="OWToolOpen.Worlds"/>, null when absent or null; a row built in
+        /// code gives the same rows as the same row read from JSON; and a world id followed by a newline is no world id
+        /// (the TypeScript reader's pattern ends at the string's end, as <c>\z</c> does and <c>$</c> does not in .NET).
+        /// Kills: a <c>$</c>-anchored pattern; a reader that drops the key.
+        /// </summary>
+        [Test]
+        public void Worlds_IsReadFromJson_AndAnIdWithATrailingNewlineIsRefused()
+        {
+            const string other = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e3c";
+            var row = JObject.Parse($"{{\"id\": \"kite\", \"name\": \"Kite\", \"rung\": \"listed\", \"open\": {{\"world\": \"https://kite.example/{{world}}\", \"worlds\": [\"{World}\"]}}}}");
+            var read = OWTool.FromJson(row);
+            CollectionAssert.AreEqual(new[] { World }, read.Open.Worlds);
+            ((JObject)row["open"]).Remove("worlds");
+            Assert.IsNull(OWTool.FromJson(row).Open.Worlds);
+            row["open"]["worlds"] = null;
+            Assert.IsNull(OWTool.FromJson(row).Open.Worlds);
+
+            var member = new OWOpenerSurface { Audience = OWOpenerSurface.Member };
+            var built = new OWTool("kite", "Kite", null, null, OWTool.Listed,
+                new OWToolOpen("https://kite.example/{world}", null, null, null, null, false, new[] { World }));
+            CollectionAssert.AreEqual(new[] { OWOpeners.SiteId, "kite" }, OWOpeners.For(new[] { built }, OWOpeners.World, World, null, null, member).Select(r => r.Id));
+            CollectionAssert.AreEqual(new[] { OWOpeners.SiteId }, OWOpeners.For(new[] { built }, OWOpeners.World, other, null, null, member).Select(r => r.Id));
+
+            var newline = new OWTool("kite", "Kite", null, null, OWTool.Listed,
+                new OWToolOpen("https://kite.example/{world}", null, null, null, null, false, new[] { World + "\n" }));
+            var e = Assert.Throws<ArgumentException>(() => OWOpeners.For(new[] { newline }, OWOpeners.World, World, null, null, member));
+            StringAssert.Contains("tool kite: open.worlds", e.Message);
         }
 
         [Test]

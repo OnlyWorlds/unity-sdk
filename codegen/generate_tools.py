@@ -74,10 +74,14 @@ def row(t: dict[str, Any]) -> str:
         door += ", " + words(o.get("element_skips"), f"row {rid!r} open.element_skips")
         door += ", " + words(o.get("element_types"), f"row {rid!r} open.element_types")
         # open.opens_public: written only when the row carries it, so the rows without it bake as before.
-        if "opens_public" in o:
-            if not isinstance(o["opens_public"], bool):
-                die(f"row {rid!r} open.opens_public is {o['opens_public']!r}; true or false")
-            door += ", " + ("true" if o["opens_public"] else "false")
+        # open.worlds rides after it, so a row with worlds bakes opens_public too (false when absent).
+        if "opens_public" in o or o.get("worlds") is not None:
+            public = o.get("opens_public", False)
+            if not isinstance(public, bool):
+                die(f"row {rid!r} open.opens_public is {public!r}; true or false")
+            door += ", " + ("true" if public else "false")
+        if o.get("worlds") is not None:
+            door += ", " + words(o["worlds"], f"row {rid!r} open.worlds")
         door += ")"
     else:
         die(f"row {rid!r} open is {o!r}; an object or null")
