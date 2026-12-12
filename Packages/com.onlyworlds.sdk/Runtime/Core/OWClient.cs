@@ -331,8 +331,9 @@ namespace OnlyWorlds.Sdk
         /// one.
         /// </para>
         /// <para>
-        /// The owner's key may send any key the server takes; a co-builder's only <c>time_range_current</c>,
-        /// <c>source</c>, <c>producer</c> and extension keys. Sent with the PIN, as every write is, and without
+        /// The owner's key may send any key the server takes; a co-builder's every writable field but
+        /// <c>owner_character</c>, with <c>source</c>, <c>producer</c> and extension keys (the server's rule; this
+        /// client checks none of it, as the TypeScript SDK checks none). Sent with the PIN, as every write is, and without
         /// <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the server reads on element writes only. A world-settings edit
         /// does not appear in <c>/changes</c>: read <see cref="GetWorldAsync"/>'s <c>updated_at</c> for it.
         /// </para>
@@ -1808,10 +1809,12 @@ namespace OnlyWorlds.Sdk
         /// </exception>
         /// <remarks>
         /// <para>
-        /// An account token only, sent as its Bearer and never with <c>API-Pin</c>. No <c>X-OW-Agent</c> or
-        /// <c>X-OW-Client</c>, which the API document does not list here, and no <c>Idempotency-Key</c>, which it does
-        /// not take: if the answer is lost, the world is on the account's world list without its full key, and a new
-        /// key is minted for it there.
+        /// An account token only, sent as its Bearer and never with <c>API-Pin</c>; a worlds-only token (a game's
+        /// sign-in, <see cref="OWSignIn.GamesClientId"/>) is refused 403 here, so a game that makes worlds for a player
+        /// needs the player's own account token. No <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the API document does
+        /// not list here, and no <c>Idempotency-Key</c>: the server takes one, and a replay answers the world without its
+        /// key, so this client, as the TypeScript SDK's, sends none. If the answer is lost, the world is on the account's
+        /// world list without its full key, and a new key is minted for it there.
         /// </para>
         /// <para>
         /// <see cref="OWAccountWorldCreate.Source"/> and <see cref="OWAccountWorldCreate.Producer"/> are the folder

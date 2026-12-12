@@ -25,6 +25,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 - The wire test's copy of the platform's API document is refetched: a world key's mint now takes `bound`, its answer
   and the made key's row carry `bound` and `ended`, and the key on a created world's row carries `ended`. The wire
   test now holds `MintWorldKeyAsync`'s body and the made key's row (`OWWorldKeyRow`) to them.
+- `PatchWorldAsync` states the server's current rule for a co-builder (every writable field but `owner_character`,
+  with `source`, `producer` and extension keys), where it named an older, narrower one. `CreateAccountWorldAsync`
+  says a game's worlds-only sign-in token is refused there, and that the server takes an `Idempotency-Key` on it
+  which this client, as the TypeScript SDK's, chooses not to send.
 
 ## [0.67.0] - 2026-12-12
 
