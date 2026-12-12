@@ -15,6 +15,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 - The wire test's copy of the platform's API document is refetched: the document now lists `left_out_seal` on every
   element it serves and `may_change_character` on the account's answer, both of which this package already reads.
 
+### Changed
+
+- **Schema pin to serial 159** (`v0.34.1-dist.159`). The standard adds a presentation file, `phrases.json`: a short
+  phrase for each end of a link field, for a tool that draws links as lines. This package does not read it. No schema
+  file moved; the generated models changed in their serial stamp only.
+
 ## [0.66.1] - 2026-12-11
 
 A patch release: no call added. `OWElement.Extensions` reads an extension key that holds `null` as the key left out,
