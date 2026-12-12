@@ -230,6 +230,13 @@ namespace OnlyWorlds.Sdk
         public string EpochReason;
 
         /// <summary>
+        /// Only on a walk (a read from <see cref="OWKept.Place"/>, or from a token one of its pages gave): where this page
+        /// started. Null on any other read. Since the server of 2026-12-12.
+        /// </summary>
+        [JsonProperty("kept")]
+        public OWKept Kept;
+
+        /// <summary>
         /// On a tip read (<c>headOnly</c>): the server answered 304 Not Modified to the tag the client held, so
         /// <see cref="Head"/>, <see cref="Cursor"/> and <see cref="Epoch"/> are the last 200's, handed back. Nothing
         /// moved since this client's last tip read, which is not the same as since your last walk: compare
@@ -237,5 +244,73 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         [JsonIgnore]
         public bool Unchanged;
+    }
+
+    /// <summary>
+    /// Where a walk from the kept place started (<see cref="OWChangesPage.Kept"/>). The server keeps a key's place in the
+    /// change feed for a session that keeps nothing itself: <c>ChangesAsync(OWKept.Place)</c> reads from it, each page's
+    /// <see cref="OWChangesPage.Cursor"/> goes back as the next cursor as usual, and once a walk is taken in,
+    /// <see cref="OWClient.KeepMyPlaceAsync"/> moves the place to its last page's cursor. A reader that keeps its own
+    /// copy of a world keeps a plain cursor of its own instead.
+    /// </summary>
+    [Serializable]
+    public class OWKept
+    {
+        /// <summary>
+        /// The cursor that reads from the kept place: pass it to <see cref="OWClient.ChangesAsync"/>, which sends it as
+        /// <c>since=kept</c>.
+        /// </summary>
+        public const string Place = "kept";
+
+        /// <summary>
+        /// <c>kept</c>: after the kept place. <c>walk</c>: where the token sent as the cursor left off, or where its walk
+        /// started if the view changed since. <c>newest</c>: from the world's newest change, with <see cref="Why"/> saying
+        /// why.
+        /// </summary>
+        [JsonProperty("from")]
+        public string From;
+
+        /// <summary>
+        /// Said on each page that started at the newest change or found the view changed, null on the others:
+        /// <c>nothing_kept</c> (the key kept no place), <c>past_head</c> (the place or the token was beyond the newest
+        /// change), <c>role</c> or <c>view</c> (the key's role or view changed since the place was kept or the token was
+        /// made: rows may have come into the view that these pages do not show, and what left it has no row, so beside
+        /// these pages read the world as it stands).
+        /// </summary>
+        [JsonProperty("why")]
+        public string Why;
+
+        /// <summary>
+        /// True when the page's <see cref="OWChangesPage.Cursor"/> is a token, false on a read with <c>after</c>, whose
+        /// cursor is ordinary and cannot move the place.
+        /// </summary>
+        [JsonProperty("token")]
+        public bool Token;
+    }
+
+    /// <summary>
+    /// <c>POST /me/kept</c>'s answer (<see cref="OWClient.KeepMyPlaceAsync"/>). <see cref="Moved"/> false is an answer,
+    /// not an error: <see cref="Why"/> says which fact held.
+    /// </summary>
+    [Serializable]
+    public class OWKeptMove
+    {
+        /// <summary>Whether the kept place moved to the cursor sent.</summary>
+        [JsonProperty("moved")]
+        public bool Moved;
+
+        /// <summary>
+        /// Null when the place moved; else <c>nothing_past_kept</c>, <c>overtaken</c> (since the walk began the place moved
+        /// past where it reached), <c>walk_not_from_kept</c>, <c>view_moved</c> (walk again), <c>key_revoked</c> or
+        /// <c>past_head</c> (walk again).
+        /// </summary>
+        [JsonProperty("why")]
+        public string Why;
+
+        /// <summary>
+        /// The kept place now, as an ordinary cursor; null when none is kept or the view changed since it was.
+        /// </summary>
+        [JsonProperty("kept_cursor")]
+        public string KeptCursor;
     }
 }

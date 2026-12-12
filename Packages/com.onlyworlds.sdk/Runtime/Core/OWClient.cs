@@ -355,7 +355,9 @@ namespace OnlyWorlds.Sdk
         /// <c>character</c> is the Character id the key acts as, or null (also when it is hidden from this key);
         /// <c>lenses</c> is the lens ids its holder chose (<see cref="SetMyLensesAsync"/>), in order, empty for none, which
         /// is a choice (<see cref="OWLens.LensesFor"/> takes it as the membership's); <c>name</c> is served on agent and
-        /// player seats only: your agent's or your player's name.
+        /// player seats only: your agent's or your player's name; <c>kept_cursor</c> is this key's kept place as an
+        /// ordinary cursor (<see cref="KeepMyPlaceAsync"/>), null when it keeps none or its view changed since the place
+        /// was kept (a classic ten-digit key keeps none; the server's of 2026-12-12).
         /// </summary>
         /// <remarks>
         /// <see cref="OWClientConfig.ApiPin"/> is sent with this read, so a wrong PIN shows here first: the connection
@@ -3560,7 +3562,10 @@ namespace OnlyWorlds.Sdk
         /// beginning. It goes out as <c>since</c>: the element lists page with <c>cursor</c>, this
         /// feed takes <c>since</c>, and the server refuses any other parameter with a 422. A bare
         /// <c>change_seq</c> works for an owner or member key, but a guest key's feed answers it
-        /// with 409 <c>resync_required</c>: persist the cursor, not a number.
+        /// with 409 <c>resync_required</c>: persist the cursor, not a number. <see cref="OWKept.Place"/> (<c>kept</c>)
+        /// reads from the place the server keeps for this key, for a session that keeps nothing itself: each such page
+        /// carries <see cref="OWChangesPage.Kept"/>, and <see cref="KeepMyPlaceAsync"/> moves the place once a walk is
+        /// taken in (the server's of 2026-12-12).
         /// </param>
         /// <param name="headOnly">Cheap tip check: returns <c>head</c>, a <c>cursor</c> to follow from, and <c>epoch</c>, with no changes.</param>
         /// <param name="ct">Cancels the request.</param>
@@ -3669,6 +3674,41 @@ namespace OnlyWorlds.Sdk
             };
 
             return page;
+        }
+
+        /// <summary>
+        /// POST /me/kept -- move this key's kept place to the cursor of a walk's last page, once its changes are taken
+        /// in: the next walk from <see cref="OWKept.Place"/> starts after it. Answers whether the place moved and where it
+        /// stands.
+        /// </summary>
+        /// <param name="cursor">The <see cref="OWChangesPage.Cursor"/> of the walk's last page, as it was served.</param>
+        /// <param name="ct">Cancels the request.</param>
+        /// <exception cref="ArgumentException"><paramref name="cursor"/> is null or empty. Nothing was sent.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// An account token, which keeps no place, or a keyless client. Nothing was sent.
+        /// </exception>
+        /// <exception cref="OWApiError">
+        /// 422 (<c>invalid_request</c>) for a cursor this server cannot read or one made for another key or world, a classic
+        /// ten-digit key, or the practice world's key: those keep no place.
+        /// </exception>
+        /// <remarks>
+        /// A walk is a read from <see cref="OWKept.Place"/> (each page's <see cref="OWChangesPage.Kept"/> says where it
+        /// started), passing each page's cursor back as usual. <see cref="OWKeptMove.Moved"/> false is an answer with its
+        /// <see cref="OWKeptMove.Why"/>, never an error. A read key is enough; a write key sends its PIN, as on every write.
+        /// Sent without <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the server's document declares on neither. A reader
+        /// that keeps its own copy of a world keeps a plain cursor of its own instead. Mirrors the TypeScript SDK's
+        /// <c>keepMyPlace</c> (4.251.0).
+        /// </remarks>
+        public Task<OWKeptMove> KeepMyPlaceAsync(string cursor, CancellationToken ct = default)
+        {
+            if (string.IsNullOrEmpty(cursor))
+            {
+                throw new ArgumentException(
+                    "KeepMyPlaceAsync: cursor is the cursor of the last page of a walk, a non-empty string. Nothing was sent.",
+                    nameof(cursor));
+            }
+
+            return RequestAsync<OWKeptMove>("POST", "/me/kept", body: new JObject { ["cursor"] = cursor }, ct: ct);
         }
 
         /// <summary>The server's cap on one <c>/changes</c> page (<c>core/changes.py</c>); over it is a 422.</summary>

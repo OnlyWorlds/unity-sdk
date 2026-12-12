@@ -124,6 +124,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             ("patch world", "PATCH", true, false, c => c.PatchWorldAsync(new JObject { ["name"] = "W" })),
             ("set my lenses", "PUT", true, true, c => c.SetMyLensesAsync(new[] { "l1" })),
             ("set my character", "PUT", true, false, c => c.SetMyCharacterAsync("c1")),
+            ("keep my place", "POST", true, false, c => c.KeepMyPlaceAsync("t.abc")),
             // the escape hatch keeps the same rules: a world read, and an element write
             ("request", "GET", false, true, c => c.RequestAsync("GET", "/world/", new OWRequestOptions { WorldRead = true })),
             ("request (write)", "PATCH", true, false, c => c.RequestAsync("PATCH", "/location/l1/", new OWRequestOptions

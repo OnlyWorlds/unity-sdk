@@ -289,6 +289,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 ["GetMeAsync"] = (Does.Refused, c => c.GetMeAsync()),
                 ["SetMyLensesAsync"] = (Does.Named, c => c.SetMyLensesAsync(new string[0])),
                 ["SetMyCharacterAsync"] = (Does.Refused, c => c.SetMyCharacterAsync(El)),
+                ["KeepMyPlaceAsync"] = (Does.Refused, c => c.KeepMyPlaceAsync("t.abc")),
                 ["GetMembersAsync"] = (Does.Named, c => c.GetMembersAsync()),
                 ["WorldLensesAsync"] = (Does.Path, c => c.WorldLensesAsync(W)),
                 ["ListAsync"] = (Does.Read, c => c.ListAsync<JObject>("location")),

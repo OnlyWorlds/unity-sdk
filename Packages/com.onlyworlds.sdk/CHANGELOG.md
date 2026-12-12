@@ -8,6 +8,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Added
 
+- **The kept place: the server can keep a key's place in the change feed**, for a session that keeps nothing itself
+  (the platform's of 2026-12-12). `ChangesAsync(OWKept.Place)` reads from that place (`since=kept`), and each such page
+  carries `OWChangesPage.Kept` (`OWKept`: `From` is `kept`, `newest` or `walk`; `Why` is null or `nothing_kept`,
+  `past_head`, `role` or `view`; `Token`). Once a walk is taken in, `KeepMyPlaceAsync(cursor)` sends the last page's
+  cursor to `POST /me/kept` and answers `OWKeptMove` (`Moved`, `Why`, `KeptCursor`): `Moved` false is an answer with its
+  reason, never an error. A classic ten-digit key and the practice world's key keep no place (422); an account token
+  and a keyless client are refused before anything is sent. `GetMeAsync`'s answer now carries `kept_cursor`, the place
+  as an ordinary cursor (its doc says so; the answer is the body as served). A reader that keeps its own copy of a world
+  keeps a plain cursor of its own, as before. Parity with the TypeScript SDK 4.251.0, its test vector ported.
 - **`OWToolOpen.Worlds`: a tools list row may name the only worlds its links open.** The tools list's new optional key
   `open.worlds` is a non-empty list of distinct world ids in lower case, for a tool that carries a few worlds of its
   own. `OWOpeners.For` offers such a row only on a listed world and on an element of one, for a member and on a public
@@ -24,6 +33,8 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   showing. Parity with the TypeScript SDK's note on `OwFileAddedBy.name`. No code changed.
 - The wire test's copy of the platform's API document is refetched: the document now lists `left_out_seal` on every
   element it serves and `may_change_character` on the account's answer, both of which this package already reads.
+  Refetched again for the kept place (`POST /me/kept`, a walk's `kept`, `kept_cursor` on `GET /me`), which the
+  wire test now holds `KeepMyPlaceAsync`, `OWKept` and `OWKeptMove` to.
 
 ### Changed
 

@@ -281,5 +281,88 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 Assert.IsEmpty(t.Calls);
             }
         }
+
+        // -- The kept place: ChangesAsync(OWKept.Place) and KeepMyPlaceAsync --------------------------------
+
+        private const string KeptMoveBody = @"{""moved"":false,""why"":""nothing_past_kept"",""kept_cursor"":""k1""}";
+
+        // The TypeScript SDK's keepMyPlace() (4.251.0), its vector: POST /me/kept with { cursor } and the PIN, no query, the
+        // answer as served; keel's document declares no header there, so neither X-OW-Agent nor X-OW-Client goes. Kills:
+        // the wrong verb, path or body key, a query added, the PIN left off, a write header sent, or an answer misread.
+        [Test]
+        public async Task KeepMyPlace_SendsPostMeKept_TheCursor_WithThePin_AndAnswersTheMoveAsServed()
+        {
+            var t = new FakeTransport { ResponseBody = KeptMoveBody };
+            var move = await Make(t).KeepMyPlaceAsync("t.abc");
+
+            Assert.IsFalse(move.Moved, "moved: false is an answer");
+            Assert.AreEqual("nothing_past_kept", move.Why);
+            Assert.AreEqual("k1", move.KeptCursor);
+
+            var a = t.Calls.Single();
+            Assert.AreEqual("POST", a.Method);
+            Assert.AreEqual(Base + "/me/kept", a.Url, "the path, no query");
+            Assert.AreEqual(@"{""cursor"":""t.abc""}", a.Body);
+            CollectionAssert.AreEquivalent(new[] { "API-Key", "API-Pin", "Content-Type" }, a.Headers.Keys.ToArray());
+            Assert.AreEqual("ow_w_test", a.Headers["API-Key"]);
+            Assert.AreEqual("1234", a.Headers["API-Pin"]);
+
+            t.ResponseBody = @"{""moved"":true,""why"":null,""kept_cursor"":null}";
+            var moved = await Make(t).KeepMyPlaceAsync("t.def");
+            Assert.IsTrue(moved.Moved);
+            Assert.IsNull(moved.Why);
+            Assert.IsNull(moved.KeptCursor);
+        }
+
+        // The same vector's refusals: a cursor that is null or empty, an account token (with World or without, which keeps
+        // no place) and a keyless client, each before anything is sent. Kills: the cursor's check dropped, or the route
+        // opened to an account token (an OWAccountTokenRoute on the call).
+        [Test]
+        public void KeepMyPlace_WithNoCursor_OnAnAccountToken_OrNoKey_IsRefused_NothingSent()
+        {
+            foreach (var bad in new[] { "", null })
+            {
+                var t = new FakeTransport { ResponseBody = KeptMoveBody };
+                var e = Assert.Throws<ArgumentException>(() => Make(t).KeepMyPlaceAsync(bad), bad ?? "null");
+                StringAssert.Contains("cursor of the last page of a walk", e.Message);
+                StringAssert.Contains("Nothing was sent", e.Message);
+                Assert.IsEmpty(t.Calls, "a refused cursor sends nothing");
+            }
+
+            foreach (var (key, world) in new[] { ("ow_a_test", (string)null), ("ow_a_test", "w1"), (null, "w1") })
+            {
+                var t = new FakeTransport { ResponseBody = KeptMoveBody };
+                var e = Assert.ThrowsAsync<InvalidOperationException>(() => Make(t, key, null, world).KeepMyPlaceAsync("t.abc"),
+                    $"{key ?? "no key"}, World {world ?? "null"}");
+                StringAssert.Contains(key == null ? "needs a key" : "needs a world key", e.Message);
+                Assert.IsEmpty(t.Calls, "a refused client sends nothing");
+            }
+        }
+
+        // A walk: ChangesAsync(OWKept.Place) sends since=kept, and the page's kept is read into OWChangesPage.Kept; a page
+        // without it (any other read) leaves Kept null. Kills: the constant spelled otherwise, the key unmapped or misnamed.
+        [Test]
+        public async Task ChangesFromTheKeptPlace_SendsSinceKept_AndReadsThePagesKept()
+        {
+            Assert.AreEqual("kept", OWKept.Place);
+            var t = new FakeTransport
+            {
+                ResponseBody = @"{""changes"":[],""cursor"":""t.1"",""has_more"":false,""head"":7,""epoch"":null,"
+                    + @"""kept"":{""from"":""newest"",""why"":""nothing_kept"",""token"":true}}",
+            };
+            var page = await Make(t).ChangesAsync(OWKept.Place);
+
+            var a = t.Calls.Single();
+            Assert.AreEqual("GET", a.Method);
+            CollectionAssert.Contains(Query(a).Split('&'), "since=kept");
+            Assert.IsNotNull(page.Kept, "a walk's page carries kept");
+            Assert.AreEqual("newest", page.Kept.From);
+            Assert.AreEqual("nothing_kept", page.Kept.Why);
+            Assert.IsTrue(page.Kept.Token);
+            Assert.AreEqual("t.1", page.Cursor);
+
+            t.ResponseBody = @"{""changes"":[],""cursor"":""5"",""has_more"":false,""head"":7,""epoch"":null}";
+            Assert.IsNull((await Make(t).ChangesAsync("4")).Kept, "any other read: no kept");
+        }
     }
 }

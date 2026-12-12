@@ -220,6 +220,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // The member's own Character, an id and none.
             await c.SetMyCharacterAsync("c1");
             await c.SetMyCharacterAsync(null);
+            // The kept place: a walk from it, and the move once it is taken in.
+            await c.ChangesAsync(OWKept.Place);
+            await c.KeepMyPlaceAsync("c");
             t.ResponseBody = @"{""data"":[],""has_more"":false}";
             await c.ListAsync<JObject>("character", new OWListParams
             {
@@ -693,6 +696,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.That(checkedOps, Does.Contain("POST /api/v2/account/worlds/w1/seats"));
             Assert.That(checkedOps, Does.Contain("PUT /api/v2/me/lenses"));
             Assert.That(checkedOps, Does.Contain("PUT /api/v2/me/character"));
+            Assert.That(checkedOps, Does.Contain("POST /api/v2/me/kept"));
             Assert.That(checkedOps, Does.Contain("PATCH /api/v2/account/worlds/w1/members/owner"));
             Assert.That(checkedOps, Does.Contain("POST /api/v2/media/remove-ticket"));
             Assert.That(checkedOps, Does.Contain("POST /api/v2/character/c1/files"));
@@ -740,6 +744,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [TestCase(typeof(OWJoinPreview), "/api/v2/join/preview", "POST")]
         [TestCase(typeof(OWJoined), "/api/v2/join", "POST")]
         [TestCase(typeof(OWChangesPage), "/api/v2/changes", "GET")]
+        [TestCase(typeof(OWKeptMove), "/api/v2/me/kept", "POST")]
         [TestCase(typeof(OWPage<OWProposal>), "/api/v2/world/proposals", "GET")]
         [TestCase(typeof(OWPage<OWProposal>), "/api/v2/character/{id}/proposals", "GET")]
         [TestCase(typeof(OWProposalAccepted), "/api/v2/character/{id}/proposals/{pid}/accept", "POST")]
@@ -1040,6 +1045,32 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEquivalent(served, read);
         }
 
+        [Test]
+        public void TheKeptPlace_IsReadWhole_BothWays()
+        {
+            // The row above is one-way, so a key keel adds to the kept place would be silent there. The TypeScript SDK's
+            // wire gate holds OwKept and OwKeptMove to the document both ways (4.251.0): every key keel serves on a walk's
+            // kept and on POST /me/kept's answer is one the models read, and none more.
+            var move = Wire["paths"]["/api/v2/me/kept"]["POST"]["response"].Values<string>().ToList();
+            CollectionAssert.AreEquivalent(move, MappedKeys(typeof(OWKeptMove)));
+
+            var kept = Wire["paths"]["/api/v2/changes"]["GET"]["response"].Values<string>()
+                .Where(k => k.StartsWith("kept.", StringComparison.Ordinal)).ToList();
+            Assert.IsNotEmpty(kept, "the walk's page serves no kept keys in the fixture");
+            CollectionAssert.AreEquivalent(kept, MappedKeys(typeof(OWKept)).Select(k => "kept." + k).ToList());
+        }
+
+        [TestCase("/api/v2/me", "GET")]
+        [TestCase("/api/v2/me/character", "PUT")]
+        [TestCase("/api/v2/me/lenses", "PUT")]
+        public void TheMeAnswer_ServesKeptCursor(string path, string method)
+        {
+            // GetMeAsync and its siblings answer a JObject, so no model maps the key; GetMeAsync's doc says it is there.
+            var served = Wire["paths"]?[path]?[method]?["response"]?.Values<string>().ToList();
+            Assert.IsNotNull(served, $"{method} {path} declares no JSON answer in the fixture");
+            CollectionAssert.Contains(served, "kept_cursor");
+        }
+
         [TestCase("/api/v2/me", "GET")]
         [TestCase("/api/v2/me/lenses", "PUT")]
         public void TheMeAnswer_ServesLenses(string path, string method)
@@ -1190,7 +1221,13 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             // An empty recording would pass the checks above with nothing checked.
             var calls = await RecordEveryCall();
-            Assert.AreEqual(100, calls.Count);
+            Assert.AreEqual(102, calls.Count);
+
+            // The kept place: a walk from it (since=kept) and the move, so the checks above judged both.
+            Assert.That(calls.Any(c => c.Method == "GET" && new Uri(c.Url).AbsolutePath.EndsWith("/api/v2/changes/")
+                && new Uri(c.Url).Query.Contains("since=kept")), "a walk from the kept place is recorded");
+            Assert.That(calls.Any(c => c.Method == "POST" && new Uri(c.Url).AbsolutePath.EndsWith("/api/v2/me/kept")),
+                "POST /me/kept is recorded");
 
             // The bulk write with create_only is on the wire here, so the body check above judged the key.
             Assert.That(calls.Any(c => c.Method == "POST" && new Uri(c.Url).AbsolutePath.EndsWith("/api/v2/bulk/")
