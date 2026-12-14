@@ -329,6 +329,12 @@ from every write, so a body you read can be written straight back.
 an `await` still lands on the right thread. Never call `.Result` or `.Wait()` on a request from the Editor: the
 completion comes from the update loop, so blocking it deadlocks.
 
+**A call outlives the object that started it.** An `await` in a MonoBehaviour resumes after the object is destroyed
+(a scene change, a closed panel) unless the call is cancelled. Pass the object's `destroyCancellationToken` as the
+call's `CancellationToken`: when the object is destroyed, `UnityWebRequestTransport` aborts the request and the call
+throws `OperationCanceledException`, so the code after the `await` does not run. As with any cancel, a write that was
+already sent may still land.
+
 ## Tests
 
 EditMode, assembly `OnlyWorlds.Sdk.Tests.Editor`, no network needed.

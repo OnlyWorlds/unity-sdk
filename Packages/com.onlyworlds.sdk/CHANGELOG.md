@@ -49,6 +49,8 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   with `source`, `producer` and extension keys), where it named an older, narrower one. `CreateAccountWorldAsync`
   says a game's worlds-only sign-in token is refused there, and that the server takes an `Idempotency-Key` on it
   which this client, as the TypeScript SDK's, chooses not to send.
+- The README says how to end a call with the MonoBehaviour that started it: pass its `destroyCancellationToken`, and
+  the transport aborts the request when the object is destroyed.
 
 ### Changed
 
