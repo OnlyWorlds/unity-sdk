@@ -686,6 +686,52 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void Validation_AnOpenEraEndsAtTheNextEraThatIsNotDown()
+        {
+            // Serial 164 (calendar.md): a direction is down only when it is the string "down"; any other value reads as
+            // absent, so the era counts up and ends an open era before it. The fixture's
+            // era-direction-{sideways,a-number,an-object}-ends-an-open-era-before-it, through both validators.
+            foreach (var dir in new[] { @"""sideways""", "1", "{}" })
+            {
+                var json = @"{""version"": 1, ""grain"": ""day"",
+                    ""bundles"": { ""months"": { ""names"": [""Frost"", ""Thaw""], ""lengths"": [10, 10] } },
+                    ""eras"": [ { ""name"": ""Old"", ""start"": 0 },
+                                { ""name"": ""New"", ""start"": 100, ""end"": 200, ""direction"": " + dir + " } ] }";
+                CollectionAssert.IsEmpty(OWCalendar.ValidateValue(JObject.Parse(json)), "ValidateValue, direction " + dir);
+                CollectionAssert.IsEmpty(OWCalendar.Validate(Read(json)), "Validate, direction " + dir);
+            }
+
+            // Down eras are still skipped: Old runs past Ebb and Undertow to New, so it overlaps both down eras. An open
+            // end at the next era of any direction would stop at Ebb and miss Undertow; the next exactly-"up" era would
+            // miss New and add Old with New.
+            var skip = @"{""version"": 1, ""grain"": ""day"",
+                ""bundles"": { ""months"": { ""names"": [""Frost"", ""Thaw""], ""lengths"": [10, 10] } },
+                ""eras"": [ { ""name"": ""Old"", ""start"": 0 },
+                            { ""name"": ""Ebb"", ""start"": 60, ""end"": 50, ""direction"": ""down"" },
+                            { ""name"": ""Undertow"", ""start"": 80, ""end"": 70, ""direction"": ""down"" },
+                            { ""name"": ""New"", ""start"": 100, ""end"": 200, ""direction"": ""sideways"" } ] }";
+            var want = new List<string> { "Eras \"Old\" and \"Ebb\" overlap", "Eras \"Old\" and \"Undertow\" overlap" };
+            CollectionAssert.AreEqual(want, OWCalendar.ValidateValue(JObject.Parse(skip)), "ValidateValue, down eras between");
+            CollectionAssert.AreEqual(want, OWCalendar.Validate(Read(skip)), "Validate, down eras between");
+        }
+
+        [Test]
+        public void Profile_AnOpenEraEndsAtTheNextEraThatIsNotDown()
+        {
+            // The reading of the same rule: New ("sideways", with an end) ends Old, so a step after New's end is in no
+            // era; a down era with its pivot at Old's start, listed after Old, ends nothing.
+            var cfg = Read(@"{""version"": 1, ""grain"": ""day"",
+                ""bundles"": { ""months"": { ""names"": [""Frost"", ""Thaw""], ""lengths"": [10, 10] } },
+                ""eras"": [ { ""name"": ""Old"", ""start"": 0 },
+                            { ""name"": ""Before"", ""start"": 0, ""direction"": ""down"" },
+                            { ""name"": ""New"", ""start"": 100, ""end"": 200, ""direction"": ""sideways"" } ] }");
+            Assert.AreEqual("1 Thaw, 3 Old", OWCalendar.FormatStep(cfg, 50), "Old holds its steps past the down era's pivot");
+            Assert.AreEqual("1 Thaw, 3 New", OWCalendar.FormatStep(cfg, 150));
+            Assert.AreEqual("1 Thaw, 12", OWCalendar.FormatStep(cfg, 250), "past New's end: no era");
+            Assert.IsNull(OWCalendar.BreakdownStep(cfg, 250).Era);
+        }
+
+        [Test]
         public void Validation_EraGapsAreLegalAndSilent()
         {
             CollectionAssert.IsEmpty(OWCalendar.Validate(VESSACH));

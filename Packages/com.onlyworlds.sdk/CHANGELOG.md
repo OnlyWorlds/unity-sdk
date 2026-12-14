@@ -6,6 +6,17 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An open era ends at the next era that is not down.** An era with no `end` runs to the start of the next era whose
+  `direction` is anything but the string `"down"`: `"sideways"`, `"DOWN"`, a number, an object, absent or null all end
+  it, and a down era is still passed over. In the reading (`OWCalendar.FormatStep`, `BreakdownStep`, `EraForStep`,
+  `ResolveEraDomains`) an era whose direction was another word, such as `"sideways"`, used to leave the open era
+  before it running on, so a step past that era's `end` was read in the open one; it is now in no era. In validation
+  the open era and the later one were reported as overlapping, by `OWCalendar.Validate` for such a word and by
+  `OWCalendar.ValidateValue` for any direction but absent, null or `"up"` (a number, an object, `"sideways"`); both
+  now find no overlap there. Parity with serial 164's calendar fixture.
+
 ## [0.68.0] - 2026-12-14
 
 A minor release because it adds public API (below): a world key bound to the token that minted it

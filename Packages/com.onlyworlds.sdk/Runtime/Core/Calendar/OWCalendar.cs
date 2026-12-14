@@ -484,8 +484,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The TypeScript <c>resolveEraDomains</c> over raw eras: sorted by V8's sort with <c>(a, b) =&gt; a.start - b.start</c>,
-        /// an up era's open end the next up era's start, a down era's open end minus infinity; the values as given, so the
-        /// overlap check compares them as JavaScript does.
+        /// an up era's open end the start of the next era that is not down, a down era's open end minus infinity; the values
+        /// as given, so the overlap check compares them as JavaScript does.
         /// </summary>
         static List<RawDomain> RawEraDomains(List<JToken> eras)
         {
@@ -504,7 +504,8 @@ namespace OnlyWorlds.Sdk
                 JToken hi = end;
                 if (Js.Nullish(hi))
                 {
-                    var nextUp = sorted.Skip(i + 1).FirstOrDefault(e => DirectionIs(Js.Get(e, "direction"), "up"));
+                    // The next era that is not down (serial 164): any direction but exactly "down", absent included.
+                    var nextUp = sorted.Skip(i + 1).FirstOrDefault(e => !DirectionIs(Js.Get(e, "direction"), "down"));
                     var nextStart = nextUp == null ? null : Js.Get(nextUp, "start");
                     hi = Js.Nullish(nextStart) ? new JValue(double.PositiveInfinity) : nextStart;
                 }
@@ -956,7 +957,7 @@ namespace OnlyWorlds.Sdk
 
         // ---- Era arithmetic ----
 
-        /// <summary>Each era's domain. Up-era: [start, end ?? next start ?? +inf). Down-era: [end ?? -inf, start):
+        /// <summary>Each era's domain. Up-era: [start, end ?? next up start ?? +inf). Down-era: [end ?? -inf, start):
         /// counts toward the pivot; the pivot belongs to the next (up) era. Sorted by start (stable).</summary>
         public static List<EraDomain> ResolveEraDomains(IList<CalendarEra> eras)
         {
@@ -974,8 +975,9 @@ namespace OnlyWorlds.Sdk
                     // An open end runs to the next UP era's start: a down era holds no step at or above its pivot,
                     // so it never ends an up era (before TS 4.76.0 an up era at 0 listed before a down era with
                     // pivot 0 ended where it began, decided by list order).
-                    // "Up" as TS reads it here: direction absent or exactly "up" (any other word is neither).
-                    var nextUp = sorted.Skip(i + 1).FirstOrDefault(e => (e.Direction ?? "up") == "up");
+                    // "Up" is any era that is not down (serial 164: down only when exactly "down"; any other word
+                    // counts up, so an era whose direction is "sideways" ends an open era before it).
+                    var nextUp = sorted.Skip(i + 1).FirstOrDefault(e => !e.IsDown);
                     double hi = era.End.HasValue ? era.End.Value
                         : (nextUp != null ? nextUp.Start : double.PositiveInfinity);
                     output.Add(new EraDomain { Era = era, Lo = era.Start, Hi = hi });
