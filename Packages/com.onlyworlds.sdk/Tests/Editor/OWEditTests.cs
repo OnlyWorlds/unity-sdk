@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -212,6 +213,98 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             character.Height = 190;
 
             CollectionAssert.AreEquivalent(new[] { "name", "height" }, edit.ChangedFields().ToList());
+        }
+
+        // -- A multi-link's order is its value (rulings.yaml multi-link-order-is-value, serial 161) ----
+
+        private const string OrderCasesPath = "fixtures/folder-reader/multi-link-order.cases.json";
+
+        private static string OrderDist(string relative)
+        {
+            var path = TestPackage.DistFile(relative);
+            if (path == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
+            return path;
+        }
+
+        [Test]
+        public void MultiLinkOrderCases_AreTheDists()
+        {
+            var cases = OWJson.ParseObject(File.ReadAllText(OrderDist(OrderCasesPath)));
+            Assert.AreEqual(1, (int)cases["version"], "the cases' version");
+            var root = Path.GetDirectoryName(OrderDist(OrderCasesPath));
+            var files = new List<string> { OrderCasesPath };
+            foreach (var row in cases["folders"])
+                foreach (var side in new[] { "a", "b" })
+                    files.AddRange(Directory.GetFiles(Path.Combine(root, (string)row[side]), "*.json", SearchOption.AllDirectories)
+                        .Select(f => "fixtures/folder-reader/" + f.Substring(root.Length + 1).Replace('\\', '/')));
+            Assert.AreEqual(11, files.Count, "the cases and the ten files of their two folders");
+            foreach (var relative in files)
+            {
+                var want = TestPackage.DistSha256(relative);
+                Assert.IsNotNull(want, $"MANIFEST.json records {relative}");
+                Assert.AreEqual(want, TestPackage.Sha256Of(OrderDist(relative)),
+                    $"the vendored {relative} is not the dist's bytes: re-vendor it");
+            }
+        }
+
+        [Test]
+        public void AMultiLinkHoldingTheSameIdsInAnotherOrder_IsSent()
+        {
+            // A list that holds the same ids in another order is another value, so a session begun on a and given b's
+            // list sends the list, in b's order. Each pair of bodies, and the pair of folders: an element whose two
+            // bodies are the same sends nothing, and the folders are equal only when no element sends.
+            var cases = OWJson.ParseObject(File.ReadAllText(OrderDist(OrderCasesPath)));
+            var root = Path.GetDirectoryName(OrderDist(OrderCasesPath));
+            var off = new List<string>();
+            var rows = 0;
+
+            foreach (var row in cases["folders"].Cast<JObject>())
+            {
+                rows++;
+                var a = OWFolderReader.Read(Path.Combine(root, (string)row["a"]));
+                var b = OWFolderReader.Read(Path.Combine(root, (string)row["b"]));
+                Assert.AreEqual(a.Elements.Count, b.Elements.Count, $"folders: {(string)row["name"]}: the same elements");
+                var sent = new List<string>();
+                foreach (var ea in a.Elements)
+                {
+                    var eb = b.Elements.Single(e => e.Id == ea.Id && e.Type == ea.Type);
+                    if (JToken.DeepEquals(ea.Body, eb.Body)) continue;
+                    sent.AddRange(PatchFor(ea.Body, eb.Body).Properties().Select(p => $"{(string)ea.Body["name"]}'s {p.Name}"));
+                }
+                if ((sent.Count == 0) != (bool)row["equal"])
+                    off.Add($"folders: {(string)row["name"]}: sent [{string.Join(", ", sent)}], want equal {(bool)row["equal"]}");
+                CollectionAssert.AreEqual(new[] { "Kassad's traits" }, sent, $"folders: {(string)row["name"]}: what differs");
+            }
+
+            foreach (var row in cases["bodies"].Cast<JObject>())
+            {
+                rows++;
+                var patch = PatchFor((JObject)row["a"], (JObject)row["b"]);
+                if ((patch.Count == 0) != (bool)row["equal"])
+                    off.Add($"bodies: {(string)row["name"]}: sent {OWJson.Write(patch)}, want equal {(bool)row["equal"]}");
+            }
+
+            Assert.AreEqual(3, rows, "one pair of folders and two pairs of bodies");
+            Assert.IsEmpty(off, string.Join("\n", off));
+        }
+
+        // Begins a session on body a as its typed Character, gives it body b's traits, and returns what it would send;
+        // the two bodies differ in their traits alone, and the patch carries b's list in b's order.
+        private static JObject PatchFor(JObject a, JObject b)
+        {
+            var withTraitsOfB = (JObject)a.DeepClone();
+            withTraitsOfB["traits"] = b["traits"].DeepClone();
+            Assert.IsTrue(JToken.DeepEquals(withTraitsOfB, b), "the case's two bodies differ in their traits alone");
+
+            var character = OWJson.Deserialize<OWCharacter>(OWJson.Write(a));
+            var edit = OWEdit.Begin(character);
+            character.Traits.Clear();
+            character.Traits.AddRange(b["traits"].Select(t => (string)t));
+
+            var patch = edit.BuildPatch();
+            if (patch.Count > 0)
+                Assert.IsTrue(JToken.DeepEquals(b["traits"], patch["traits"]), "the list is sent in b's order");
+            return patch;
         }
 
         // -- Commit -----------------------------------------------------------

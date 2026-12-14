@@ -19,8 +19,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWAddressTests
     {
-        /// <summary>The fixture's sha256 as dist.147's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "4846f5dda7607efd9651bebb2f0b89b0df264b9d74496b01a35cca4c52d83895";
+        /// <summary>The fixture's sha256 as dist.161's MANIFEST.json records it.</summary>
+        private const string DistSha256 = "679c2a5d4727edfd32d83f3ee8717e1cfc958b488d683d8277327bcc19fe332d";
 
         private const string World = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f";
         private const string Element = "019a1f3c-2b4e-7d10-8c3a-6f2e9b0d4a71";
@@ -72,7 +72,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.147's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.161's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
@@ -81,12 +81,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsNotNull(Fixture, "the vendored address fixture was not found");
             Assert.AreEqual("address", (string)Fixture["profile"]);
             var cases = Fixture["cases"].Cast<JObject>().ToList();
-            Assert.AreEqual(230, cases.Count, "dist.147's fixture holds 230 cases");
+            Assert.AreEqual(238, cases.Count, "dist.161's fixture holds 238 cases");
             Assert.AreEqual(36, cases.Count(c => (string)c["kind"] == "format"));
-            Assert.AreEqual(109, cases.Count(c => (string)c["kind"] == "parse"));
-            Assert.AreEqual(83, cases.Count(c => (string)c["kind"] == "prose"), "an address found in prose (serial 123; four more at 126, fifteen at 127, one at 146, six at 147)");
+            Assert.AreEqual(112, cases.Count(c => (string)c["kind"] == "parse"), "three lone type words in another case at serial 161");
+            Assert.AreEqual(88, cases.Count(c => (string)c["kind"] == "prose"), "an address found in prose (serial 123; four more at 126, fifteen at 127, one at 146, six at 147, five at 161)");
             Assert.AreEqual(2, cases.Count(c => (string)c["kind"] == "prose-all"), "every address in a text (serial 128)");
-            Assert.AreEqual(80, cases.Count(c => c["refuse"] != null), "20 format refusals and 60 parse refusals");
+            Assert.AreEqual(83, cases.Count(c => c["refuse"] != null), "20 format refusals and 63 parse refusals");
         }
 
         [Test]
@@ -231,14 +231,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void TheProseIndex_ThisSdkReads_IsTheCodePointIndexInUtf16Units()
         {
             // index counts code points; a C# string counts UTF-16 units. Where the two differ the case must give
-            // index_utf16 (serial 127: two cases), or the loop above would read the wrong unit.
+            // index_utf16 (serial 127: two cases), or the loop above would read the wrong unit. A read at or past the
+            // end of the text (serial 161: four cases) counts each place past the end as one unit, so its index stays
+            // past the end in UTF-16 units too.
             Assert.IsNotNull(Fixture, "the vendored address fixture was not found");
             var differ = new List<string>();
             foreach (var c in Fixture["cases"].Cast<JObject>().Where(x => (string)x["kind"] == "prose"))
             {
                 var text = (string)c["text"];
                 var units = 0;
-                for (var n = 0; n < (int)c["index"]; n++) units += char.IsSurrogatePair(text, units) ? 2 : 1;
+                for (var n = 0; n < (int)c["index"]; n++) units += units < text.Length && char.IsSurrogatePair(text, units) ? 2 : 1;
                 Assert.AreEqual(units, (int)(c["index_utf16"] ?? c["index"]), (string)c["name"] + ": the index this SDK reads");
                 if (units != (int)c["index"]) differ.Add((string)c["name"]);
             }

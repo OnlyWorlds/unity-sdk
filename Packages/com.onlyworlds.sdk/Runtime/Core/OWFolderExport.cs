@@ -109,7 +109,7 @@ namespace OnlyWorlds.Sdk
     {
         /// <summary>
         /// The OW Folder Format version an export declares in <c>world.json</c>: the dist's folder lint's
-        /// <c>FORMAT_VERSION</c> (schema-dist serial 158, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
+        /// <c>FORMAT_VERSION</c> (schema-dist serial 161, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
         /// 0.3.24 says a multi-link names each element once, and 0.3.25 that a file nested past 200 is not read; none
         /// changes a writer's bytes. 0.3.26 is the writers' naming rules: an id checked as <c>&lt;id&gt;.json</c> whatever
         /// its name, the tail in code points. 0.3.27 says which keys of a body are the world's own fields, a reading rule
@@ -124,9 +124,10 @@ namespace OnlyWorlds.Sdk
         /// code point are named; the writer already did all four, so it changes no writer's bytes. 0.3.31 says an
         /// extension key that holds null reads as the key left out, and that a file may keep <c>date_labels</c>, a key a
         /// door derives, as served; the writer and the export keep both as they keep any key, so it changes no writer's
-        /// bytes.
+        /// bytes. 0.3.32 says a multi-link's order is part of its value: a writer writes the entries in the order it holds
+        /// them, which the writer and the export already did, so it changes no writer's bytes.
         /// </summary>
-        public const string FormatVersion = "0.3.31";
+        public const string FormatVersion = "0.3.32";
 
         /// <summary>The name this package publishes under: the <c>tool</c> of the <c>producer</c> line it writes.</summary>
         public const string ProducerTool = "com.onlyworlds.sdk";

@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 160;
+        public const int DistSerial = 161;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.160";
+        public const string Tag = "v0.34.1-dist.161";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -666,9 +666,23 @@ namespace OnlyWorlds.Sdk
         /// Character, is now "protagonist of" (it was "protagonist"), so a line reads "protagonist of" and then the Narrative's
         /// name. This package does not read that file. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>160 -> 161 (2026-12-14)</b>: canonical unchanged, no schema file moved. <c>walk/rulings.yaml</c> gains
+        /// <c>multi-link-order-is-value</c>: a multi-link's order is part of its value, so a list that holds the same ids in
+        /// another order is another value; a writer writes the entries in the order it holds them, and a tool that decides
+        /// whether a list has changed compares it place by place. Its cases are
+        /// <c>fixtures/folder-reader/multi-link-order.cases.json</c> (one pair of world folders, two pairs of bodies), which
+        /// <see cref="OWEdit{T}"/> already passed: it compares a list place by place, so a reorder alone is sent.
+        /// <c>walk/lint_folder.py</c> names folder format 0.3.32 for that sentence (it gains no check);
+        /// <see cref="OWFolderExport.FormatVersion"/> moves to 0.3.32 with it. <c>profiles/address.fixture.json</c> holds
+        /// eight more cases, 238: a lone type word is matched as written (<c>ow://Event</c> refuses as <c>bad_world</c>), and
+        /// a read at or past the end of a text answers none; <see cref="OWAddress"/> already answered all of them.
+        /// <c>phrases.json</c> gains two rows for Location's market fields; <c>profiles/calendar.md</c> cuts a sentence. The
+        /// generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "dc97c16b36daef4e0261ad9e4e8881f3222a591d9ec681be3294fe79d62cae84";
+            "9902c81f68bfd10bc11c4f0f61ae4c7ac81e55ac0ace9d10585cd03a3913c946";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
