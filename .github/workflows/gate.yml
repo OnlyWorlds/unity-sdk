@@ -49,6 +49,8 @@ jobs:
           unityVersion: 6000.4.0f1
           testMode: editmode
           artifactsPath: test-results
+          # Each test logs its start (Tests/Editor/OWTestTrace.cs), so a run that stops answering names its test.
+          customParameters: -owTestTrace
 
       - uses: actions/upload-artifact@v4
         if: always()
