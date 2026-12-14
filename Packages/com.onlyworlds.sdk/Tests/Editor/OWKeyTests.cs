@@ -59,14 +59,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [Test]
         public void ReadOnlyFields_MatchTheWireContract()
         {
-            // Mirrors READ_ONLY_FIELDS in the npm SDK (4.42.3). A divergence means one client gets
-            // 422s the other does not.
+            // Mirrors READ_ONLY_FIELDS in the npm SDK (4.255.0: the platform's three marks among them). A divergence
+            // means one client gets 422s the other does not.
             CollectionAssert.AreEquivalent(
-                new[] { "world", "type", "created_at", "updated_at", "change_seq", "known_of" },
+                new[] { "world", "type", "created_at", "updated_at", "change_seq", "known_of", "hidden", "x_served_trimmed" },
                 OWPayload.ReadOnlyFields);
 
             Assert.IsTrue(OWPayload.IsReadOnly("world"));
             Assert.IsTrue(OWPayload.IsReadOnly("known_of"));
+            Assert.IsTrue(OWPayload.IsReadOnly("x_served_trimmed"));
+            Assert.IsFalse(OWPayload.IsReadOnly("x_tool_note"), "an extension is never read-only");
             Assert.IsFalse(OWPayload.IsReadOnly("name"));
         }
     }
