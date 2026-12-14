@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 162;
+        public const int DistSerial = 163;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.162";
+        public const string Tag = "v0.34.1-dist.163";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -689,9 +689,20 @@ namespace OnlyWorlds.Sdk
         /// cases) hold a Markdown reader that sends field by field to the same rule; this package reads neither. The
         /// generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>162 -> 163 (2026-12-14)</b>: canonical unchanged, no schema file, ruling or folder-reader fixture moved; folder
+        /// format still 0.3.32. <c>profiles/message.md</c> gains rule 6: the room mark changes nothing in the addressing,
+        /// sender, unread and thread rules, so a message that carries <c>x_room_of</c> is read by them exactly as one without
+        /// it; <c>profiles/room.md</c> gains rule 7, the same from the room's side. <c>profiles/message.fixture.json</c> holds
+        /// eight room-mark cases, 131 in all (addressed 14, unread 31), which <see cref="OWMessage"/> already answered; the
+        /// test copy in <c>Tests/Editor/Fixtures/message/</c> is the dist's bytes again. The README now says a tool leaves
+        /// <c>x_served_trimmed</c> out of what it sends to the platform, which refuses a write that carries it, naming the
+        /// key: this package's element writes do (<c>OWPayload.ReadOnlyFields</c>). The generated models changed in their
+        /// serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "539c49fae4c0bf37c6db56065684906074ce0c0cfe36e38172d16c02eba956a8";
+            "171b2a0421658b5a596e9ed17b97710434d82b2e74cd36c71efcbbbe2004265c";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.

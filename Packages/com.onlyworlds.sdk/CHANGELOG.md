@@ -85,14 +85,16 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   and `left_out_seal` goes back as served. A whole body read and sent back no longer meets the server's 422 naming
   `x_served_trimmed`; `OWApiError.IsServedTrimmedNotWritable` now comes only from a hand-made `RequestAsync`. Parity
   with the TypeScript SDK 4.255.0, its test vector ported.
-- **Schema pin to serial 162** (`v0.34.1-dist.162`; serial 161 before it) and folder exports stamp `format_version`
-  0.3.32. Serial 161: the standard now rules that a multi-link's order is part of its value: the same ids in another
+- **Schema pin to serial 163** (`v0.34.1-dist.163`; serials 161 and 162 before it) and folder exports stamp
+  `format_version` 0.3.32. Serial 161: the standard now rules that a multi-link's order is part of its value: the same
+  ids in another
   order are another value, and a tool that decides whether a list has changed compares it place by place. `OWEdit`
   already did, so a reorder alone is sent; a test now holds it to the standard's cases. The address profile gains
   eight cases (`ow://Event` refuses as `bad_world`; a read at or past the end of a text finds nothing), which
   `OWAddress` already answered. Serial 162 moves the README's and the message page's wording and the Markdown
-  profile, which this package does not read. Nothing changes in a reader; the generated models changed in their
-  serial stamp only.
+  profile, which this package does not read. Serial 163: the message profile's fixture holds eight room-mark cases,
+  131 in all: a message carrying the room mark (`x_room_of`) is read as any other, which `OWMessage` already did.
+  Nothing changes in a reader; the generated models changed in their serial stamp only.
 
 - **Schema pin to serial 160** (`v0.34.1-dist.160`). One phrase in the presentation file `phrases.json` changes: read
   from the Character, the protagonist link now says "protagonist of". This package does not read that file. No schema
