@@ -83,7 +83,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// <see cref="Account"/>, <see cref="Device"/>, or null for nothing. A public page offers those rows, and an
         /// <see cref="Account"/> row only as one that opens nothing ("Needs an account").
-        /// <see cref="OWOpeners.For(IReadOnlyList{OWTool}, string, JObject, OWOpenerSurface)"/> refuses any other word.
+        /// <see cref="OWOpeners.For(IReadOnlyList{OWTool}, string, JObject, OWOpenerSurface)"/> leaves a row with any other word out.
         /// </summary>
         public string Needs { get; }
 
@@ -91,7 +91,7 @@ namespace OnlyWorlds.Sdk
         /// What the element door does not open, in the lens profile's graph section's words (<see cref="OWOpeners.ElementMarks"/>:
         /// <c>room</c>, <c>hidden</c>, <c>proposed</c>, <c>map_space</c>, <c>reading_aid</c>); empty when it opens every
         /// element, and on a list older than the key. Given the element, the menu leaves the row out for an element that
-        /// carries one of them. A word outside the list's, or a skip on a row with no element door, is refused there.
+        /// carries one of them. A word outside the list's, or a skip on a row with no element door, leaves the row out there.
         /// </summary>
         public IReadOnlyList<string> ElementSkips { get; }
 
@@ -100,8 +100,8 @@ namespace OnlyWorlds.Sdk
         /// null when it opens every type, and on a list older than the key. On an element's menu the row is left out for
         /// an element of another type, world door or not: the tool opens other kinds of element, so its world is not offered
         /// from this one either. The type is read from the address, so no element body is needed; a world's menu reads no
-        /// element types. A word outside the 22, an empty list, a repeat, or types on a row with no element door, is refused
-        /// there.
+        /// element types. A word outside the 22, an empty list, a repeat, or types on a row with no element door, leaves the
+        /// row out there.
         /// </summary>
         public IReadOnlyList<string> ElementTypes { get; }
 
@@ -109,7 +109,7 @@ namespace OnlyWorlds.Sdk
         /// True when the links open a public world for someone not signed in, though <see cref="Needs"/> is
         /// <see cref="Account"/> for a private one: a public page offers the row live instead of "Needs an account".
         /// Anywhere else the row reads as <see cref="Needs"/> says, since only the public page knows the world is public.
-        /// False when absent, and on a list older than the key. True beside any other <see cref="Needs"/> is refused there.
+        /// False when absent, and on a list older than the key. True beside any other <see cref="Needs"/> leaves the row out there.
         /// </summary>
         public bool OpensPublic { get; }
 
@@ -117,7 +117,7 @@ namespace OnlyWorlds.Sdk
         /// The only worlds the links open, as world ids (UUIDs in lower case, as keel serves them), for a tool that carries
         /// a few worlds of its own: a menu offers the row only on those worlds and on their elements, for a member and on a
         /// public page alike. Null when it opens any world, and on a list older than the key. An empty list, a repeat, or
-        /// anything but a lower-case world id in it is refused there.
+        /// anything but a lower-case world id in it leaves the row out there.
         /// </summary>
         public IReadOnlyList<string> Worlds { get; }
     }
@@ -140,8 +140,25 @@ namespace OnlyWorlds.Sdk
             Open = open;
         }
 
-        /// <summary>The list's id for the tool, the row's <see cref="OWOpener.Id"/> in the menu.</summary>
+        private OWTool(string id, string fault)
+        {
+            Id = id;
+            Fault = fault;
+        }
+
+        /// <summary>
+        /// The list's id for the tool, the row's <see cref="OWOpener.Id"/> in the menu. On a row that cannot be read
+        /// (<see cref="Fault"/>), its id when it has a string one, else null.
+        /// </summary>
         public string Id { get; }
+
+        /// <summary>
+        /// Null for a row that was read. For a row of a served list that <see cref="FromJson(JArray)"/> could not read,
+        /// what is wrong with it (<c>tool flint: open.world is a link template or null</c>): the row keeps its place in the
+        /// list, carries nothing else, and <see cref="OWOpeners"/> leaves it out of every menu and hands it to the caller
+        /// as an <see cref="OWOpenerSkip"/>.
+        /// </summary>
+        public string Fault { get; }
 
         public string Name { get; }
 
@@ -166,47 +183,78 @@ namespace OnlyWorlds.Sdk
         public static OWTool FromJson(JObject row)
         {
             if (row == null) throw new ArgumentNullException(nameof(row), "OWTool.FromJson: a tools row is an object");
-            var id = row["id"];
-            var name = row["name"];
-            if (id?.Type != JTokenType.String || name?.Type != JTokenType.String)
-                throw new ArgumentException("OWTool.FromJson: each tools row is an object with an id and a name", nameof(row));
-            var rid = (string)id;
-            OWToolOpen open = null;
-            var o = row["open"];
-            if (o != null && o.Type != JTokenType.Null)
+            try
             {
-                if (!(o is JObject door)) throw new ArgumentException($"OWTool.FromJson: tool {rid}: open is an object or null", nameof(row));
-                open = new OWToolOpen(Text(door, "world", rid, "open."), Text(door, "element", rid, "open."), Text(door, "needs", rid, "open."),
-                    Words(door, "element_skips", rid, string.Join(", ", OWOpeners.ElementMarks)),
-                    Words(door, "element_types", rid, string.Join(", ", OWElementTypes.Slugs)),
-                    Flag(door, "opens_public", rid, "open."),
-                    Words(door, "worlds", rid, "world ids (UUIDs in lower case)"));
+                return Read(row);
             }
-
-            return new OWTool(rid, (string)name, Text(row, "url", rid, ""), Text(row, "client", rid, ""), Text(row, "rung", rid, ""), open);
+            catch (RowFault f)
+            {
+                throw new ArgumentException("OWTool.FromJson: " + f.Message, f.Key);
+            }
         }
 
-        /// <summary>The rows of a tools list as served: its <c>tools</c> array.</summary>
+        /// <summary>
+        /// The rows of a tools list as served: its <c>tools</c> array. A row that cannot be read (not an object, or a key
+        /// <see cref="FromJson(JObject)"/> refuses) is no refusal here: it keeps its place in the list as a row whose
+        /// <see cref="Fault"/> says what is wrong, which <see cref="OWOpeners"/> leaves out and hands to the caller, so one
+        /// bad row never takes the rest of the menu away.
+        /// </summary>
         public static List<OWTool> FromJson(JArray rows)
         {
             if (rows == null) throw new ArgumentNullException(nameof(rows), "OWTool.FromJson: the tools list's rows are an array");
             var list = new List<OWTool>(rows.Count);
             foreach (var r in rows)
             {
-                if (!(r is JObject row))
-                    throw new ArgumentException("OWTool.FromJson: each tools row is an object with an id and a name", nameof(rows));
-                list.Add(FromJson(row));
+                var id = r is JObject o && o["id"]?.Type == JTokenType.String ? (string)o["id"] : null;
+                try
+                {
+                    if (!(r is JObject row)) throw new RowFault(OWOpeners.NotARow, nameof(rows));
+                    list.Add(Read(row));
+                }
+                catch (RowFault f)
+                {
+                    list.Add(new OWTool(id, f.Message));
+                }
             }
 
             return list;
+        }
+
+        private static OWTool Read(JObject row)
+        {
+            var id = row["id"];
+            var name = row["name"];
+            if (id?.Type != JTokenType.String || name?.Type != JTokenType.String) throw new RowFault(OWOpeners.NotARow, nameof(row));
+            var rid = (string)id;
+            OWToolOpen open = null;
+            var o = row["open"];
+            if (o != null && o.Type != JTokenType.Null)
+            {
+                if (!(o is JObject door)) throw new RowFault($"tool {rid}: open is an object or null", nameof(row));
+                open = new OWToolOpen(Template(door, "world", rid), Template(door, "element", rid), Text(door, "needs", rid, "open."),
+                    Words(door, "element_skips", rid, $"is a list of {string.Join(", ", OWOpeners.ElementMarks)}"),
+                    Words(door, "element_types", rid, $"is null or a non-empty list of distinct type words ({string.Join(", ", OWElementTypes.Slugs)})"),
+                    Flag(door, "opens_public", rid, "open."),
+                    Words(door, "worlds", rid, "is null or a non-empty list of distinct world ids (UUIDs in lower case)"));
+            }
+
+            return new OWTool(rid, (string)name, Text(row, "url", rid, ""), Text(row, "client", rid, ""), Text(row, "rung", rid, ""), open);
+        }
+
+        /// <summary>A link template: a string or null, in the TypeScript reader's words.</summary>
+        private static string Template(JObject o, string key, string row)
+        {
+            var token = o[key];
+            if (token == null || token.Type == JTokenType.Null) return null;
+            if (token.Type != JTokenType.String) throw new RowFault($"tool {row}: open.{key} is a link template or null", key);
+            return (string)token;
         }
 
         private static string Text(JObject o, string key, string row, string path)
         {
             var token = o[key];
             if (token == null || token.Type == JTokenType.Null) return null;
-            if (token.Type != JTokenType.String)
-                throw new ArgumentException($"OWTool.FromJson: tool {row}: {path}{key} is a string or null", key);
+            if (token.Type != JTokenType.String) throw new RowFault($"tool {row}: {path}{key} is a string or null", key);
             return (string)token;
         }
 
@@ -216,7 +264,7 @@ namespace OnlyWorlds.Sdk
             var token = o[key];
             if (token == null) return false;
             if (token.Type != JTokenType.Boolean)
-                throw new ArgumentException($"OWTool.FromJson: tool {row}: {path}{key} is true or false; got {token.ToString(Newtonsoft.Json.Formatting.None)}", key);
+                throw new RowFault($"tool {row}: {path}{key} is true or false; got {token.ToString(Newtonsoft.Json.Formatting.None)}", key);
             return (bool)token;
         }
 
@@ -224,7 +272,7 @@ namespace OnlyWorlds.Sdk
         /// A list of words, or null when the key is absent or null (an empty list stays empty). Which words, and whether
         /// an empty list is one, is <see cref="OWOpeners"/>' check.
         /// </summary>
-        private static List<string> Words(JObject o, string key, string row, string which)
+        private static List<string> Words(JObject o, string key, string row, string rule)
         {
             var token = o[key];
             if (token == null || token.Type == JTokenType.Null) return null;
@@ -239,10 +287,45 @@ namespace OnlyWorlds.Sdk
             }
             else words = null;
 
-            if (words == null)
-                throw new ArgumentException($"OWTool.FromJson: tool {row}: open.{key} is null or a list of {which}; got {token.ToString(Newtonsoft.Json.Formatting.None)}", key);
+            if (words == null) throw new RowFault($"tool {row}: open.{key} {rule}; got {token.ToString(Newtonsoft.Json.Formatting.None)}", key);
             return words;
         }
+    }
+
+    /// <summary>A tools row's own fault: the row is left out of the menu, never the whole menu refused.</summary>
+    internal sealed class RowFault : Exception
+    {
+        public RowFault(string what, string key)
+            : base(what)
+        {
+            Key = key;
+        }
+
+        /// <summary>The parameter a refusal of the row names, for <see cref="OWTool.FromJson(JObject)"/>.</summary>
+        public string Key { get; }
+    }
+
+    /// <summary>
+    /// A tools row <see cref="OWOpeners"/> left out because it cannot be read, as <see cref="OWOpenersOptions.OnSkip"/> is
+    /// handed it.
+    /// </summary>
+    public sealed class OWOpenerSkip
+    {
+        public OWOpenerSkip(string id, int index, string reason)
+        {
+            Id = id;
+            Index = index;
+            Reason = reason;
+        }
+
+        /// <summary>The row's <c>id</c>, when it has a string one; else null.</summary>
+        public string Id { get; }
+
+        /// <summary>The row's place in the tools list, from 0.</summary>
+        public int Index { get; }
+
+        /// <summary>What is wrong with the row (<c>tool skiff: open.world is a javascript: link, which opens no app</c>).</summary>
+        public string Reason { get; }
     }
 
     /// <summary>What the surface drawing the menu knows of itself and its reader. <see cref="OWOpeners"/> guesses none of it.</summary>
@@ -343,6 +426,13 @@ namespace OnlyWorlds.Sdk
         /// that differs by more than case is refused.
         /// </summary>
         public JObject Element { get; set; }
+
+        /// <summary>
+        /// Called once for each tools row left out because it cannot be read (see <see cref="OWOpeners"/>), in the list's
+        /// order, before the call returns. Null: the call says it once on <c>Debug.LogWarning</c>, one line naming every
+        /// row left out. Not a JSON key: <see cref="FromJson"/> never sets it.
+        /// </summary>
+        public Action<OWOpenerSkip> OnSkip { get; set; }
 
         /// <summary>The options written as JSON, with the shared fixture's keys (<c>element</c>).</summary>
         /// <exception cref="ArgumentException">An unknown key, or an element that is not an object or null, named.</exception>
@@ -469,18 +559,25 @@ namespace OnlyWorlds.Sdk
     /// <see cref="OWAddress.ElementAddress(string, string, string, string, string, int?)"/> refuses. An
     /// <see cref="ArgumentException"/> whose message names it refuses the rest: a kind that is neither, an element's
     /// openers asked of an address with no element, an unknown key on the address, a missing or unknown audience, an
-    /// element given for a world's menu or naming another element than the address, a tools row that is not one (a
-    /// <c>needs</c>, an <c>element_skips</c> or an <c>element_types</c> word outside the list's format, an empty or repeating
-    /// <c>element_types</c>, skips or types on a row with no element door, or <c>opens_public</c> true beside a
-    /// <c>needs</c> other than <c>account</c>, or a <c>worlds</c> that is not null or a non-empty list of distinct world ids
-    /// in lower case, included, and a link that opens no app: an
-    /// <c>open.world</c> or <c>open.element</c> that does not begin with its scheme, or whose scheme is
-    /// <c>javascript</c>, <c>data</c>, <c>vbscript</c>, <c>file</c>, <c>blob</c> or <c>about</c>, in any case, or that
-    /// holds <c>{from}</c> in any other form or more than once, on any row and either kind of menu).
-    /// <see cref="OWAddressException"/>
-    /// is an <see cref="ArgumentException"/> too: catch it first. An element given whose own id is the address's but held
-    /// in upper case is no refusal: no address can name it, so the answer is no rows, given after every check above has
-    /// run (a bad tools row is still refused for it).
+    /// element given for a world's menu or naming another element than the address, and a <c>tools</c> that is null (the
+    /// only value a typed list holds that is not a list). <see cref="OWAddressException"/> is an
+    /// <see cref="ArgumentException"/> too: catch it first. An element given whose own id is the address's but held in
+    /// upper case is no refusal: no address can name it, so the answer is no rows, given after every row has been read.
+    /// </para>
+    /// <para>
+    /// A tools row that is not one is left out, and the rest of the menu answered as if it were not in the list: a row
+    /// <see cref="OWTool.FromJson(JArray)"/> could not read (its <see cref="OWTool.Fault"/>), a null row or one with no
+    /// id or name, a <c>needs</c>, an <c>element_skips</c> or an <c>element_types</c> word outside the list's format, an
+    /// empty or repeating <c>element_types</c>, skips or types on a row with no element door, <c>opens_public</c> true
+    /// beside a <c>needs</c> other than <c>account</c>, a <c>worlds</c> that is not null or a non-empty list of distinct
+    /// world ids in lower case, and a link that opens no app: an <c>open.world</c> or <c>open.element</c> that does not
+    /// begin with its scheme, or whose scheme is <c>javascript</c>, <c>data</c>, <c>vbscript</c>, <c>file</c>,
+    /// <c>blob</c> or <c>about</c>, in any case, or that holds <c>{from}</c> in any other form or more than once, on any
+    /// row (listed or not) and either kind of menu. Each row left out is handed to <see cref="OWOpenersOptions.OnSkip"/>,
+    /// in the list's order before the call returns, as an <see cref="OWOpenerSkip"/> (the row's id when it has one, its
+    /// place in the list from 0, and what is wrong with it). With no handler, the call says it once on
+    /// <c>Debug.LogWarning</c>, one line naming every row left out (its id, or <c>#index</c>) and why. The site's own row
+    /// is the function's, never read from the list.
     /// </para>
     /// </remarks>
     public static class OWOpeners
@@ -699,86 +796,129 @@ namespace OnlyWorlds.Sdk
             var site = kind == Element ? page : OWAddress.ElementAddress(OWAddress.Human, world);
             var siteState = tool == SiteId ? OWOpenerState.YouAreHere : Offline(site) ? OWOpenerState.NeedsAConnection : null;
             var rows = new List<OWOpener> { new OWOpener(SiteId, SiteName, site, siteState) };
-            foreach (var r in tools)
+            var skipped = new List<OWOpenerSkip>();
+            for (var index = 0; index < tools.Count; index++)
             {
-                if (r == null || r.Id == null || r.Name == null) Fail("each tools row has an id and a name", nameof(tools));
-                var open = r.Open;
-                if (open == null) continue;
-                CheckTemplate(r.Id, "world", open.World);
-                CheckTemplate(r.Id, "element", open.Element);
-                var needs = open.Needs;
-                if (needs != null && needs != OWToolOpen.Account && needs != OWToolOpen.Device)
-                    Fail($"tool {r.Id}: open.needs is 'account', 'device' or null; got \"{needs}\"", nameof(tools));
-                if (open.OpensPublic && needs != OWToolOpen.Account)
-                    Fail($"tool {r.Id}: open.opens_public is true only beside needs 'account'; got needs {(needs == null ? "null" : "\"" + needs + "\"")}", nameof(tools));
-                var skips = open.ElementSkips ?? (IReadOnlyList<string>)Array.Empty<string>();
-                foreach (var s in skips)
+                var r = tools[index];
+                // A row's own fault (a RowFault) leaves out that row only; the rest of the menu is answered.
+                try
                 {
-                    if (s == null || !Contains(ElementMarks, s))
-                        Fail($"tool {r.Id}: open.element_skips is a list of {string.Join(", ", ElementMarks)}; got {(s == null ? "null" : "\"" + s + "\"")}", nameof(tools));
+                    var row = RowOf(r, kind, world, values, surface, audience, marks);
+                    if (row != null) rows.Add(row);
                 }
-
-                if (open.Element == null && skips.Count > 0)
-                    Fail($"tool {r.Id}: open.element_skips names what an element door leaves out, and the row has none", nameof(tools));
-                var types = open.ElementTypes;
-                if (types != null && !AreTypeWords(types))
-                    Fail($"tool {r.Id}: open.element_types is null or a non-empty list of distinct type words ({string.Join(", ", OWElementTypes.Slugs)}); got [{string.Join(", ", WordsAsWritten(types))}]", nameof(tools));
-                if (open.Element == null && types != null)
-                    Fail($"tool {r.Id}: open.element_types names what an element door opens, and the row has none", nameof(tools));
-                var worlds = open.Worlds;
-                if (worlds != null && !AreWorldIds(worlds))
-                    Fail($"tool {r.Id}: open.worlds is null or a non-empty list of distinct world ids (UUIDs in lower case); got [{string.Join(", ", WordsAsWritten(worlds))}]", nameof(tools));
-                if (r.Rung != OWTool.Listed) continue;
-                // A tool that opens only the worlds it lists is no door on another world, nor on an element of one. The
-                // address's world is read in lowercase (above).
-                if (worlds != null && !Contains(worlds, world)) continue;
-                if (audience == OWOpenerSurface.Public && needs == OWToolOpen.Device) continue;
-                var template = kind == Element ? open.Element ?? open.World : open.World;
-                if (template == null) continue;
-                // An element door that cannot open this element is no door (a row with skips has one: refused above).
-                if (kind == Element && marks.Exists(m => Contains(skips, m))) continue;
-                // A tool that opens other kinds of element is no door for this one, and offers no world fallback either.
-                if (kind == Element && types != null && !Contains(types, values["type"])) continue;
-                // The first that holds. A word the row needs (it cannot open now) comes before "Opens the world" (it
-                // opens, somewhere else), so a world door alone that needs a sign-in says the sign-in. With no
-                // connection a web link opens nothing, whatever else it needs.
-                // {from} first, then {world}, {type} and {id}.
-                var href = Placeholder.Replace(FillFrom(template, tool), m => values[m.Groups[1].Value]);
-                // What the row needs on this surface: a public page shows a public world, which a row that opens one
-                // opens with nothing signed in.
-                var need = audience == OWOpenerSurface.Public && open.OpensPublic ? null : needs;
-                string state = null;
-                if (tool != null && r.Client == tool) state = OWOpenerState.YouAreHere;
-                else if (Offline(href)) state = OWOpenerState.NeedsAConnection;
-                else if (audience == OWOpenerSurface.Public && need == OWToolOpen.Account) state = OWOpenerState.NeedsAnAccount;
-                else if (need == OWToolOpen.Account && !surface.Browser) state = OWOpenerState.OpensInYourBrowser;
-                else if (need == OWToolOpen.Account && surface.SignedIn == false) state = OWOpenerState.SignInFirst(r.Name);
-                else if (need == OWToolOpen.Device && surface.Phone) state = OWOpenerState.NeedsTheWorldOnThisPhone;
-                else if (kind == Element && open.Element == null) state = OWOpenerState.OpensTheWorld;
-                rows.Add(new OWOpener(r.Id, r.Name, href, state));
+                catch (RowFault f)
+                {
+                    skipped.Add(new OWOpenerSkip(r?.Id, index, f.Message));
+                }
             }
 
-            // An element held in upper case: no rows, now that every row of the list has been checked.
+            // Never silent: each row left out goes to the caller's handler, or, with none, one line to the console.
+            var onSkip = options?.OnSkip;
+            if (onSkip != null)
+            {
+                foreach (var s in skipped) onSkip(s);
+            }
+            else if (skipped.Count > 0)
+            {
+                var named = new List<string>();
+                foreach (var s in skipped) named.Add($"{s.Id ?? "#" + s.Index} ({s.Reason})");
+                Warning("OWOpeners.For: left out tools rows (OWOpenersOptions.OnSkip takes them): " + string.Join("; ", named));
+            }
+
+            // An element held in upper case: no rows, now that every row of the list has been read.
             return unnamed ? new List<OWOpener>() : rows;
+        }
+
+        /// <summary>One line where a developer looks when no <see cref="OWOpenersOptions.OnSkip"/> is given; a test sets its own.</summary>
+        internal static Action<string> Warning = UnityEngine.Debug.LogWarning;
+
+        /// <summary>The text of a tools row that is not a row: not an object, or no string id or name.</summary>
+        internal const string NotARow = "each tools row is an object with an id and a name";
+
+        /// <summary>A tools row's menu row, or null when it offers none here; a <see cref="RowFault"/> when it cannot be read.</summary>
+        private static OWOpener RowOf(OWTool r, string kind, string world, Dictionary<string, string> values, OWOpenerSurface surface,
+            string audience, List<string> marks)
+        {
+            if (r == null) throw new RowFault(NotARow, "tools");
+            if (r.Fault != null) throw new RowFault(r.Fault, "tools");
+            if (r.Id == null || r.Name == null) throw new RowFault(NotARow, "tools");
+            var open = r.Open;
+            if (open == null) return null;
+            CheckTemplate(r.Id, "world", open.World);
+            CheckTemplate(r.Id, "element", open.Element);
+            var needs = open.Needs;
+            if (needs != null && needs != OWToolOpen.Account && needs != OWToolOpen.Device)
+                RowFail($"tool {r.Id}: open.needs is 'account', 'device' or null; got \"{needs}\"");
+            if (open.OpensPublic && needs != OWToolOpen.Account)
+                RowFail($"tool {r.Id}: open.opens_public is true only beside needs 'account'; got needs {(needs == null ? "null" : "\"" + needs + "\"")}");
+            var skips = open.ElementSkips ?? (IReadOnlyList<string>)Array.Empty<string>();
+            foreach (var s in skips)
+            {
+                if (s == null || !Contains(ElementMarks, s))
+                    RowFail($"tool {r.Id}: open.element_skips is a list of {string.Join(", ", ElementMarks)}; got {(s == null ? "null" : "\"" + s + "\"")}");
+            }
+
+            if (open.Element == null && skips.Count > 0)
+                RowFail($"tool {r.Id}: open.element_skips names what an element door leaves out, and the row has none");
+            var types = open.ElementTypes;
+            if (types != null && !AreTypeWords(types))
+                RowFail($"tool {r.Id}: open.element_types is null or a non-empty list of distinct type words ({string.Join(", ", OWElementTypes.Slugs)}); got [{string.Join(", ", WordsAsWritten(types))}]");
+            if (open.Element == null && types != null)
+                RowFail($"tool {r.Id}: open.element_types names what an element door opens, and the row has none");
+            var worlds = open.Worlds;
+            if (worlds != null && !AreWorldIds(worlds))
+                RowFail($"tool {r.Id}: open.worlds is null or a non-empty list of distinct world ids (UUIDs in lower case); got [{string.Join(", ", WordsAsWritten(worlds))}]");
+            if (r.Rung != OWTool.Listed) return null;
+            // A tool that opens only the worlds it lists is no door on another world, nor on an element of one. The
+            // address's world is read in lowercase (above).
+            if (worlds != null && !Contains(worlds, world)) return null;
+            if (audience == OWOpenerSurface.Public && needs == OWToolOpen.Device) return null;
+            var template = kind == Element ? open.Element ?? open.World : open.World;
+            if (template == null) return null;
+            // An element door that cannot open this element is no door (a row with skips has one: left out above).
+            if (kind == Element && marks.Exists(m => Contains(skips, m))) return null;
+            // A tool that opens other kinds of element is no door for this one, and offers no world fallback either.
+            if (kind == Element && types != null && !Contains(types, values["type"])) return null;
+            // The first that holds. A word the row needs (it cannot open now) comes before "Opens the world" (it
+            // opens, somewhere else), so a world door alone that needs a sign-in says the sign-in. With no
+            // connection a web link opens nothing, whatever else it needs.
+            // {from} first, then {world}, {type} and {id}.
+            var tool = surface.Tool;
+            var href = Placeholder.Replace(FillFrom(template, tool), m => values[m.Groups[1].Value]);
+            // What the row needs on this surface: a public page shows a public world, which a row that opens one
+            // opens with nothing signed in.
+            var need = audience == OWOpenerSurface.Public && open.OpensPublic ? null : needs;
+            string state = null;
+            if (tool != null && r.Client == tool) state = OWOpenerState.YouAreHere;
+            else if (!surface.Online && Web.IsMatch(href)) state = OWOpenerState.NeedsAConnection;
+            else if (audience == OWOpenerSurface.Public && need == OWToolOpen.Account) state = OWOpenerState.NeedsAnAccount;
+            else if (need == OWToolOpen.Account && !surface.Browser) state = OWOpenerState.OpensInYourBrowser;
+            else if (need == OWToolOpen.Account && surface.SignedIn == false) state = OWOpenerState.SignInFirst(r.Name);
+            else if (need == OWToolOpen.Device && surface.Phone) state = OWOpenerState.NeedsTheWorldOnThisPhone;
+            else if (kind == Element && open.Element == null) state = OWOpenerState.OpensTheWorld;
+            return new OWOpener(r.Id, r.Name, href, state);
         }
 
         /// <summary>
         /// A template begins with its scheme (a browser drops leading spaces before reading one), and a scheme that opens
-        /// no app is refused, in any case: a row whose link used one would run what it carries when pressed. Null is no door.
+        /// no app is a row that is not one, in any case: a row whose link used one would run what it carries when pressed.
+        /// Null is no door.
         /// </summary>
         private static void CheckTemplate(string row, string key, string template)
         {
             if (template == null) return;
             var m = Scheme.Match(template);
-            if (!m.Success) Fail($"tool {row}: open.{key} begins with its scheme", "tools");
+            if (!m.Success) RowFail($"tool {row}: open.{key} begins with its scheme");
             var scheme = m.Groups[1].Value.ToLowerInvariant();
-            if (Array.IndexOf(NoApp, scheme) >= 0) Fail($"tool {row}: open.{key} is a {scheme}: link, which opens no app", "tools");
+            if (Array.IndexOf(NoApp, scheme) >= 0) RowFail($"tool {row}: open.{key} is a {scheme}: link, which opens no app");
             var froms = 0;
             for (var at = template.IndexOf(From, StringComparison.Ordinal); at >= 0; at = template.IndexOf(From, at + From.Length, StringComparison.Ordinal))
                 froms++;
             if (froms > 1 || (froms == 1 && !FromParam.IsMatch(template)))
-                Fail($"tool {row}: open.{key} holds {From} only as a query parameter's whole value, once: ?NAME={From} or &NAME={From}, then &, # or the end", "tools");
+                RowFail($"tool {row}: open.{key} holds {From} only as a query parameter's whole value, once: ?NAME={From} or &NAME={From}, then &, # or the end");
         }
+
+        private static void RowFail(string what) => throw new RowFault(what, "tools");
 
         /// <summary>
         /// A template's <c>{from}</c> parameter filled with <paramref name="tool"/>, or, when it is null or empty, removed
