@@ -635,6 +635,26 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             BaseUrl = "https://example.test/api/v2",
         });
 
+        /// <summary>
+        /// The exception <paramref name="act"/>'s task ends with, awaited. An async test awaits a refusal and never blocks
+        /// on one: <c>Assert.CatchAsync</c> waits on the Editor's main thread, and a continuation queued back to it there
+        /// never runs (the gate hung on this class five times on 2026-12-14 before a per-test trace named it).
+        /// </summary>
+        private static async Task<T> Refused<T>(System.Func<Task> act, string message) where T : System.Exception
+        {
+            try
+            {
+                await act();
+            }
+            catch (T e)
+            {
+                return e;
+            }
+
+            Assert.Fail(message + ": nothing was thrown");
+            return null;
+        }
+
         /// <summary>A baseline whose last list request is held, then answers 500: a first sync that fails late.</summary>
         private static PausedTransport HeldBaseline()
         {
@@ -697,7 +717,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             }
 
             first.Release();
-            var failed = Assert.CatchAsync<OWApiError>(async () => await firstSync, "the first sync answers its own failure");
+            var failed = await Refused<OWApiError>(() => firstSync, "the first sync answers its own failure");
             Assert.AreEqual(500, failed.StatusCode);
 
             if (answered.HasValue)
@@ -727,7 +747,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var first = HeldBaseline();
             var firstSync = OWSync.BaselineAsync(ClientOf(first), _cache);
             first.Release();
-            Assert.CatchAsync<OWApiError>(async () => await firstSync, "the first sync failed");
+            await Refused<OWApiError>(() => firstSync, "the first sync failed");
             Assert.IsFalse(_cache.Syncing, "a failed walk clears the mark");
 
             var fake = new FakeTransport();
@@ -740,15 +760,15 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             var tipFailed = new FakeTransport();
             tipFailed.Then(503, "{}");
-            Assert.CatchAsync<OWApiError>(async () => await OWSync.IncrementalAsync(ClientOf(tipFailed), _cache),
+            await Refused<OWApiError>(() => OWSync.IncrementalAsync(ClientOf(tipFailed), _cache),
                 "a sync whose tip read fails");
 
             var cancel = new System.Threading.CancellationTokenSource();
             var cancelled = new FakeTransport();
             cancelled.Bodies.Enqueue(Head(10));
             for (var i = 0; i < OWSync.ElementTypes.Length; i++) cancelled.Bodies.Enqueue(EmptyPage);
-            Assert.CatchAsync<System.OperationCanceledException>(async () =>
-                await OWSync.BaselineAsync(ClientOf(cancelled), _cache, onType: (t, n) => cancel.Cancel(), ct: cancel.Token),
+            await Refused<System.OperationCanceledException>(() =>
+                OWSync.BaselineAsync(ClientOf(cancelled), _cache, onType: (t, n) => cancel.Cancel(), ct: cancel.Token),
                 "a baseline cancelled after its first type");
             Assert.AreEqual(9, _cache.Cursor, "the cancel put the cache back");
             Assert.IsFalse(_cache.Syncing, "and cleared the mark");
