@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
@@ -67,12 +68,15 @@ namespace OnlyWorlds.Sdk
             Worlds = worlds == null ? null : Array.AsReadOnly(new List<string>(worlds).ToArray());
         }
 
-        /// <summary>The link that opens a world, holding <c>{world}</c> (the world's id); null without one.</summary>
+        /// <summary>
+        /// The link that opens a world, holding <c>{world}</c> (the world's id) and, if it wants it, <c>{from}</c> (see
+        /// <see cref="OWOpeners"/>); null without one.
+        /// </summary>
         public string World { get; }
 
         /// <summary>
-        /// The link that opens one element, holding <c>{id}</c> and, if it needs them, <c>{world}</c> and <c>{type}</c>
-        /// (the type word); null without one.
+        /// The link that opens one element, holding <c>{id}</c> and, if it needs them, <c>{world}</c>, <c>{type}</c>
+        /// (the type word) and <c>{from}</c>; null without one.
         /// </summary>
         public string Element { get; }
 
@@ -439,6 +443,14 @@ namespace OnlyWorlds.Sdk
     /// page it needs nothing and reads as a live row. Anywhere else the row reads as its <c>needs</c> says.
     /// </para>
     /// <para>
+    /// A template may hold <c>{from}</c> as a query parameter's whole value, once (<c>?NAME={from}</c> or
+    /// <c>&amp;NAME={from}</c>, then <c>&amp;</c>, <c>#</c> or the end, in a fragment's own query too): it is filled with
+    /// <see cref="OWOpenerSurface.Tool"/> percent-encoded (every UTF-8 byte but A-Z a-z 0-9 - . _ ~), the surface's own
+    /// row included; when <see cref="OWOpenerSurface.Tool"/> is null or empty the parameter goes with the separator before
+    /// it (<c>X?from={from}&amp;a=1</c> is <c>X?a=1</c>, <c>X?from={from}#top</c> is <c>X#top</c>). Then <c>{world}</c>,
+    /// <c>{type}</c> and <c>{id}</c> are filled.
+    /// </para>
+    /// <para>
     /// Each row's state, the first that holds: "You are here" for the surface's own tool (its <c>client</c> is
     /// <see cref="OWOpenerSurface.Tool"/>); then, when <see cref="OWOpenerSurface.Online"/> is false, "Needs a
     /// connection" for a row whose href is a web address (scheme <c>http:</c> or <c>https:</c>, in any case; a row whose
@@ -463,8 +475,9 @@ namespace OnlyWorlds.Sdk
     /// <c>needs</c> other than <c>account</c>, or a <c>worlds</c> that is not null or a non-empty list of distinct world ids
     /// in lower case, included, and a link that opens no app: an
     /// <c>open.world</c> or <c>open.element</c> that does not begin with its scheme, or whose scheme is
-    /// <c>javascript</c>, <c>data</c>, <c>vbscript</c>, <c>file</c>, <c>blob</c> or <c>about</c>, in any case, on any
-    /// row and either kind of menu). <see cref="OWAddressException"/>
+    /// <c>javascript</c>, <c>data</c>, <c>vbscript</c>, <c>file</c>, <c>blob</c> or <c>about</c>, in any case, or that
+    /// holds <c>{from}</c> in any other form or more than once, on any row and either kind of menu).
+    /// <see cref="OWAddressException"/>
     /// is an <see cref="ArgumentException"/> too: catch it first. An element given whose own id is the address's but held
     /// in upper case is no refusal: no address can name it, so the answer is no rows, given after every check above has
     /// run (a bad tools row is still refused for it).
@@ -485,6 +498,14 @@ namespace OnlyWorlds.Sdk
         public const string SiteName = "onlyworlds.com";
 
         private static readonly Regex Placeholder = new Regex(@"\{(world|type|id)\}", RegexOptions.CultureInvariant);
+
+        private const string From = "{from}";
+
+        /// <summary>
+        /// <c>{from}</c>'s one form: a query parameter's whole value, <c>?NAME={from}</c> or <c>&amp;NAME={from}</c>, then
+        /// <c>&amp;</c>, <c>#</c> or the end (<c>\z</c>: no trailing newline).
+        /// </summary>
+        private static readonly Regex FromParam = new Regex(@"([?&])[A-Za-z0-9_.-]+=\{from\}(?=[&#]|\z)", RegexOptions.CultureInvariant);
 
         /// <summary>A web address: its scheme is http or https. Read from the row's filled href.</summary>
         private static readonly Regex Web = new Regex(@"^https?:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -721,7 +742,8 @@ namespace OnlyWorlds.Sdk
                 // The first that holds. A word the row needs (it cannot open now) comes before "Opens the world" (it
                 // opens, somewhere else), so a world door alone that needs a sign-in says the sign-in. With no
                 // connection a web link opens nothing, whatever else it needs.
-                var href = Placeholder.Replace(template, m => values[m.Groups[1].Value]);
+                // {from} first, then {world}, {type} and {id}.
+                var href = Placeholder.Replace(FillFrom(template, tool), m => values[m.Groups[1].Value]);
                 // What the row needs on this surface: a public page shows a public world, which a row that opens one
                 // opens with nothing signed in.
                 var need = audience == OWOpenerSurface.Public && open.OpensPublic ? null : needs;
@@ -751,6 +773,46 @@ namespace OnlyWorlds.Sdk
             if (!m.Success) Fail($"tool {row}: open.{key} begins with its scheme", "tools");
             var scheme = m.Groups[1].Value.ToLowerInvariant();
             if (Array.IndexOf(NoApp, scheme) >= 0) Fail($"tool {row}: open.{key} is a {scheme}: link, which opens no app", "tools");
+            var froms = 0;
+            for (var at = template.IndexOf(From, StringComparison.Ordinal); at >= 0; at = template.IndexOf(From, at + From.Length, StringComparison.Ordinal))
+                froms++;
+            if (froms > 1 || (froms == 1 && !FromParam.IsMatch(template)))
+                Fail($"tool {row}: open.{key} holds {From} only as a query parameter's whole value, once: ?NAME={From} or &NAME={From}, then &, # or the end", "tools");
+        }
+
+        /// <summary>
+        /// A template's <c>{from}</c> parameter filled with <paramref name="tool"/>, or, when it is null or empty, removed
+        /// with the separator before it, a <c>&amp;</c> it leaves first or a <c>?</c> it leaves dangling mended. A
+        /// template without one as is.
+        /// </summary>
+        private static string FillFrom(string template, string tool)
+        {
+            var m = FromParam.Match(template);
+            if (!m.Success) return template;
+            var before = template.Substring(0, m.Index);
+            var after = template.Substring(m.Index + m.Length);
+            if (!string.IsNullOrEmpty(tool)) return before + m.Value.Substring(0, m.Length - From.Length) + EncodeFrom(tool) + after;
+            if (m.Groups[1].Value == "?") return after.StartsWith("&", StringComparison.Ordinal) ? before + "?" + after.Substring(1) : before + after;
+            var dangling = before.EndsWith("?", StringComparison.Ordinal);
+            if (dangling && (after.Length == 0 || after.StartsWith("#", StringComparison.Ordinal))) return before.Substring(0, before.Length - 1) + after;
+            if (dangling && after.StartsWith("&", StringComparison.Ordinal)) return before + after.Substring(1);
+            return before + after;
+        }
+
+        /// <summary>The tool's client name percent-encoded: A-Z a-z 0-9 - . _ ~ stay, every other UTF-8 byte is %XX.</summary>
+        private static string EncodeFrom(string tool)
+        {
+            var sb = new StringBuilder();
+            foreach (var b in Encoding.UTF8.GetBytes(tool))
+            {
+                var c = (char)b;
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~')
+                    sb.Append(c);
+                else
+                    sb.Append('%').Append(b.ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            return sb.ToString();
         }
 
         private static void Fail(string what, string param) => throw new ArgumentException("OWOpeners.For: " + what, param);

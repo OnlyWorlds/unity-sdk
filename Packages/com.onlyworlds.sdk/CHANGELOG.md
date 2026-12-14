@@ -19,6 +19,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   new key.", which `OWApiError.NeedsSignIn` reads true. `MintWorldKeyAsync`'s doc also says the server's other new
   rule: `keep: true` from a token that has an end is refused with a 422. Parity with the TypeScript SDK 4.252.0, its
   test vector ported.
+- **`{from}` in an Open with link template: a tool learns which menu a reader pressed.** A tools row's `open.world`
+  or `open.element` may hold `{from}` as the whole value of one query parameter (`?NAME={from}` or `&NAME={from}`,
+  then `&`, `#` or the end, at most once). `OWOpeners.For` fills it with `OWOpenerSurface.Tool`, percent-encoded
+  (`A-Z a-z 0-9 - . _ ~` kept, every other UTF-8 byte as `%XX`), before `{world}`, `{type}` and `{id}`; when `Tool` is
+  null or empty, the parameter is dropped with its separator, and a `?` left dangling or an `&` left first is mended
+  (`X?from={from}&a=1` opens `X?a=1`). Any other use of `{from}` refuses the row with an `ArgumentException` naming
+  it. A game that draws the menu sets `Tool` to its own client name to be named in the links. Parity with the
+  TypeScript SDK 4.253.0: the shared Open with fixture holds 15 new cases, the same bytes as the TypeScript and Python
+  packages' copies.
 - **`OWWorldCache.Syncing`**: true while an `OWSync` sync is in flight on the cache, from before its first request to
   its answer or its throw. Not serialized.
 
