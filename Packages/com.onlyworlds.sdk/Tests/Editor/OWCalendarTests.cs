@@ -1076,5 +1076,118 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsFalse(OWCalendar.IsPastExactRange(cfg, -9007199254740991L), "the era's first year is inside the range");
             Assert.AreEqual("1 L", OWCalendar.FormatYearLabel(cfg, -9007199254740991L), "and is worded");
         }
+
+        // ---- Integer answers past 2^53: exact or absent, never wrapped (gaming decision 139) ----
+        // Every expected number is exact, worked in Python's big integers. WIDE is the fixture's
+        // year-length-at-the-safe-integers-line: months of 2^52 and 2^52 - 2 days and Yule between, a year of 2^53 - 1.
+
+        const long B = 9007199254740991L;
+        const string WideJson = @"{""version"": 1, ""grain"": ""day"", ""bundles"": {""months"": {""names"": [""A"", ""B""],
+            ""lengths"": [4503599627370496, 4503599627370494]}}, ""intercalary"": [{""name"": ""Yule"", ""after_month"": 1}]}";
+        const string LongJson = @"{""version"": 1, ""grain"": ""year"", ""eras"": [{""name"": ""Long"", ""abbrev"": ""L"",
+            ""start"": -9007199254740991}, {""name"": ""Down"", ""start"": 0, ""direction"": ""down""}]}";
+
+        /// <summary>12 months of 30 days, a week of 7, a leap day after the last month every 4 years except 100 and 400.</summary>
+        static CalendarConfig Thirties(bool inWeek) => Read(@"{""version"": 2, ""grain"": ""day"", ""bundles"": {""months"": {
+            ""names"": [""M1"", ""M2"", ""M3"", ""M4"", ""M5"", ""M6"", ""M7"", ""M8"", ""M9"", ""M10"", ""M11"", ""M12""],
+            ""lengths"": [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]}, ""week"": {""length"": 7,
+            ""names"": [""d1"", ""d2"", ""d3"", ""d4"", ""d5"", ""d6"", ""d7""]}}, ""intercalary"": [{""name"": ""Leap"",
+            ""after_month"": 12, ""every_years"": 4, ""except"": [100, 400], ""in_week"": " + (inWeek ? "true" : "false") + "}]}");
+
+        /// <summary>One day a year and a leap day every 3 years, offset 2^53 - 1.</summary>
+        static CalendarConfig Threes => Read(@"{""version"": 2, ""grain"": ""day"", ""bundles"": {""months"": {""names"": [""A""],
+            ""lengths"": [1]}}, ""intercalary"": [{""name"": ""Leap"", ""after_month"": 1, ""every_years"": 3, ""offset"": 9007199254740991}]}");
+
+        static object Answer(ParseResult r) => r.IsError ? (object)("error: " + r.Error) : r.Step;
+
+        [Test]
+        public void Wide_TheYearOfAStepNearEitherEnd_IsExact()
+        {
+            var wide = Read(WideJson);
+            Assert.AreEqual(1024, OWCalendar.AbsoluteYear(wide, long.MaxValue), "the top step lies in year 1024 (a wrapped start read 11024)");
+            Assert.AreEqual(-1025, OWCalendar.AbsoluteYear(wide, long.MinValue), "the bottom step lies in year -1025");
+            var thirties = Thirties(true);
+            Assert.AreEqual(25603231259095680L, OWCalendar.AbsoluteYear(thirties, long.MaxValue), "the leap calendar's top year");
+            Assert.AreEqual(-25603231259095681L, OWCalendar.AbsoluteYear(thirties, long.MinValue), "its bottom year");
+            Assert.AreEqual(25603231259095680L, OWCalendar.DisplayYear(thirties, long.MaxValue, null), "shown with no era");
+            var one = Read(@"{""version"": 1, ""grain"": ""year""}");
+            Assert.AreEqual(long.MaxValue, OWCalendar.AbsoluteYear(one, long.MaxValue), "a year of one step: the top step is its own year");
+            Assert.AreEqual(long.MinValue, OWCalendar.AbsoluteYear(one, long.MinValue), "and the bottom one");
+            var skipping = Thirties(false);
+            Assert.AreEqual("d7", OWCalendar.WeekdayForStep(skipping, long.MaxValue), "the top step's weekday, past every leap day the week skips");
+            Assert.AreEqual("d6", OWCalendar.WeekdayForStep(skipping, long.MaxValue - 1), "the step before it");
+            Assert.AreEqual("d1", OWCalendar.WeekdayForStep(skipping, long.MinValue), "the bottom step's, in a year that opens below a long");
+            Assert.AreEqual(9223372036854774784L, Answer(OWCalendar.ParseDate(wide, "A 1", long.MaxValue)), "a date in the year of a now at the top");
+        }
+
+        [Test]
+        public void Wide_TheLeapCheck_IsExactForEveryYear()
+        {
+            var threes = Threes;
+            var leap = threes.Intercalary[0];
+            foreach (var (y, on) in new[] { (long.MaxValue, false), (long.MaxValue - 1, false), (long.MaxValue - 2, true), (long.MinValue, false), (long.MinValue + 1, true) })
+            {
+                Assert.AreEqual(on, OWCalendar.IntercalaryInYear(threes, leap, y), "year " + y + ": (year + offset) mod 3 is 0");
+                Assert.AreEqual(on ? 2 : 1, OWCalendar.YearLength(threes, y), "year " + y + "'s length");
+            }
+            Assert.AreEqual(9223372036854775806L, OWCalendar.YearStartStep(threes, 6917529027641081855L), "the last year that opens inside a long");
+            Assert.AreEqual(long.MinValue, OWCalendar.YearStartStep(threes, -6917529027641081856L), "the first, opening on -2^63 itself");
+        }
+
+        [Test]
+        public void Wide_ADatePastALong_HasNoMonthStartAndNoParse()
+        {
+            var wide = Read(WideJson);
+            CollectionAssert.AreEqual(new[] { 9214364837600033793L, 9218868437227404290L }, OWCalendar.MonthStartSteps(wide, 1023).Select(m => m.Step), "year 1023, inside");
+            CollectionAssert.AreEqual(new[] { -9223372036854774784L, -9218868437227404287L }, OWCalendar.MonthStartSteps(wide, -1024).Select(m => m.Step), "year -1024, inside");
+            foreach (var y in new[] { 1024L, 1372, 2000, -1025, long.MaxValue, long.MinValue })
+                Assert.IsEmpty(OWCalendar.MonthStartSteps(wide, y), "year " + y + ": a month opens past a long (TS: rounded)");
+            Assert.AreEqual(9223372036854774784L, Answer(OWCalendar.ParseDate(wide, "Year 1024")), "year 1024 opens inside");
+            Assert.AreEqual(9223372036854774784L, Answer(OWCalendar.ParseDate(wide, "A 1 1024")), "its first day");
+            foreach (var s in new[] { "Year 1025", "Year 1372", "B 1 1024", "Yule 1024", "Year 9223372036854775807", "Year -1025" })
+                Assert.AreEqual("error: unrecognized: \"" + s + "\"", Answer(OWCalendar.ParseDate(wide, s)), s + ": past a long, refused");
+            Assert.AreEqual("error: unrecognized: \"B 1\"", Answer(OWCalendar.ParseDate(wide, "B 1", long.MaxValue)), "month B in the year of a now at the top");
+            var lng = Read(LongJson);
+            Assert.AreEqual(9214364837600034815L, Answer(OWCalendar.ParseDate(lng, "9223372036854775807 L")), "Long's year 2^63 - 1, inside");
+            Assert.AreEqual("error: not a date in Long", Answer(OWCalendar.ParseDate(lng, "-9223372036854775807 L")),
+                "Long's year -(2^63 - 1) lies below a long, outside Long; its year index lands in Down (a wrapped one landed in Long)");
+            var open = Read(@"{""version"": 1, ""grain"": ""year"", ""eras"": [{""name"": ""Age"", ""start"": 10}]}");
+            Assert.AreEqual("error: unrecognized: \"9223372036854775807 Age\"", Answer(OWCalendar.ParseDate(open, "9223372036854775807 Age")),
+                "an open era holds the date past the top: refused");
+            var closed = Read(@"{""version"": 1, ""grain"": ""year"", ""eras"": [{""name"": ""Age"", ""start"": 10, ""end"": 100}]}");
+            Assert.AreEqual(long.MaxValue, Answer(OWCalendar.ParseDate(closed, "9223372036854775807 Age")),
+                "a closed era does not: the year index is read, in no era");
+        }
+
+        [Test]
+        public void Wide_AnIntegerPastALong_Throws()
+        {
+            var wide = Read(WideJson);
+            Assert.AreEqual(9223372036854774784L, OWCalendar.YearStartStep(wide, 1024), "year 1024 opens inside");
+            Assert.AreEqual(-9223372036854774784L, OWCalendar.YearStartStep(wide, -1024), "year -1024 opens inside");
+            foreach (var y in new[] { 1025L, 1372, -1025, long.MaxValue, long.MinValue })
+                Assert.Throws<System.OverflowException>(() => OWCalendar.YearStartStep(wide, y), "year " + y + " opens past a long: never a wrapped step");
+            var lng = Read(LongJson);
+            Assert.AreEqual(9214364837600034815L, OWCalendar.AbsYearForEraYear(lng, lng.Eras[0], long.MaxValue), "Long's year 2^63 - 1, inside");
+            Assert.AreEqual(-long.MaxValue, OWCalendar.AbsYearForEraYear(lng, lng.Eras[1], long.MaxValue), "Down's year 2^63 - 1, inside");
+            Assert.Throws<System.OverflowException>(() => OWCalendar.AbsYearForEraYear(lng, lng.Eras[0], long.MinValue), "Long's year -2^63 lies below a long (it wrapped to a positive)");
+            Assert.Throws<System.OverflowException>(() => OWCalendar.AbsYearForEraYear(lng, lng.Eras[1], long.MinValue), "Down's year -2^63 is 2^63, past the top");
+            var down = Read(@"{""version"": 1, ""grain"": ""year"", ""eras"": [{""name"": ""Down"", ""start"": 0, ""direction"": ""down""}]}");
+            Assert.AreEqual(5, OWCalendar.DisplayYear(down, -5, down.Eras[0]), "Down shows step -5 as year 5");
+            Assert.Throws<System.OverflowException>(() => OWCalendar.DisplayYear(down, long.MinValue, down.Eras[0]), "and the bottom step as 2^63: past a long");
+            var up = Read(@"{""version"": 1, ""grain"": ""year"", ""eras"": [{""name"": ""Up"", ""start"": 9007199254740991}]}");
+            Assert.AreEqual(9214364837600034817L, OWCalendar.DisplayYear(up, long.MaxValue, up.Eras[0]), "Up's year of the top step, inside");
+            Assert.Throws<System.OverflowException>(() => OWCalendar.DisplayYear(up, long.MinValue, up.Eras[0]), "Up's year of the bottom step lies below a long");
+        }
+
+        [Test]
+        public void Wide_ADurationOfTheSmallestLong_IsSpokenAsTheDoubleIs()
+        {
+            var wide = Read(WideJson);
+            Assert.AreEqual(OWCalendar.FormatDuration(wide, (double)long.MinValue), OWCalendar.FormatDuration(wide, long.MinValue), "no OverflowException from Math.Abs");
+            var plain = Read(@"{""version"": 1, ""grain"": ""day""}");
+            Assert.AreEqual(OWCalendar.FormatDuration(plain, (double)long.MinValue), OWCalendar.FormatDuration(plain, long.MinValue), "with no year");
+            Assert.AreEqual("9223372036854775807 days", OWCalendar.FormatDuration(plain, long.MinValue + 1), "the next long is whole");
+        }
     }
 }

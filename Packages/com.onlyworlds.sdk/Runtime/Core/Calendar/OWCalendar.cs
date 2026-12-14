@@ -856,19 +856,48 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>True when the rule selects absolute year y: FloorMod(y + offset, n) == 0, flipped by each except
-        /// dividing it.</summary>
+        /// dividing it. Each remainder is taken before the sum (TS 4.256.3's sumMod), so the answer is exact for every
+        /// long year, where y + offset itself would pass a long.</summary>
         static bool RuleHolds(LeapRule r, long y)
         {
             if (r.N == 0) return false; // a zero period only slips in by hand (the reader refuses it); TS: NaN, never === 0
-            long Y = y + r.Offset;
-            bool on = FloorMod(Y, r.N) == 0;
-            foreach (var d in r.Except) if (d != 0 && FloorMod(Y, d) == 0) on = !on;
+            bool on = SumMod(y, r.Offset, r.N) == 0;
+            foreach (var d in r.Except) if (d != 0 && SumMod(y, r.Offset, d) == 0) on = !on;
             return on;
         }
 
-        /// <summary>How many k in [a, b) have FloorMod(k + offset, m) == 0.</summary>
-        static long MultiplesIn(long a, long b, long m, long offset) =>
-            m == 0 ? 0 : FloorDiv(b - 1 + offset, m) - FloorDiv(a - 1 + offset, m);
+        /// <summary>FloorMod(y + offset, m), each term reduced first: both remainders are below m, so the sum stays small.</summary>
+        static long SumMod(long y, long offset, long m) => FloorMod(FloorMod(y, m) + FloorMod(offset, m), m);
+
+        /// <summary>How many k in [a, b) have FloorMod(k + offset, m) == 0 (TS 4.256.3's multiplesIn: only the
+        /// offset's remainder counts). Each floor is split at x's own remainder, so no sum leaves a long for any a, b.</summary>
+        static long MultiplesIn(long a, long b, long m, long offset)
+        {
+            if (m == 0) return 0;
+            long o = FloorMod(offset, m);
+            return FloorShifted(b, o - 1, m) - FloorShifted(a, o - 1, m);
+        }
+
+        /// <summary>Floor((x + k) / m) for -1 &lt;= k &lt; m, exact for every long x: Floor(x / m) + Floor((x mod m + k) / m).</summary>
+        static long FloorShifted(long x, long k, long m) => FloorDiv(x, m) + FloorDiv(FloorMod(x, m) + k, m);
+
+        /// <summary>a + b, or null past a long.</summary>
+        static long? AddChecked(long a, long b)
+        {
+            try { return checked(a + b); } catch (OverflowException) { return null; }
+        }
+
+        /// <summary>a - b, or null past a long.</summary>
+        static long? SubChecked(long a, long b)
+        {
+            try { return checked(a - b); } catch (OverflowException) { return null; }
+        }
+
+        /// <summary>a * b, or null past a long.</summary>
+        static long? MulChecked(long a, long b)
+        {
+            try { return checked(a * b); } catch (OverflowException) { return null; }
+        }
 
         /// <summary>
         /// Signed count of the years k the rule selects with 0 &lt;= k &lt; y, minus those with y &lt;= k &lt; 0.
@@ -900,13 +929,46 @@ namespace OnlyWorlds.Sdk
         public static bool IntercalaryInYear(CalendarConfig cfg, CalendarIntercalary ic, long y) =>
             ic.EveryYears == null || RuleHolds(RuleOf(cfg, ic), y);
 
-        /// <summary>First step of absolute year y. YearStartStep(0) == 0 by construction.</summary>
-        public static long YearStartStep(CalendarConfig cfg, long y)
+        /// <summary>First step of absolute year y. YearStartStep(0) == 0 by construction. Exact for every year that
+        /// opens within a long.</summary>
+        /// <exception cref="OverflowException">The year opens past a long (on a year of 2^53 - 1 steps, year 1025 and
+        /// -1025 on; on a year of 365 days, past about ±2.5e16): it has no first step here.</exception>
+        public static long YearStartStep(CalendarConfig cfg, long y) =>
+            YearStart(cfg, y) ?? throw new OverflowException("OWCalendar.YearStartStep: year " + y + " opens past a long");
+
+        /// <summary>The first step of absolute year y, or null past a long: the one checked reading of a year's start
+        /// every path takes. The product and each leap count share y's sign, so a sum that fits never passed through
+        /// one that did not.</summary>
+        static long? YearStart(CalendarConfig cfg, long y)
         {
             var shape = YearShape(cfg);
-            long start = y * shape.BaseLen;
-            foreach (var r in shape.Rules) start += LeapYearsBefore(y, r);
+            long? start = MulChecked(y, shape.BaseLen);
+            foreach (var r in shape.Rules)
+            {
+                if (start == null) return null;
+                start = AddChecked(start.Value, LeapYearsBefore(y, r));
+            }
             return start;
+        }
+
+        /// <summary>True when absolute year y opens after step; a year that opens past a long opens after every step
+        /// when y is above 0, and before every step when it is below.</summary>
+        static bool OpensAfter(CalendarConfig cfg, long step, long y)
+        {
+            long? start = YearStart(cfg, y);
+            return start == null ? y > 0 : step < start.Value;
+        }
+
+        /// <summary>How many steps into absolute year y the step lies: exact where the year itself opens past a long
+        /// (a step near the bottom of the range), since only the difference of the quotients is multiplied back.</summary>
+        static long IntoYear(CalendarConfig cfg, long step, long y)
+        {
+            var shape = YearShape(cfg);
+            long b = shape.BaseLen;
+            if (b <= 0) return step - YearStartStep(cfg, y); // a hand-built year of no steps: no quotient to take
+            long n = (FloorDiv(step, b) - y) * b + FloorMod(step, b);
+            foreach (var r in shape.Rules) n -= LeapYearsBefore(y, r);
+            return n;
         }
 
         /// <summary>Length in steps of absolute year y.</summary>
@@ -947,11 +1009,14 @@ namespace OnlyWorlds.Sdk
             double seed = Math.Floor(step / meanLen);
             // Non-finite seed (a zero-length year): TS returns the non-finite value itself; a long cannot hold
             // it, so 0. Only a hand-built config that bypasses ReadConfig gets here.
-            if (double.IsNaN(seed) || double.IsInfinity(seed) || seed > 9.2e18 || seed < -9.2e18) return 0;
-            long y = (long)seed;
-            // Bounded laps: a config that slips the reader must not hang.
-            for (int i = 0; i < MaxYearCorrection && step < YearStartStep(cfg, y); i++) y -= 1;
-            for (int i = 0; i < MaxYearCorrection && step >= YearStartStep(cfg, y + 1); i++) y += 1;
+            if (double.IsNaN(seed) || double.IsInfinity(seed)) return 0;
+            // From 2^63 on (a year of one step, near the top) the seed is the long's bound, never a cast past it.
+            long y = seed >= 9223372036854775807.0 ? long.MaxValue : seed <= -9223372036854775808.0 ? long.MinValue : (long)seed;
+            // Bounded laps: a config that slips the reader must not hang. Each reads the year's start checked: a start
+            // past a long lies beyond every step on its side, so a year near the top is found, never a wrapped start
+            // (which read as "not yet" for all 10,000 laps).
+            for (int i = 0; i < MaxYearCorrection && y > long.MinValue && OpensAfter(cfg, step, y); i++) y -= 1;
+            for (int i = 0; i < MaxYearCorrection && y < long.MaxValue && !OpensAfter(cfg, step, y + 1); i++) y += 1;
             return y;
         }
 
@@ -1005,20 +1070,25 @@ namespace OnlyWorlds.Sdk
             return best;
         }
 
-        /// <summary>The display year for a step under an era (or the absolute year without one).</summary>
-        public static long DisplayYear(CalendarConfig cfg, long step, CalendarEra era)
+        /// <summary>The display year for a step under an era (or the absolute year without one). Exact whenever that
+        /// year lies within a long. A date past the exact range never reaches it: FormatStep and the labels print the
+        /// step.</summary>
+        /// <exception cref="OverflowException">The era's year of the step lies past a long (a step near either end of
+        /// the range, counted in an era that starts far from it).</exception>
+        public static long DisplayYear(CalendarConfig cfg, long step, CalendarEra era) =>
+            DisplayYearChecked(cfg, step, era)
+            ?? throw new OverflowException("OWCalendar.DisplayYear: the year of step " + step + " in " + era?.Name + " lies past a long");
+
+        static long? DisplayYearChecked(CalendarConfig cfg, long step, CalendarEra era)
         {
             long abs = AbsoluteYear(cfg, step);
             if (era == null || !era.Restart) return abs;
             long b = era.YearBase;
-            if (era.IsDown)
-            {
-                // Counted from the year holding the step just before the pivot, which is year `b` (step -1 with pivot
-                // 0 and base 1 => year 1: no year zero on the down side). A mid-year pivot read its own year's earlier
-                // steps as year b - 1 before TS 4.42.2; a pivot on a year's first step reads as it always did.
-                return AbsoluteYear(cfg, era.Start - 1) - abs + b;
-            }
-            return abs - AbsoluteYear(cfg, era.Start) + b;
+            // A down era is counted from the year holding the step just before the pivot, which is year `b` (step -1
+            // with pivot 0 and base 1 => year 1: no year zero on the down side). A mid-year pivot read its own year's
+            // earlier steps as year b - 1 before TS 4.42.2; a pivot on a year's first step reads as it always did.
+            long? d = era.IsDown ? SubChecked(AbsoluteYear(cfg, era.Start - 1), abs) : SubChecked(abs, AbsoluteYear(cfg, era.Start));
+            return d == null ? null : AddChecked(d.Value, b);
         }
 
         // ---- The year's day sequence (months + intercalary interleave) ----
@@ -1176,7 +1246,7 @@ namespace OnlyWorlds.Sdk
         static StepPosition PositionOf(CalendarConfig cfg, long step)
         {
             long y = AbsoluteYear(cfg, step);
-            long offset = step - YearStartStep(cfg, y);
+            long offset = IntoYear(cfg, step, y);
             if (cfg.Bundles?.Months == null) return new StepPosition { AbsYear = y, Offset = offset };
             var slots = new YearLayout(cfg, y);
             return new StepPosition { AbsYear = y, Offset = offset, Slot = slots.At(offset), Slots = slots };
@@ -1364,10 +1434,12 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// A duration in steps, spoken: "19 years" when the calendar has year structure and the span reaches it,
         /// else "12 days" in the step word. Uses the BASE year length (leap days are noise at duration
-        /// granularity); one decimal below 10 years, whole above.
+        /// granularity); one decimal below 10 years, whole above. <c>long.MinValue</c>, whose size no long holds, is
+        /// spoken as the double overload speaks it.
         /// </summary>
         public static string FormatDuration(CalendarConfig cfg, long steps)
         {
+            if (steps == long.MinValue) return FormatDuration(cfg, (double)steps);
             long n = Math.Abs(steps);
             string unit = StepWord(cfg);
             long? yearLen = DurationYearLength(cfg, unit);
@@ -1421,7 +1493,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The first step of each month in absolute year y, in order. O(config): walks month lengths and
-        /// intercalary placement, never the year's days. Empty when the calendar has no months.
+        /// intercalary placement, never the year's days. Empty when the calendar has no months, and for a year any
+        /// of whose months opens past a long (TS answers rounded numbers there).
         /// </summary>
         public static List<MonthStart> MonthStartSteps(CalendarConfig cfg, long y)
         {
@@ -1431,10 +1504,13 @@ namespace OnlyWorlds.Sdk
             var inter = Inter(cfg);
             bool Active(CalendarIntercalary ic) => IntercalaryInYear(cfg, ic, y);
             long offset = inter.Count(i => i.AfterMonth == 0 && Active(i));
-            long start = YearStartStep(cfg, y);
+            long? start = YearStart(cfg, y);
+            if (start == null) return new List<MonthStart>();
             for (int m = 1; m <= months.Names.Count; m++)
             {
-                output.Add(new MonthStart { Month = m, Name = months.Names[m - 1], Step = start + offset });
+                long? step = AddChecked(start.Value, offset);
+                if (step == null) return new List<MonthStart>();
+                output.Add(new MonthStart { Month = m, Name = months.Names[m - 1], Step = step.Value });
                 offset += months.Lengths[m - 1] + inter.Count(i => i.AfterMonth == m && Active(i));
             }
             return output;
@@ -1456,15 +1532,45 @@ namespace OnlyWorlds.Sdk
 
         // ---- Parse ----
 
-        /// <summary>Absolute year for an era-local display year (inverse of DisplayYear).</summary>
-        public static long AbsYearForEraYear(CalendarConfig cfg, CalendarEra era, long Y)
+        /// <summary>Absolute year for an era-local display year (inverse of DisplayYear). Exact whenever the absolute
+        /// year lies within a long.</summary>
+        /// <exception cref="OverflowException">The absolute year lies past a long (an era's year near either end of
+        /// the range, as Long's year -2^63 from a start at -(2^53 - 1)).</exception>
+        public static long AbsYearForEraYear(CalendarConfig cfg, CalendarEra era, long Y) =>
+            AbsYearForEraYearChecked(cfg, era, Y)
+            ?? throw new OverflowException("OWCalendar.AbsYearForEraYear: year " + Y + " of " + era.Name + " lies past a long");
+
+        /// <summary>AbsYearForEraYear, or null past a long.</summary>
+        static long? AbsYearForEraYearChecked(CalendarConfig cfg, CalendarEra era, long Y)
         {
             if (!era.Restart) return Y;
-            long b = era.YearBase;
+            long? counted = SubChecked(Y, era.YearBase);
+            if (counted == null) return null;
             // The inverse of DisplayYear's down count (from the year holding the step before the pivot, TS 4.42.2). The
             // old inverse, AbsoluteYear(start) - (Y - b + 1), read a mid-year pivot's down dates one year early.
-            if (era.IsDown) return AbsoluteYear(cfg, era.Start - 1) - (Y - b);
-            return AbsoluteYear(cfg, era.Start) + (Y - b);
+            if (era.IsDown) return SubChecked(AbsoluteYear(cfg, era.Start - 1), counted.Value);
+            return AddChecked(AbsoluteYear(cfg, era.Start), counted.Value);
+        }
+
+        /// <summary>Where AbsYearForEraYearChecked went past a long: 1 above the top, -1 below the bottom (a down
+        /// era counts back, so a large year lies low).</summary>
+        static int PastSide(CalendarEra era, long Y)
+        {
+            bool up = Y >= era.YearBase;
+            return era.IsDown ? (up ? -1 : 1) : (up ? 1 : -1);
+        }
+
+        /// <summary>The era holding every step past a long on one side (1 above, -1 below), or null: EraForStep's
+        /// choice among the domains open on that side.</summary>
+        static CalendarEra EraPast(CalendarConfig cfg, int side)
+        {
+            CalendarEra best = null;
+            foreach (var d in ResolveEraDomains(ErasOf(cfg)))
+            {
+                if (!(side > 0 ? double.IsPositiveInfinity(d.Hi) : double.IsNegativeInfinity(d.Lo))) continue;
+                if (best == null || d.Era.Start > best.Start || (d.Era.Start == best.Start && (!d.Era.IsDown || best.IsDown))) best = d.Era;
+            }
+            return best;
         }
 
         /// <summary>Preferred era when the input names none: the era holding the now, else the latest-started
@@ -1507,7 +1613,9 @@ namespace OnlyWorlds.Sdk
         ///   "Moonday, 12 Frostwane 454"         -> a weekday beside a whole date: refused when it is not that date's
         ///                                          own, and naming no date alone
         /// Partial dates snap to the period's first step. A missing year with no now is an error (never guess).
-        /// P(F(n)) == n is NOT promised; F(P(F(n))) == F(n) is.
+        /// P(F(n)) == n is NOT promised; F(P(F(n))) == F(n) is. A date whose step lies past a long is the
+        /// error <c>unrecognized: "&lt;the input&gt;"</c>, the kind a number past a long already gets (TS answers a
+        /// rounded step there).
         /// </summary>
         public static ParseResult ParseDate(CalendarConfig cfg, string input, long? now = null)
         {
@@ -1632,45 +1740,65 @@ namespace OnlyWorlds.Sdk
                 year = numbers[0];
             }
 
-            // Resolve to a step for a given absolute year.
-            ParseResult ResolveInYear(long abs)
+            // Resolve to a step for a given absolute year: null with `past` 1 or -1 when the step lies above or below a
+            // long (never a wrapped step), for the reading below to place or refuse.
+            ParseResult ResolveInYear(long abs, out int past)
             {
-                long start = YearStartStep(cfg, abs);
-                if (monthIndex == null && intercalary == null) return ParseResult.Ok(start);
-                var slots = new YearLayout(cfg, abs);
+                past = 0;
+                long offset = 0;
                 if (intercalary != null)
                 {
-                    long ii = slots.IndexOfIntercalary(intercalary);
-                    if (ii == -1) return ParseResult.Fail(intercalary.Name + " does not occur in that year");
-                    return ParseResult.Ok(start + ii);
+                    offset = new YearLayout(cfg, abs).IndexOfIntercalary(intercalary);
+                    if (offset == -1) return ParseResult.Fail(intercalary.Name + " does not occur in that year");
                 }
-                long idx = slots.IndexOfDay(monthIndex.Value, day ?? 1);
-                if (idx == -1) return ParseResult.Fail("that day does not exist in that month");
-                return ParseResult.Ok(start + idx);
+                else if (monthIndex != null)
+                {
+                    offset = new YearLayout(cfg, abs).IndexOfDay(monthIndex.Value, day ?? 1);
+                    if (offset == -1) return ParseResult.Fail("that day does not exist in that month");
+                }
+                long? start = YearStart(cfg, abs);
+                long? step = start == null ? null : AddChecked(start.Value, offset);
+                if (step == null) { past = abs > 0 ? 1 : -1; return null; }
+                return ParseResult.Ok(step.Value);
             }
+            // A date past a long: the parse error a number past a long already gets, the whole input quoted.
+            ParseResult PastALong() => ParseResult.Fail("unrecognized: \"" + raw + "\"");
 
             if (year == null)
             {
                 if (now == null) return ParseResult.Fail("add a year (the world clock has no now set)");
-                return Checked(ResolveInYear(AbsoluteYear(cfg, now.Value)));
+                var inNow = ResolveInYear(AbsoluteYear(cfg, now.Value), out int nowPast);
+                return nowPast != 0 ? PastALong() : Checked(inNow);
             }
 
             var target = era ?? DefaultEra(cfg, now);
-            if (target == null) return Checked(ResolveInYear(year.Value));
+            if (target == null)
+            {
+                var plain = ResolveInYear(year.Value, out int plainPast);
+                return plainPast != 0 ? PastALong() : Checked(plain);
+            }
 
             // Era arithmetic first; if the resulting step falls OUTSIDE the era's own domain (e.g. "S.R. -10":
             // format shows absolute years outside era domains, often under a literal era word in the template),
-            // fall back to the absolute-year reading so Format(Parse(Format(n))) stays stable.
-            var viaEra = ResolveInYear(AbsYearForEraYear(cfg, target, year.Value));
-            if (viaEra.IsError) return viaEra;
-            if (ReferenceEquals(EraForStep(cfg, viaEra.Step), target)) return Checked(viaEra);
-            var viaAbs = ResolveInYear(year.Value);
+            // fall back to the absolute-year reading so Format(Parse(Format(n))) stays stable. A step past a long lies
+            // in the era only when its domain is open on that side: then the date is refused, else read as below.
+            long? inEra = AbsYearForEraYearChecked(cfg, target, year.Value);
+            int eraPast = inEra == null ? PastSide(target, year.Value) : 0;
+            var viaEra = inEra == null ? null : ResolveInYear(inEra.Value, out eraPast);
+            if (viaEra != null && viaEra.IsError) return viaEra;
+            if (eraPast != 0)
+            {
+                if (ReferenceEquals(EraPast(cfg, eraPast), target)) return PastALong();
+            }
+            else if (ReferenceEquals(EraForStep(cfg, viaEra.Step), target)) return Checked(viaEra);
+            var viaAbs = ResolveInYear(year.Value, out int absPast);
             // A typed era names the date's era: an absolute reading that lands in an era is a date the input never
             // named ("10 Thaw, 1 BG" read as "10 Thaw, 2 AG" when year 1 BG holds only 1 to 5 Frost). Refused; the
             // fallback stays for a step in no era, where format prints the absolute year (npm 4.42.4).
-            if (era != null && !viaAbs.IsError && EraForStep(cfg, viaAbs.Step) != null)
+            if (era != null && (viaAbs == null || !viaAbs.IsError)
+                && (absPast != 0 ? EraPast(cfg, absPast) : EraForStep(cfg, viaAbs.Step)) != null)
                 return ParseResult.Fail("not a date in " + era.Name);
-            return Checked(viaAbs);
+            return absPast != 0 ? PastALong() : Checked(viaAbs);
         }
 
         /// <summary>True when a parse failed (the TS type guard isParseError).</summary>

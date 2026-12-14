@@ -16,6 +16,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   the open era and the later one were reported as overlapping, by `OWCalendar.Validate` for such a word and by
   `OWCalendar.ValidateValue` for any direction but absent, null or `"up"` (a number, an object, `"sideways"`); both
   now find no overlap there. Parity with serial 164's calendar fixture.
+- **Calendar integers are exact or absent near the ends of a long, never wrapped.** Before, a year whose first step
+  lies past a long wrapped to a step of the other sign (year 1372 of a year of 2^53 - 1 steps opened at a negative
+  step), and so did the month starts and parsed dates in it; a step near either end of the range read a wrong year
+  (`OWCalendar.AbsoluteYear` answered 11024 for the top step where the year is 1024, and 0 for any step past 9.2e18 on
+  a calendar of one step a year, so `DisplayYear`, `WeekdayForStep` and a `ParseDate` with such a `now` were wrong
+  too); a leap rule with an `offset` gave a wrong `YearLength` and `IntercalaryInYear` for years near ±2^63; and a year
+  read through an era could flip sign, so `ParseDate` read a date below the range as one inside the era named. Now
+  every answer that fits a long is exact, and one that does not has none: `MonthStartSteps` answers an empty list for
+  such a year, `ParseDate` the error `unrecognized: "<the input>"` (the kind a number past a long already gets), and
+  `YearStartStep`, `AbsYearForEraYear` and `DisplayYear` throw `OverflowException`. On a year of 2^53 - 1 steps that
+  is year 1025 and -1025 on; on a year of 365 days, years past about ±2.5 × 10^16. The TypeScript SDK answers rounded
+  numbers there. `FormatDuration(cfg, long.MinValue)` no longer throws: it speaks the span as the `double` overload does.
 
 ## [0.68.0] - 2026-12-14
 
