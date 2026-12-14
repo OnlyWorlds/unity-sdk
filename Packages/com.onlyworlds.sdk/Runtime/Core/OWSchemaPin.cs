@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 161;
+        public const int DistSerial = 162;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.161";
+        public const string Tag = "v0.34.1-dist.162";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -680,9 +680,18 @@ namespace OnlyWorlds.Sdk
         /// <c>phrases.json</c> gains two rows for Location's market fields; <c>profiles/calendar.md</c> cuts a sentence. The
         /// generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>161 -> 162 (2026-12-14)</b>: canonical unchanged, no schema file, ruling or folder-reader fixture moved; folder
+        /// format still 0.3.32. The README says a mark is not an extension, whatever its prefix: <c>x_served_trimmed</c>
+        /// stays in a file as it was served, and no write carries it (the platform refuses one that does, naming the
+        /// key). This package's folder writer keeps the mark as served. <c>profiles/message.md</c> says
+        /// what the platform keeps of a trimmed list sent back, and <c>profiles/markdown.md</c> and its fixture (seven new
+        /// cases) hold a Markdown reader that sends field by field to the same rule; this package reads neither. The
+        /// generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "9902c81f68bfd10bc11c4f0f61ae4c7ac81e55ac0ace9d10585cd03a3913c946";
+            "539c49fae4c0bf37c6db56065684906074ce0c0cfe36e38172d16c02eba956a8";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
