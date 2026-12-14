@@ -6,6 +6,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-14
+
+A minor release because it adds public API (below): a world key bound to the token that minted it
+(`MintWorldKeyAsync(worldId, bound: true)`, with `Bound` and `Ended` on a key's row), `{from}` in an Open with link,
+and `OWWorldCache.Syncing`. An element write now leaves the platform's marks out, a tools row the SDK cannot read is
+left out and named while the rest of the menu answers, a second sync on a cache already syncing is refused, and
+`OWEdit.CommitAsync` keeps a change made while its patch is in flight. It follows the standard to serial 163.
+
 ### Added
 
 - **`MintWorldKeyAsync(worldId, bound: true)`: a key bound to the token that minted it.** Such a key is never passed
