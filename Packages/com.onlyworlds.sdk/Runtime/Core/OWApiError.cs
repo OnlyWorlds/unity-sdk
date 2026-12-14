@@ -140,11 +140,13 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// An element write carried <c>x_served_trimmed</c> (422 <c>served_trimmed_not_writable</c>), the server's mark
-        /// on a body it served with ids the reader's key may not see left out. The mark is never written, and this
-        /// client sends a body as it was read, so the refusal is the signal that a trimmed body is being written back.
-        /// Drop the mark and send again: a trimmed list sent back loses nobody, because the server keeps the ids the
-        /// writer cannot see. Keep the same read's <c>left_out_seal</c> in it: that keeps a link the copy left out and
-        /// that was shown since. Mirrors the TypeScript SDK's <c>isServedTrimmedNotWritable</c>.
+        /// on a body it served with ids the reader's key may not see left out. The mark is never written. The typed
+        /// element writes leave it out themselves (<see cref="OWPayload.ReadOnlyFields"/>), so this is met only on a
+        /// hand-made request (<see cref="OWClient.RequestAsync(string, string, OWRequestOptions, System.Threading.CancellationToken)"/>).
+        /// Drop the mark and send again: a trimmed list sent back loses nobody the writer cannot see, because the
+        /// server keeps, after what was sent, the ids the writer's key cannot see at the write. Keep the same read's
+        /// <c>left_out_seal</c> in it: that keeps a link the copy left out and that was shown since. Mirrors the
+        /// TypeScript SDK's <c>isServedTrimmedNotWritable</c>.
         /// </summary>
         public bool IsServedTrimmedNotWritable => StatusCode == 422 && Code == "served_trimmed_not_writable";
 

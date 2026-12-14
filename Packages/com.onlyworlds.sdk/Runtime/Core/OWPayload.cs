@@ -4,7 +4,8 @@ using Newtonsoft.Json.Linq;
 namespace OnlyWorlds.Sdk
 {
     /// <summary>
-    /// The fields the server owns, which a client must never send back.
+    /// The fields the server owns and the platform's marks, which a client leaves out of an element write
+    /// (<c>hidden</c> aside on a create).
     /// </summary>
     /// <remarks>
     /// <para>
@@ -19,7 +20,16 @@ namespace OnlyWorlds.Sdk
     /// body where it is <c>true</c> is refused before anything is sent.
     /// </para>
     /// <para>
-    /// Mirrors <c>READ_ONLY_FIELDS</c> in the npm SDK's <c>client.ts</c> exactly, as of 4.42.3. If that
+    /// The other two of the platform's marks follow it (schema-dist <c>server_fields.json</c>, list <c>marks</c>): a mark
+    /// is the platform's word about a copy it served, never a value a person wrote, and is not an extension whatever its
+    /// prefix. <c>x_served_trimmed</c> is left out of every element write (the server answers one that carries it 422
+    /// <c>served_trimmed_not_writable</c>, naming the key), while every other <c>x_*</c> key passes; the fields it names
+    /// (<c>characters</c>, <c>narrator</c>) stay in the body and <c>left_out_seal</c> goes back as served. <c>hidden</c>
+    /// goes only on a create: <see cref="OWClient.CreateAsync{T}"/>, <see cref="OWClient.UpsertAsync{T}"/> and
+    /// <see cref="OWClient.BulkAsync"/> keep it, a patch and a proposal leave it out.
+    /// </para>
+    /// <para>
+    /// Mirrors <c>READ_ONLY_FIELDS</c> in the npm SDK's <c>client.ts</c> exactly, as of 4.255.0. If that
     /// list ever grows, this one has to grow with it -- the two clients are speaking the same wire and a
     /// divergence here means one of them starts getting 422s the other does not.
     /// </para>
@@ -34,7 +44,17 @@ namespace OnlyWorlds.Sdk
             "updated_at",
             "change_seq",
             KnownOf,
+            Hidden,
+            "x_served_trimmed",
         };
+
+        /// <summary>
+        /// The one key of <see cref="ReadOnlyFields"/> a create takes: <c>hidden</c>. <c>hidden: true</c> on a create
+        /// (<see cref="OWClient.CreateAsync{T}"/>, <see cref="OWClient.UpsertAsync{T}"/>, <see cref="OWClient.BulkAsync"/>)
+        /// makes the element hidden from its first moment; an update ignores it, so a patch and a proposal leave it out.
+        /// The TypeScript SDK's <c>CREATE_FIELDS</c> (4.255.0).
+        /// </summary>
+        internal static readonly IReadOnlyList<string> CreateFields = new[] { Hidden };
 
         /// <summary>
         /// The world's own keys <c>GET /world</c> serves and <c>PATCH /world</c> refuses (a 422 for each), stripped by

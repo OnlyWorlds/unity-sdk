@@ -822,19 +822,82 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsFalse(other.IsCharacterPlayed, "the code on another status is not it");
         }
 
-        // The served-trimmed mark (schema-dist message profile, serial 76): the client leaves it in, keel refuses it by
-        // name (ruled 2026-10-27, one rule for every package).
+        // The platform's marks (schema-dist server_fields.json, list marks; serial 162's README: a mark is not an
+        // extension, and no write carries x_served_trimmed). The TypeScript SDK 4.255.0's vector: every element write
+        // leaves x_served_trimmed out, sends hidden only on a create, and keeps what the mark names.
+
+        private const string ServedMessage =
+            @"{""id"":""0eac22e7-f8d1-40d4-b550-18c164c38678"",""type"":""narrative"",""name"":""M"",""supertype"":""Message"",
+              ""characters"":[""ec5f6f30-70ba-4210-b11f-85456fc0a25c""],""narrator"":null,
+              ""x_served_trimmed"":[""characters"",""narrator""],""left_out_seal"":""seal-1"",""x_tool_note"":""kept"",""hidden"":true}";
+
+        /// <summary>The five element writes' bodies, in order: create, upsert, bulk's item, patch, propose's fields.</summary>
+        private static async Task<List<JObject>> FiveWrites(Func<object> served)
+        {
+            var t = new FakeTransport { Status = 201, ResponseBody = @"{""id"":""0eac22e7-f8d1-40d4-b550-18c164c38678"",""name"":""M""}" };
+            var c = Make(t);
+            const string id = "0eac22e7-f8d1-40d4-b550-18c164c38678";
+            await c.CreateAsync<JObject>("narrative", served());
+            await c.UpsertAsync<JObject>("narrative", id, served());
+            t.Then(200, @"{""errors"":false,""items"":[{""status"":200,""id"":""0eac22e7-f8d1-40d4-b550-18c164c38678""}]}");
+            await c.BulkAsync(new[] { new OWBulkItem("narrative", (JObject)JToken.FromObject(served(), Newtonsoft.Json.JsonSerializer.Create(OWJson.Settings))) });
+            await c.PatchAsync<JObject>("narrative", id, served());
+            try { await c.ProposeAsync("narrative", id, served(), "e"); }
+            catch (Exception) { /* the answer is not a proposal row here; the request is what this reads */ }
+            Assert.AreEqual(5, t.Calls.Count, "five writes sent");
+            var bodies = t.Calls.Select(r => JObject.Parse(r.Body)).ToList();
+            return new List<JObject>
+            {
+                bodies[0], bodies[1], (JObject)bodies[2]["items"][0]["element"], bodies[3], (JObject)bodies[4]["fields"],
+            };
+        }
 
         [Test]
-        public async Task AMessageReadTrimmed_IsSentBackAsRead_TheMarkLeftForTheServerToRefuse()
+        public async Task EveryElementWrite_LeavesXServedTrimmedOut_SendsHiddenOnlyOnACreate_AndKeepsWhatTheMarkNames()
         {
-            var read = OWJson.Deserialize<OWNarrative>(
-                @"{""id"":""m"",""name"":""Hello"",""supertype"":""Message"",""narrator"":null,""characters"":[],
-                  ""x_served_trimmed"":[""characters"",""narrator""],""x_room_of"":""r""}");
-            var t = new FakeTransport();
-            await Make(t).PatchAsync<JObject>("narrative", "m", read);
-            Assert.IsTrue(t.LastBody.ContainsKey("x_served_trimmed"), "the client never strips an x_ key; keel refuses this one");
-            Assert.AreEqual("r", (string)t.LastBody["x_room_of"]);
+            foreach (var (form, served) in new (string, Func<object>)[]
+                     {
+                         ("a served body", () => JObject.Parse(ServedMessage)),
+                         ("a model read from it", () => OWJson.Deserialize<OWNarrative>(ServedMessage)),
+                     })
+            {
+                var sent = await FiveWrites(served);
+                foreach (var body in sent)
+                {
+                    Assert.IsFalse(body.ContainsKey("x_served_trimmed"), $"{form}: the mark is left out: {body}");
+                    Assert.AreEqual("[\"ec5f6f30-70ba-4210-b11f-85456fc0a25c\"]", OWJson.Write(body["characters"]), $"{form}: what the mark names stays");
+                    Assert.AreEqual(JTokenType.Null, body["narrator"]?.Type, $"{form}: narrator null stays");
+                    Assert.AreEqual("seal-1", (string)body["left_out_seal"], $"{form}: the seal goes back as served");
+                    Assert.AreEqual("kept", (string)body["x_tool_note"], $"{form}: an x_ extension still passes");
+                }
+
+                Assert.AreEqual("true,true,true,absent,absent",
+                    string.Join(",", sent.Select(b => b.ContainsKey("hidden") ? OWJson.Write(b["hidden"]) : "absent")),
+                    $"{form}: hidden on create, upsert and bulk; never on patch or propose");
+            }
+        }
+
+        [Test]
+        public async Task ARawWriteCarryingTheMark_IsServedTrimmedNotWritable_TheTypedPatchLeavesTheMarkOut()
+        {
+            var t = new FakeTransport
+            {
+                Status = 422,
+                ResponseBody = @"{""error"":{""type"":""invalid_request"",""code"":""served_trimmed_not_writable"",""param"":""x_served_trimmed"",
+                    ""message"":""x_served_trimmed is set by the server and is never written.""}}",
+            };
+            var c = Make(t);
+            var e = Assert.ThrowsAsync<OWApiError>(() => c.RequestAsync("PATCH", "/narrative/m/", new OWRequestOptions
+            {
+                Body = JObject.Parse(@"{""characters"":[],""x_served_trimmed"":[""characters""]}"), Write = true,
+            }));
+            Assert.IsTrue(e.IsServedTrimmedNotWritable, "a raw request carries what it is given, and keel names the mark");
+            Assert.AreEqual(@"{""characters"":[],""x_served_trimmed"":[""characters""]}", t.Last.Body);
+
+            Assert.ThrowsAsync<OWApiError>(() => c.PatchAsync<JObject>("narrative", "m",
+                JObject.Parse(@"{""characters"":[],""x_served_trimmed"":[""characters""]}")));
+            Assert.AreEqual(@"{""characters"":[]}", t.Last.Body, "the mark goes, the list it names stays");
+            await Task.CompletedTask;
         }
 
         [Test]

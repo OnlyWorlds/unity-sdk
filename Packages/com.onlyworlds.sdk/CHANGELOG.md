@@ -63,12 +63,25 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
-- **Schema pin to serial 161** (`v0.34.1-dist.161`) and folder exports stamp `format_version` 0.3.32. The standard
-  now rules that a multi-link's order is part of its value: the same ids in another order are another value, and a
-  tool that decides whether a list has changed compares it place by place. `OWEdit` already did, so a reorder alone
-  is sent; a test now holds it to the standard's cases. The address profile gains eight cases (`ow://Event` refuses
-  as `bad_world`; a read at or past the end of a text finds nothing), which `OWAddress` already answered. Nothing
-  changes in a reader; the generated models changed in their serial stamp only.
+- **An element write leaves the platform's marks out.** The marks are `hidden`, `known_of` and `x_served_trimmed`
+  (schema-dist's `server_fields.json`, list `marks`): each is the platform's word about a copy it served, never a value
+  a person wrote, so `CreateAsync`, `UpsertAsync`, `PatchAsync`, `BulkAsync` and `ProposeAsync` no longer send
+  `x_served_trimmed`, as they already left out `known_of`; `OWPayload.ReadOnlyFields` now lists both, and an `OWEdit`
+  never sends them. A mark is not an extension whatever its prefix: every other `x_*` key still goes as given.
+  `hidden` goes only on a create (`CreateAsync`, `UpsertAsync`, `BulkAsync`), where `hidden: true` makes the element
+  hidden; `PatchAsync` and `ProposeAsync` now leave it out, since an update ignores it. Nothing is lost: the fields a
+  mark names (`characters`, `narrator`) stay in the body, so a trimmed list sent back keeps what the writer cannot see,
+  and `left_out_seal` goes back as served. A whole body read and sent back no longer meets the server's 422 naming
+  `x_served_trimmed`; `OWApiError.IsServedTrimmedNotWritable` now comes only from a hand-made `RequestAsync`. Parity
+  with the TypeScript SDK 4.255.0, its test vector ported.
+- **Schema pin to serial 162** (`v0.34.1-dist.162`; serial 161 before it) and folder exports stamp `format_version`
+  0.3.32. Serial 161: the standard now rules that a multi-link's order is part of its value: the same ids in another
+  order are another value, and a tool that decides whether a list has changed compares it place by place. `OWEdit`
+  already did, so a reorder alone is sent; a test now holds it to the standard's cases. The address profile gains
+  eight cases (`ow://Event` refuses as `bad_world`; a read at or past the end of a text finds nothing), which
+  `OWAddress` already answered. Serial 162 moves the README's and the message page's wording and the Markdown
+  profile, which this package does not read. Nothing changes in a reader; the generated models changed in their
+  serial stamp only.
 
 - **Schema pin to serial 160** (`v0.34.1-dist.160`). One phrase in the presentation file `phrases.json` changes: read
   from the Character, the protagonist link now says "protagonist of". This package does not read that file. No schema

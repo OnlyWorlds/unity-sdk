@@ -181,7 +181,8 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// True for a hidden element (<c>hidden</c> anything but absent, <c>null</c> and <c>false</c>, folder format §4.8):
         /// shown to the world's holder with the word hidden on it, left out by a reader that hands the world on
-        /// (<see cref="OWPayload.IsHidden"/>). Read from the extensions bag, so the key goes back out only as it came in.
+        /// (<see cref="OWPayload.IsHidden"/>). Read from the extensions bag: a create sends the key as it came in, and every other write leaves it out
+        /// (<see cref="OWPayload.ReadOnlyFields"/>).
         /// </summary>
         public bool IsHidden
             => _extensions != null
