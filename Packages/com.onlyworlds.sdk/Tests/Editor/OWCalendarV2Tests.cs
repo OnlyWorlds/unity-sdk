@@ -218,5 +218,62 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("After", OWCalendar.EraForStep(later, 9)?.Name);
             Assert.AreEqual("Third", OWCalendar.EraForStep(later, 10)?.Name);
         }
+
+        /// <summary>
+        /// npm 4.256.3's vector (<c>test/calendar-v2.test.mjs</c>, "a leap rule with an offset near the safe line counts
+        /// each year exactly, as BigInt does"): y + offset in a double rounds past 2^53, so an offset of 2^53 - 1 put year
+        /// 3's start at step 5, not 6. The exact count is in <c>long</c>: every k + offset here lies within
+        /// 2^53 + 40 of zero, far inside a long's 2^63, so no sum or remainder in it rounds. Each year's length is checked
+        /// too, beyond npm's test: a year start is counted in closed form, so only the length reaches the leap check.
+        /// </summary>
+        [Test]
+        public void ALeapRuleWithAnOffsetNearTheSafeLine_CountsEachYearExactly()
+        {
+            const long SAFE = 9007199254740991L; // 2^53 - 1
+            long Mod(long a, long m) => ((a % m) + m) % m;
+            CalendarConfig Config(long n, long[] except, long offset)
+            {
+                var leap = new JObject { ["name"] = "Leap", ["after_month"] = 1, ["every_years"] = n, ["offset"] = offset };
+                if (except.Length > 0) leap["except"] = new JArray(except.Cast<object>().ToArray());
+                return Read(new JObject
+                {
+                    ["version"] = 2, ["grain"] = "day",
+                    ["bundles"] = new JObject { ["months"] = new JObject { ["names"] = new JArray("A"), ["lengths"] = new JArray(1) } },
+                    ["intercalary"] = new JArray(leap),
+                });
+            }
+
+            var wrong = new List<string>();
+            foreach (var (n, except) in new[] { (1L, new long[0]), (3L, new long[0]), (4L, new[] { 100L, 400L }), (7L, new[] { 49L }) })
+            {
+                foreach (var offset in new[] { 0L, 12345L, 1L << 52, SAFE - 2, SAFE - 1, SAFE, -SAFE + 1, -SAFE })
+                {
+                    var cfg = Config(n, except, offset);
+                    bool Leap(long k)
+                    {
+                        long y = k + offset;
+                        bool on = Mod(y, n) == 0;
+                        foreach (var d in except) if (Mod(y, d) == 0) on = !on;
+                        return on;
+                    }
+                    for (long y = -40; y <= 40; y++)
+                    {
+                        long start = 0;
+                        if (y >= 0) for (long k = 0; k < y; k++) start += Leap(k) ? 2 : 1;
+                        else for (long k = y; k < 0; k++) start -= Leap(k) ? 2 : 1;
+                        if (OWCalendar.YearStartStep(cfg, y) != start)
+                            wrong.Add($"every {n} except {string.Join(",", except)} offset {offset} year {y}");
+                        if (OWCalendar.YearLength(cfg, y) != (Leap(y) ? 2 : 1))
+                            wrong.Add($"every {n} except {string.Join(",", except)} offset {offset} year {y} length");
+                    }
+                }
+            }
+            CollectionAssert.IsEmpty(wrong);
+            var starts = OWCalendar.MonthStartSteps(Config(1, new long[0], SAFE), 3);
+            Assert.AreEqual(1, starts.Count);
+            Assert.AreEqual(1, starts[0].Month);
+            Assert.AreEqual("A", starts[0].Name);
+            Assert.AreEqual(6, starts[0].Step);
+        }
     }
 }
