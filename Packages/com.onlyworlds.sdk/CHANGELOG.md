@@ -31,36 +31,6 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 - **`OWWorldCache.Syncing`**: true while an `OWSync` sync is in flight on the cache, from before its first request to
   its answer or its throw. Not serialized.
 
-### Fixed
-
-- **A second sync on a cache already syncing is refused, nothing sent.** `OWSync.BaselineAsync` and
-  `IncrementalAsync` let two syncs run on one cache at once (a scene starts a sync, the next starts another before the
-  first has answered). The two walks interleaved on one copy, and when the first threw after the second had answered
-  (a dropped connection, a 500, a cancel), the first put the cache back as it had held it: the game read an older
-  world after a sync that reported success, until the next sync. A sync asked while another is in flight now throws
-  `InvalidOperationException` ("A sync is already in flight on the cache ... Nothing was sent."), as a read-only
-  cache already does, and leaves the first to finish. The mark is cleared on every way out, a throw and a cancel
-  included, so the next sync is accepted. The Unreal and Godot SDKs refuse the same way.
-
-- **`OWEdit.CommitAsync` no longer loses a change made while its patch is in flight.** A commit awaits the server's
-  answer, and a game can change the element meanwhile (a frame later, another system). The session used to re-base
-  on the element as it was when the answer arrived, so that change counted as already saved and was never sent. It
-  now re-bases on the element as it was when the patch was built, what was sent, so the change is still pending and
-  goes in the next commit. The read's `left_out_seal` is kept as it was read. A commit that throws still leaves every
-  edit pending.
-
-### Documented
-
-- The wire test's copy of the platform's API document is refetched: a world key's mint now takes `bound`, its answer
-  and the made key's row carry `bound` and `ended`, and the key on a created world's row carries `ended`. The wire
-  test now holds `MintWorldKeyAsync`'s body and the made key's row (`OWWorldKeyRow`) to them.
-- `PatchWorldAsync` states the server's current rule for a co-builder (every writable field but `owner_character`,
-  with `source`, `producer` and extension keys), where it named an older, narrower one. `CreateAccountWorldAsync`
-  says a game's worlds-only sign-in token is refused there, and that the server takes an `Idempotency-Key` on it
-  which this client, as the TypeScript SDK's, chooses not to send.
-- The README says how to end a call with the MonoBehaviour that started it: pass its `destroyCancellationToken`, and
-  the transport aborts the request when the object is destroyed.
-
 ### Changed
 
 - **`OWOpeners.For` leaves out a tools row it cannot read, and answers the rest of the menu.** A row that is not an
@@ -105,6 +75,36 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   lists the two worlds it carries in `open.worlds`, so `OWOpeners.For` offers it only on Sikelia and Moppetopia and
   on their elements; its client name is `windrose`. Still eight rows (tools.json sha256 `eb1b0ce5…`), the same pin
   as the TypeScript SDK 4.253.0.
+
+### Fixed
+
+- **A second sync on a cache already syncing is refused, nothing sent.** `OWSync.BaselineAsync` and
+  `IncrementalAsync` let two syncs run on one cache at once (a scene starts a sync, the next starts another before the
+  first has answered). The two walks interleaved on one copy, and when the first threw after the second had answered
+  (a dropped connection, a 500, a cancel), the first put the cache back as it had held it: the game read an older
+  world after a sync that reported success, until the next sync. A sync asked while another is in flight now throws
+  `InvalidOperationException` ("A sync is already in flight on the cache ... Nothing was sent."), as a read-only
+  cache already does, and leaves the first to finish. The mark is cleared on every way out, a throw and a cancel
+  included, so the next sync is accepted. The Unreal and Godot SDKs refuse the same way.
+
+- **`OWEdit.CommitAsync` no longer loses a change made while its patch is in flight.** A commit awaits the server's
+  answer, and a game can change the element meanwhile (a frame later, another system). The session used to re-base
+  on the element as it was when the answer arrived, so that change counted as already saved and was never sent. It
+  now re-bases on the element as it was when the patch was built, what was sent, so the change is still pending and
+  goes in the next commit. The read's `left_out_seal` is kept as it was read. A commit that throws still leaves every
+  edit pending.
+
+### Documented
+
+- The wire test's copy of the platform's API document is refetched: a world key's mint now takes `bound`, its answer
+  and the made key's row carry `bound` and `ended`, and the key on a created world's row carries `ended`. The wire
+  test now holds `MintWorldKeyAsync`'s body and the made key's row (`OWWorldKeyRow`) to them.
+- `PatchWorldAsync` states the server's current rule for a co-builder (every writable field but `owner_character`,
+  with `source`, `producer` and extension keys), where it named an older, narrower one. `CreateAccountWorldAsync`
+  says a game's worlds-only sign-in token is refused there, and that the server takes an `Idempotency-Key` on it
+  which this client, as the TypeScript SDK's, chooses not to send.
+- The README says how to end a call with the MonoBehaviour that started it: pass its `destroyCancellationToken`, and
+  the transport aborts the request when the object is destroyed.
 
 ## [0.67.0] - 2026-12-12
 
