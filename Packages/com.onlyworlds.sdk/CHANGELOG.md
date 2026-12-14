@@ -74,6 +74,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   from the Character, the protagonist link now says "protagonist of". This package does not read that file. No schema
   file moved; the generated models changed in their serial stamp only.
 
+- **`OWTools` repinned at the tools list's `626e166`: Windrose opens on its two worlds.** Its row now opens a world
+  (`?world={world}`) and an element (`&element={id}`), needs nothing, skips rooms, hidden and proposed elements, and
+  lists the two worlds it carries in `open.worlds`, so `OWOpeners.For` offers it only on Sikelia and Moppetopia and
+  on their elements; its client name is `windrose`. Still eight rows (tools.json sha256 `eb1b0ce5…`), the same pin
+  as the TypeScript SDK 4.253.0.
+
 ## [0.67.0] - 2026-12-12
 
 A minor release because it adds public API (below): the server can keep a key's place in the change feed,

@@ -186,7 +186,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.GreaterOrEqual(OWTools.All.Count, 1);
             var member = OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null,
                 new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true });
-            var offered = OWTools.All.Where(t => t.Rung == OWTool.Listed && t.Open?.World != null).ToList();
+            // A row whose open.worlds names worlds opens only on those (the list's optional key; Windrose's row since 626e166).
+            var offered = OWTools.All.Where(t => t.Rung == OWTool.Listed && t.Open?.World != null && (t.Open.Worlds == null || t.Open.Worlds.Contains(World))).ToList();
             CollectionAssert.AreEqual(new[] { OWOpeners.SiteId }.Concat(offered.Select(t => t.Id)).ToList(), member.Select(r => r.Id).ToList());
             Assert.AreEqual($"https://www.onlyworlds.com/w/{World}", member[0].Href);
             foreach (var r in member.Skip(1))
@@ -204,6 +205,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             Assert.IsTrue(OWTools.All.Single(t => t.Id == "atlas").Open.OpensPublic, "Atlas opens a public world with no account");
             Assert.IsNull(open.Single(r => r.Id == "atlas").State, "so the public page offers it live");
+
+            // On one of its own worlds, a row limited by open.worlds is offered.
+            foreach (var t in OWTools.All.Where(t => t.Rung == OWTool.Listed && t.Open?.World != null && t.Open.Worlds != null))
+            {
+                var own = OWOpeners.For(OWTools.All, OWOpeners.World, t.Open.Worlds[0], null, null,
+                    new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true });
+                Assert.IsTrue(own.Any(r => r.Id == t.Id), t.Id + " is offered on its own world");
+            }
         }
 
         [Test]
@@ -498,16 +507,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void TheBakedList_HoldsWindrose_WhichOpensNothing_AndIsOnNoMenu()
+        public void TheBakedList_OffersWindrose_OnItsTwoWorldsOnly()
         {
-            // The list at 53a05e4: Windrose is a map of one world in the browser, listed with no open link at all.
+            // The list at 626e166: Windrose, a map of the two worlds it carries, opens a world and an element of either,
+            // needs nothing, skips rooms, hidden and proposed elements, and is on no other world's menu.
             var windrose = OWTools.All.Single(t => t.Id == "windrose");
             Assert.AreEqual("Windrose", windrose.Name);
             Assert.AreEqual("https://windrose.onlyworlds.com", windrose.Url);
             Assert.AreEqual("listed", windrose.Rung);
-            Assert.IsNull(windrose.Client);
-            Assert.IsNull(windrose.Open);
+            Assert.AreEqual("windrose", windrose.Client);
+            Assert.IsNull(windrose.Open.Needs);
+            CollectionAssert.AreEqual(new[] { "room", "hidden", "proposed" }, windrose.Open.ElementSkips);
+            CollectionAssert.AreEqual(new[] { "49501a68-179b-4a3c-8eaf-7f46f73d5fd2", "0695db52-5433-7332-8000-db7fe10da375" }, windrose.Open.Worlds);
 
+            const string sikelia = "49501a68-179b-4a3c-8eaf-7f46f73d5fd2";
             var surfaces = new[]
             {
                 new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true },
@@ -515,12 +528,22 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             };
             foreach (var surface in surfaces)
             {
+                var world = OWOpeners.For(OWTools.All, OWOpeners.World, sikelia, null, null, surface).Single(r => r.Id == "windrose");
+                Assert.AreEqual($"https://windrose.onlyworlds.com/?world={sikelia}", world.Href, surface.Audience);
+                Assert.IsNull(world.State, surface.Audience + ": it needs nothing");
+                var element = OWOpeners.For(OWTools.All, OWOpeners.Element, sikelia, "character", Element, surface).Single(r => r.Id == "windrose");
+                Assert.AreEqual($"https://windrose.onlyworlds.com/?world={sikelia}&element={Element}", element.Href, surface.Audience);
+
                 Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, surface).Any(r => r.Id == "windrose"),
-                    surface.Audience + ": a world's menu");
+                    surface.Audience + ": another world's menu");
                 foreach (var type in OWElementTypes.Slugs)
                     Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.Element, World, type, Element, surface).Any(r => r.Id == "windrose"),
-                        surface.Audience + ": " + type);
+                        surface.Audience + ": " + type + " of another world");
             }
+
+            var here = OWOpeners.For(OWTools.All, OWOpeners.World, sikelia, null, null,
+                new OWOpenerSurface { Tool = "windrose", Audience = OWOpenerSurface.Public }).Single(r => r.Id == "windrose");
+            Assert.AreEqual(OWOpenerState.YouAreHere, here.State, "Windrose's own menu");
         }
 
         [Test]
