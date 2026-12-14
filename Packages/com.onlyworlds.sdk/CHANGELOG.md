@@ -50,6 +50,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   says a game's worlds-only sign-in token is refused there, and that the server takes an `Idempotency-Key` on it
   which this client, as the TypeScript SDK's, chooses not to send.
 
+### Changed
+
+- **Schema pin to serial 160** (`v0.34.1-dist.160`). One phrase in the presentation file `phrases.json` changes: read
+  from the Character, the protagonist link now says "protagonist of". This package does not read that file. No schema
+  file moved; the generated models changed in their serial stamp only.
+
 ## [0.67.0] - 2026-12-12
 
 A minor release because it adds public API (below): the server can keep a key's place in the change feed,

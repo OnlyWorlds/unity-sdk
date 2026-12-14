@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 159;
+        public const int DistSerial = 160;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.159";
+        public const string Tag = "v0.34.1-dist.160";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -660,9 +660,15 @@ namespace OnlyWorlds.Sdk
         /// for one), 32 link fields of 13 types; the README lists it under Contents. This package does not read it. The
         /// generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>159 -> 160 (2026-12-14)</b>: canonical unchanged, no schema file, profile or fixture moved; folder format still
+        /// 0.3.31. One row of <c>phrases.json</c> changes: <c>narrative.protagonist</c>'s <c>back</c> phrase, read from the
+        /// Character, is now "protagonist of" (it was "protagonist"), so a line reads "protagonist of" and then the Narrative's
+        /// name. This package does not read that file. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "586c7c9db882c21a35f7d32c11af71c2c2792b3de9706fe00c1f59f790e8a75d";
+            "dc97c16b36daef4e0261ad9e4e8881f3222a591d9ec681be3294fe79d62cae84";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -676,7 +682,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-12";
+        public const string PinnedOn = "2026-12-14";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
