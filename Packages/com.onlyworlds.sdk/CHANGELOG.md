@@ -63,6 +63,17 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
+- **`OWOpeners.For` leaves out a tools row it cannot read, and answers the rest of the menu.** A row that is not an
+  object, has no id or name, or carries an `open` value outside the tools list's format (a link template that is
+  refused, a `needs`, `element_skips`, `element_types`, `opens_public` or `worlds` it does not allow) no longer throws
+  and takes the whole menu away: that row is left out, and the menu is answered as if it were not in the list. A row
+  left out is never silent: the new `OWOpenersOptions.OnSkip` is called once for each, in the list's order, with an
+  `OWOpenerSkip` (`Id`, `Index`, `Reason`: the row's id when it has one, else null, its place in the list, and what is
+  wrong with it); with no `OnSkip`, the call names every row left out in one `Debug.LogWarning` line.
+  `OWTool.FromJson(JArray)` no longer throws on a row it cannot read either: the row keeps its place as an `OWTool`
+  whose new `Fault` says why, and `OWOpeners.For` leaves it out at that place (`OWTool.FromJson(JObject)`, one row
+  read alone, still throws). A caller's own mistakes (the address, the kind, the surface, the options, a null
+  `tools`) are still refused. Parity with the TypeScript SDK 4.256.0, its test vector ported.
 - **An element write leaves the platform's marks out.** The marks are `hidden`, `known_of` and `x_served_trimmed`
   (schema-dist's `server_fields.json`, list `marks`): each is the platform's word about a copy it served, never a value
   a person wrote, so `CreateAsync`, `UpsertAsync`, `PatchAsync`, `BulkAsync` and `ProposeAsync` no longer send

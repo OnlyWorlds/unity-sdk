@@ -12,7 +12,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// The Open with menu's rows: <see cref="OWOpeners.For(IReadOnlyList{OWTool}, string, JObject, OWOpenerSurface)"/> on
     /// every case of the shared fixture (<c>Tests/Editor/Fixtures/openers/openers.fixture.json</c>, the same bytes as the
     /// TypeScript SDK's <c>test/fixtures/openers.fixture.json</c> and the Python package's
-    /// <c>tests/fixtures/openers.fixture.json</c>), every expected row compared whole, each refusal by the address
+    /// <c>tests/fixtures/openers.fixture.json</c>), every expected row compared whole, every row left out compared by its
+    /// id, its place and the words its reason must hold, each refusal by the address
     /// refusal's reason or by the key its message names and its kind (an unknown key, worded "unknown key 'k'", or a
     /// refused value). Then <see cref="OWTools.All"/>, the baked tools list, through
     /// the same function. When the fixture moves upstream, re-vendor it byte for byte and update the hash and the count.
@@ -20,9 +21,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     public class OWOpenersTests
     {
         /// <summary>The fixture's sha256, as both packages' suites hold it.</summary>
-        private const string FixtureSha256 = "d210a3c0f716355972a0071cfb4ff8d775a4ac4dc2cffd3e4cd1ee0c587c797f";
+        private const string FixtureSha256 = "097c2aa3535cc283b97b6648d8fe7e0ec2b91f614999da7313c3881495cd740a";
 
-        private const int CaseCount = 140;
+        private const int CaseCount = 144;
 
         private const string World = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f";
         private const string Element = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e1a";
@@ -88,7 +89,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             foreach (var c in cases)
             {
                 var got = Answer(Fixture, c);
-                var want = c["refuse"] != null ? new JObject { ["refuse"] = c["refuse"].DeepClone() } : new JObject { ["expect"] = c["expect"].DeepClone() };
+                var want = Want(c);
                 if (!JToken.DeepEquals(want, got))
                     wrong.Add($"{c["name"]}: gave {got.ToString(Newtonsoft.Json.Formatting.None)}, want {want.ToString(Newtonsoft.Json.Formatting.None)}");
                 answered++;
@@ -103,26 +104,53 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             Assert.IsNotNull(Fixture, "the vendored openers fixture was not found");
             var c = Fixture["cases"].Cast<JObject>().Single(x => (string)x["name"] == name);
-            Assert.IsTrue(Fixture["lists"][(string)c["tools"]] is JArray, $"{name}: no list {c["tools"]}");
+            Assert.IsNotNull(Fixture["lists"][(string)c["tools"]], $"{name}: no list {c["tools"]}");
             var got = Answer(Fixture, c);
-            var want = c["refuse"] != null ? new JObject { ["refuse"] = c["refuse"].DeepClone() } : new JObject { ["expect"] = c["expect"].DeepClone() };
+            var want = Want(c);
             Assert.IsTrue(JToken.DeepEquals(want, got),
                 $"{name}: gave {got.ToString(Newtonsoft.Json.Formatting.None)}, the fixture says {want.ToString(Newtonsoft.Json.Formatting.None)}");
         }
 
-        /// <summary>One case's answer in the fixture's own shape: <c>{ expect }</c> or <c>{ refuse }</c>.</summary>
+        /// <summary>A case's answer as the fixture writes it: <c>{ expect, skips }</c> (no <c>skips</c>: none) or <c>{ refuse }</c>.</summary>
+        private static JObject Want(JObject c) => c["refuse"] != null
+            ? new JObject { ["refuse"] = c["refuse"].DeepClone() }
+            : new JObject { ["expect"] = c["expect"].DeepClone(), ["skips"] = c["skips"]?.DeepClone() ?? new JArray() };
+
+        /// <summary>
+        /// A skip in the fixture's shape: its reason as <c>names</c> when it holds the case's words for that row, else as
+        /// given (so a miss shows the reason).
+        /// </summary>
+        private static JObject Skip(OWOpenerSkip s, JArray want)
+        {
+            var w = want?.Cast<JObject>().FirstOrDefault(x => (int)x["index"] == s.Index);
+            var id = s.Id == null ? JValue.CreateNull() : new JValue(s.Id);
+            return w != null && s.Reason.Contains((string)w["names"])
+                ? new JObject { ["id"] = id, ["index"] = s.Index, ["names"] = w["names"].DeepClone() }
+                : new JObject { ["id"] = id, ["index"] = s.Index, ["reason"] = s.Reason };
+        }
+
+        /// <summary>
+        /// One case's answer in the fixture's own shape: <c>{ expect, skips }</c> or <c>{ refuse }</c>. Every skip is
+        /// collected through <see cref="OWOpenersOptions.OnSkip"/>. A list that is not an array reaches the typed call as
+        /// null, the one value a typed list holds that is not a list.
+        /// </summary>
         private static JObject Answer(JObject fixture, JObject c)
         {
             var refuse = c["refuse"] as JObject;
             try
             {
-                var tools = OWTool.FromJson((JArray)fixture["lists"][(string)c["tools"]]);
+                var tools = fixture["lists"][(string)c["tools"]] is JArray list ? OWTool.FromJson(list) : null;
                 var surface = OWOpenerSurface.FromJson((JObject)c["surface"]);
-                // The fixture's options, when present, are the fifth argument as written ({ element }).
-                var rows = c["options"] is JObject options
-                    ? OWOpeners.For(tools, (string)c["kind"], (JObject)c["address"], surface, OWOpenersOptions.FromJson(options))
-                    : OWOpeners.For(tools, (string)c["kind"], (JObject)c["address"], surface);
-                return new JObject { ["expect"] = new JArray(rows.Select(Row)) };
+                // The fixture's options, when present, are the fifth argument as written ({ element }); the handler rides beside.
+                var options = c["options"] is JObject o ? OWOpenersOptions.FromJson(o) : new OWOpenersOptions();
+                var skips = new List<OWOpenerSkip>();
+                options.OnSkip = skips.Add;
+                var rows = OWOpeners.For(tools, (string)c["kind"], (JObject)c["address"], surface, options);
+                return new JObject
+                {
+                    ["expect"] = new JArray(rows.Select(Row)),
+                    ["skips"] = new JArray(skips.Select(s => Skip(s, c["skips"] as JArray))),
+                };
             }
             catch (OWAddressException e)
             {
@@ -311,9 +339,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         /// <summary>
-        /// The held-upper element's empty answer comes after every other check: a tools row that is not one is refused
-        /// for it as for any element, though it stands last in the list behind a good row (the rows are checked in the loop
-        /// that builds them, after the element's id is read).
+        /// The held-upper element's empty answer comes after every row is read: a tools row that is not one is left out
+        /// and handed to the caller for it as for any element, though it stands last in the list behind a good row (the
+        /// rows are read in the loop that builds them, after the element's id is read).
         /// Kills: an early return of no rows where the element's id is read.
         /// </summary>
         [Test]
@@ -330,19 +358,24 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // The control: with good rows only, no rows at all, the site's own included.
             Assert.IsEmpty(OWOpeners.For(new[] { good }, OWOpeners.Element, World, "character", Element, member, options));
 
-            var e = Assert.Throws<ArgumentException>(() =>
-                OWOpeners.For(new[] { good, bad }, OWOpeners.Element, World, "character", Element, member, options));
-            StringAssert.Contains("tool lark: open.needs", e.Message);
+            var skips = new List<OWOpenerSkip>();
+            options.OnSkip = skips.Add;
+            Assert.IsEmpty(OWOpeners.For(new[] { good, bad }, OWOpeners.Element, World, "character", Element, member, options));
+            Assert.AreEqual(1, skips.Count);
+            Assert.AreEqual("lark", skips[0].Id);
+            Assert.AreEqual(1, skips[0].Index);
+            Assert.AreEqual("tool lark: open.needs is 'account', 'device' or null; got \"nope\"", skips[0].Reason);
         }
 
         /// <summary>
         /// A row's <c>open.worlds</c> is read into <see cref="OWToolOpen.Worlds"/>, null when absent or null; a row built in
-        /// code gives the same rows as the same row read from JSON; and a world id followed by a newline is no world id
+        /// code gives the same rows as the same row read from JSON; and a world id followed by a newline is no world id, its
+        /// row left out
         /// (the TypeScript reader's pattern ends at the string's end, as <c>\z</c> does and <c>$</c> does not in .NET).
         /// Kills: a <c>$</c>-anchored pattern; a reader that drops the key.
         /// </summary>
         [Test]
-        public void Worlds_IsReadFromJson_AndAnIdWithATrailingNewlineIsRefused()
+        public void Worlds_IsReadFromJson_AndAnIdWithATrailingNewlineIsLeftOut()
         {
             const string other = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e3c";
             var row = JObject.Parse($"{{\"id\": \"kite\", \"name\": \"Kite\", \"rung\": \"listed\", \"open\": {{\"world\": \"https://kite.example/{{world}}\", \"worlds\": [\"{World}\"]}}}}");
@@ -361,8 +394,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
             var newline = new OWTool("kite", "Kite", null, null, OWTool.Listed,
                 new OWToolOpen("https://kite.example/{world}", null, null, null, null, false, new[] { World + "\n" }));
-            var e = Assert.Throws<ArgumentException>(() => OWOpeners.For(new[] { newline }, OWOpeners.World, World, null, null, member));
-            StringAssert.Contains("tool kite: open.worlds", e.Message);
+            var skip = LeftOut(new[] { newline }, OWOpeners.World, null, member);
+            StringAssert.Contains("tool kite: open.worlds", skip.Reason);
         }
 
         [Test]
@@ -401,13 +434,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void ALinkWithNoScheme_IsRefused_ARowBuiltInCodeToo()
+        public void ALinkWithNoScheme_IsLeftOut_ARowBuiltInCodeToo()
         {
             // The fixture's rows come through OWTool.FromJson; a row built in code is held to the same rule.
             var tools = new[] { new OWTool("bare", "Bare", "https://bare.example", null, OWTool.Listed, new OWToolOpen("//bare.example/{world}", null, null)) };
-            var e = Assert.Throws<ArgumentException>(() => OWOpeners.For(tools, OWOpeners.World, World, null, null,
-                new OWOpenerSurface { Audience = OWOpenerSurface.Member }));
-            StringAssert.Contains("tool bare: open.world begins with its scheme", e.Message);
+            var skip = LeftOut(tools, OWOpeners.World, null, new OWOpenerSurface { Audience = OWOpenerSurface.Member });
+            Assert.AreEqual("tool bare: open.world begins with its scheme", skip.Reason);
         }
 
         // -- element_skips beside the fixture -----------------------------------------------------------
@@ -426,13 +458,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void ASkipOutsideTheWords_IsRefused_ARowBuiltInCodeToo_EvenWithoutAnElement()
+        public void ASkipOutsideTheWords_IsLeftOut_ARowBuiltInCodeToo_EvenWithoutAnElement()
         {
             var tools = new[] { new OWTool("thorn", "Thorn", "https://thorn.example", null, OWTool.Listed,
                 new OWToolOpen("https://thorn.example/{world}", "https://thorn.example/{world}/{id}", null, new[] { "private" })) };
-            var e = Assert.Throws<ArgumentException>(() => OWOpeners.For(tools, OWOpeners.World, World, null, null,
-                new OWOpenerSurface { Audience = OWOpenerSurface.Member }));
-            StringAssert.Contains("tool thorn: open.element_skips", e.Message);
+            var skip = LeftOut(tools, OWOpeners.World, null, new OWOpenerSurface { Audience = OWOpenerSurface.Member });
+            StringAssert.Contains("tool thorn: open.element_skips", skip.Reason);
         }
 
         [TestCase("{\"world\": null, \"element\": null, \"needs\": null, \"element_skips\": \"hidden\"}")]
@@ -623,22 +654,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         [TestCase("[\"character\", \"character\"]")]
         [TestCase("[\"Character\"]")]
-        public void ARepeatOrAWordInAnotherCase_IsRefusedByName_EvenOnAWorldsMenu(string types)
+        public void ARepeatOrAWordInAnotherCase_IsLeftOutByName_EvenOnAWorldsMenu(string types)
         {
             var row = OWTool.FromJson(JObject.Parse("{\"id\": \"lark\", \"name\": \"Lark\", \"rung\": \"listed\", \"open\": {\"world\": null, \"element\": \"https://lark.example/{world}/{id}\", \"needs\": null, \"element_types\": " + types + "}}"));
-            var e = Assert.Throws<ArgumentException>(() => OWOpeners.For(new[] { row }, OWOpeners.World, World, null, null,
-                new OWOpenerSurface { Audience = OWOpenerSurface.Member }));
-            StringAssert.Contains("tool lark: open.element_types", e.Message);
+            var skip = LeftOut(new[] { row }, OWOpeners.World, null, new OWOpenerSurface { Audience = OWOpenerSurface.Member });
+            StringAssert.Contains("tool lark: open.element_types", skip.Reason);
         }
 
         [Test]
-        public void ATypesListBuiltInCodeWithANull_IsRefused()
+        public void ATypesListBuiltInCodeWithANull_IsLeftOut()
         {
             var tools = new[] { new OWTool("lark", "Lark", "https://lark.example", null, OWTool.Listed,
                 new OWToolOpen(null, "https://lark.example/{world}/{id}", null, null, new string[] { null })) };
-            var e = Assert.Throws<ArgumentException>(() => OWOpeners.For(tools, OWOpeners.Element, World, "character", Element,
-                new OWOpenerSurface { Audience = OWOpenerSurface.Member }));
-            StringAssert.Contains("tool lark: open.element_types", e.Message);
+            var skip = LeftOut(tools, OWOpeners.Element, "character", new OWOpenerSurface { Audience = OWOpenerSurface.Member });
+            StringAssert.Contains("tool lark: open.element_types", skip.Reason);
         }
 
         [TestCase("\"character\"")]
@@ -748,6 +777,128 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.GreaterOrEqual(n, 100, $"read {n} elements");
             // Every word met at least once, so no check passes for want of a case.
             CollectionAssert.AreEquivalent(OWOpeners.ElementMarks, seen);
+        }
+
+        // -- a row left out, beside the fixture -------------------------------------------------------
+
+        /// <summary>The one row a call leaves out, heard through the handler; the menu holds the site's row alone.</summary>
+        private static OWOpenerSkip LeftOut(IReadOnlyList<OWTool> tools, string kind, string type, OWOpenerSurface surface)
+        {
+            var skips = new List<OWOpenerSkip>();
+            var rows = OWOpeners.For(tools, kind, World, type, type == null ? null : Element, surface, new OWOpenersOptions { OnSkip = skips.Add });
+            CollectionAssert.AreEqual(new[] { OWOpeners.SiteId }, rows.Select(r => r.Id).ToList());
+            Assert.AreEqual(1, skips.Count, "one row left out");
+            return skips[0];
+        }
+
+        private static OWTool Heron() => new OWTool("heron", "Heron", "https://heron.example", null, OWTool.Listed,
+            new OWToolOpen("https://heron.example/{world}", null, null));
+
+        /// <summary>
+        /// With no handler, a call that leaves rows out says it once, one line naming each (its id, or <c>#index</c>) and
+        /// why; a call that leaves nothing out says nothing; with a handler the console hears nothing and the handler
+        /// hears each row once, in the list's order, before the call returns.
+        /// Kills: a line per row; a line on a clean call; a line beside the handler; a handler heard out of order.
+        /// </summary>
+        [Test]
+        public void ABadRowWithNoHandler_IsOneWarningPerCall_NamingEveryRowLeftOut()
+        {
+            var lines = new List<string>();
+            var before = OWOpeners.Warning;
+            OWOpeners.Warning = lines.Add;
+            try
+            {
+                var tools = OWTool.FromJson(JArray.Parse(
+                    "[null, {\"id\": \"heron\", \"name\": \"Heron\", \"rung\": \"listed\", \"open\": {\"world\": \"https://heron.example/{world}\", \"element\": null, \"needs\": null}},"
+                    + " {\"id\": \"skiff\", \"name\": \"Skiff\", \"rung\": \"listed\", \"open\": {\"world\": \"javascript:x//{world}\", \"element\": null, \"needs\": null}}]"));
+                var member = new OWOpenerSurface { Audience = OWOpenerSurface.Member };
+                var rows = OWOpeners.For(tools, OWOpeners.World, World, null, null, member);
+                CollectionAssert.AreEqual(new[] { OWOpeners.SiteId, "heron" }, rows.Select(r => r.Id).ToList());
+                CollectionAssert.AreEqual(new[]
+                {
+                    "OWOpeners.For: left out tools rows (OWOpenersOptions.OnSkip takes them): "
+                    + "#0 (each tools row is an object with an id and a name); skiff (tool skiff: open.world is a javascript: link, which opens no app)",
+                }, lines);
+
+                OWOpeners.For(tools, OWOpeners.World, World, null, null, member);
+                Assert.AreEqual(2, lines.Count, "one line per call");
+                OWOpeners.For(new[] { Heron() }, OWOpeners.World, World, null, null, member);
+                Assert.AreEqual(2, lines.Count, "no line for a call that leaves nothing out");
+
+                var heard = new List<OWOpenerSkip>();
+                var withHandler = OWOpeners.For(tools, OWOpeners.World, World, null, null, member, new OWOpenersOptions { OnSkip = heard.Add });
+                Assert.AreEqual(2, lines.Count, "the console hears nothing beside a handler");
+                CollectionAssert.AreEqual(new[] { OWOpeners.SiteId, "heron" }, withHandler.Select(r => r.Id).ToList());
+                CollectionAssert.AreEqual(new[] { "#0", "skiff@2" }, heard.Select(s => s.Id == null ? "#" + s.Index : s.Id + "@" + s.Index).ToList());
+            }
+            finally
+            {
+                OWOpeners.Warning = before;
+            }
+        }
+
+        /// <summary>
+        /// A served list's row that cannot be read keeps its place, as a row whose <see cref="OWTool.Fault"/> says why
+        /// (its id kept when it has a string one); a row read whole has none. A single row read alone is still refused.
+        /// A null in a typed list is a row that is not one, left out at its place.
+        /// Kills: a reader that drops the row (every later index moves); a reader that throws on it.
+        /// </summary>
+        [Test]
+        public void AServedRowThatCannotBeRead_KeepsItsPlace_AndIsLeftOutAtIt()
+        {
+            var list = JArray.Parse(
+                "[7, {\"id\": \"flint\", \"name\": \"Flint\", \"rung\": \"listed\", \"open\": {\"world\": 7}},"
+                + " {\"id\": \"heron\", \"name\": \"Heron\", \"rung\": \"listed\", \"open\": {\"world\": \"https://heron.example/{world}\"}}]");
+            var tools = OWTool.FromJson(list);
+            Assert.AreEqual(3, tools.Count);
+            Assert.IsNull(tools[0].Id);
+            Assert.AreEqual("each tools row is an object with an id and a name", tools[0].Fault);
+            Assert.AreEqual("flint", tools[1].Id);
+            Assert.AreEqual("tool flint: open.world is a link template or null", tools[1].Fault);
+            Assert.IsNull(tools[2].Fault);
+            var e = Assert.Throws<ArgumentException>(() => OWTool.FromJson((JObject)list[1]));
+            StringAssert.Contains("tool flint: open.world is a link template or null", e.Message);
+
+            var skips = new List<OWOpenerSkip>();
+            var rows = OWOpeners.For(new[] { tools[0], tools[1], null, tools[2] }, OWOpeners.World, World, null, null,
+                new OWOpenerSurface { Audience = OWOpenerSurface.Member }, new OWOpenersOptions { OnSkip = skips.Add });
+            CollectionAssert.AreEqual(new[] { OWOpeners.SiteId, "heron" }, rows.Select(r => r.Id).ToList());
+            CollectionAssert.AreEqual(new[] { "-@0", "flint@1", "-@2" }, skips.Select(s => (s.Id ?? "-") + "@" + s.Index).ToList());
+            Assert.AreEqual("each tools row is an object with an id and a name", skips[2].Reason);
+        }
+
+        /// <summary>A null tools list is still the caller's mistake, refused by name: no menu, no skip.</summary>
+        [Test]
+        public void ANullToolsList_IsStillRefused()
+        {
+            var e = Assert.Throws<ArgumentNullException>(() => OWOpeners.For(null, OWOpeners.World, World, null, null,
+                new OWOpenerSurface { Audience = OWOpenerSurface.Member }, new OWOpenersOptions { OnSkip = _ => Assert.Fail("no skip") }));
+            StringAssert.Contains("tools is the tools list's rows", e.Message);
+        }
+
+        /// <summary>The baked list leaves out no row: on a world, its public page and an element of three kinds, with and without a handler.</summary>
+        [Test]
+        public void TheBakedList_LeavesOutNoRow()
+        {
+            var lines = new List<string>();
+            var before = OWOpeners.Warning;
+            OWOpeners.Warning = lines.Add;
+            try
+            {
+                var skips = new List<OWOpenerSkip>();
+                var options = new OWOpenersOptions { OnSkip = skips.Add };
+                OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true }, options);
+                OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, new OWOpenerSurface { Audience = OWOpenerSurface.Public }, options);
+                foreach (var type in new[] { "character", "location", "map" })
+                    OWOpeners.For(OWTools.All, OWOpeners.Element, World, type, Element, new OWOpenerSurface { Audience = OWOpenerSurface.Member }, options);
+                OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, new OWOpenerSurface { Audience = OWOpenerSurface.Member });
+                Assert.IsEmpty(skips.Select(s => s.Reason));
+                Assert.IsEmpty(lines);
+            }
+            finally
+            {
+                OWOpeners.Warning = before;
+            }
         }
     }
 }

@@ -230,8 +230,11 @@ element as you were served it (`new OWOpenersOptions { Element = body }`, a last
 cannot open it (a room element, a hidden or proposed one, a Map, Pin or Marker, a reading aid: the tools list's
 `element_skips`) is left out, each mark read as `OWGraph` reads it. A tool that opens only some kinds of element (the
 list's `element_types`, read from the address alone) is left out of another kind's menu, its world link included. A
-tool that opens only the worlds it lists (the list's `worlds`) is left out on any other world and its elements. A refused address throws `OWAddressException` with its reason; the rest throws
-`ArgumentException` naming what is wrong. The TypeScript SDK's `openersFor` and the Python package's `openers_for` give
+tool that opens only the worlds it lists (the list's `worlds`) is left out on any other world and its elements. A
+tools row that cannot be read (a value outside the list's format) is left out and the rest of the menu answered:
+`OnSkip` on the options hears each such row (`OWOpenerSkip`: its id, its place in the list, why), and with none the
+call says it in one `Debug.LogWarning` line. A refused address throws `OWAddressException` with its reason; the rest
+of a caller's mistakes throw `ArgumentException` naming what is wrong. The TypeScript SDK's `openersFor` and the Python package's `openers_for` give
 the same rows.
 
 ## Names in prose
