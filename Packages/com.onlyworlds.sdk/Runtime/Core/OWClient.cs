@@ -734,7 +734,7 @@ namespace OnlyWorlds.Sdk
             var raw = JObject.FromObject(element, Newtonsoft.Json.JsonSerializer.Create(OWJson.Settings));
             RefuseKnownOf(raw, "create", nameof(element));
             RefuseKinds(raw, type, "create");
-            var body = Sanitize(raw, type);
+            var body = Sanitize(raw, type, create: true);
 
             if (body["id"] == null || string.IsNullOrEmpty(body["id"].ToString()))
             {
@@ -754,8 +754,8 @@ namespace OnlyWorlds.Sdk
         /// <param name="element">The element as it should be: a <see cref="JObject"/>, a model or any object.</param>
         /// <param name="ct">Cancels the request.</param>
         /// <remarks>
-        /// The body is cleaned as every element write's is (<see cref="OWPayload.ReadOnlyFields"/> left out, a null scalar
-        /// string sent as <c>""</c>), and goes with the PIN, <c>X-OW-Client</c> and, on an agent client,
+        /// The body is cleaned as a create's is (<see cref="OWPayload.ReadOnlyFields"/> left out but <c>hidden</c>, which a
+        /// create takes; a null scalar string sent as <c>""</c>), and goes with the PIN, <c>X-OW-Client</c> and, on an agent client,
         /// <c>X-OW-Agent</c>; the API document declares no <c>Idempotency-Key</c> or <c>If-Match</c> here, so none is
         /// sent. An agent seat's PUT on an existing element, in a world that takes its writes as proposals, answers 202
         /// and throws an <see cref="OWProposedError"/>, as on <see cref="PatchAsync{T}"/>: the element did not change.
@@ -774,7 +774,7 @@ namespace OnlyWorlds.Sdk
             var raw = JObject.FromObject(element, Newtonsoft.Json.JsonSerializer.Create(OWJson.Settings));
             RefuseKnownOf(raw, "upsert", nameof(element));
             RefuseKinds(raw, type, "upsert");
-            return RequestAsync<T>("PUT", $"/{Seg("type", type)}/{Seg("id", id)}/", body: Sanitize(raw, type), write: true, ct: ct, proposable: true);
+            return RequestAsync<T>("PUT", $"/{Seg("type", type)}/{Seg("id", id)}/", body: Sanitize(raw, type, create: true), write: true, ct: ct, proposable: true);
         }
 
         /// <summary>
@@ -866,8 +866,9 @@ namespace OnlyWorlds.Sdk
         /// caller can act on.
         /// </para>
         /// <para>
-        /// Each element is sanitized exactly as a single write is -- the six read-only fields
-        /// are stripped from every item, and a null scalar string is sent as <c>""</c> -- and each
+        /// Each element is sanitized exactly as a create is -- the server's keys and the platform's marks
+        /// are stripped from every item (<c>hidden</c> kept, as a create takes it), and a null scalar string is sent as
+        /// <c>""</c> -- and each
         /// gets a client-minted UUID when it has none. Under a key that id is derived from the key and
         /// the item's position (<see cref="OWId.Keyed"/>), so a retry sends the same body and replays,
         /// as the Python package's bulk does. Without a key each call mints fresh ids, so an unkeyed
@@ -896,7 +897,7 @@ namespace OnlyWorlds.Sdk
 
                 RefuseKnownOf(item.Element, $"bulk: items[{count}]", nameof(items));
                 RefuseKinds(item.Element, item.Type, $"bulk: items[{count}]");
-                var element = Sanitize(item.Element != null ? (JObject)item.Element.DeepClone() : new JObject(), item.Type);
+                var element = Sanitize(item.Element != null ? (JObject)item.Element.DeepClone() : new JObject(), item.Type, create: true);
 
                 if (element["id"] == null || string.IsNullOrEmpty(element["id"].ToString()))
                 {
@@ -4198,16 +4199,20 @@ namespace OnlyWorlds.Sdk
         }
 
         /// <summary>
-        /// Removes the six read-only fields (<see cref="OWPayload.ReadOnlyFields"/>), and sends a null scalar string as <c>""</c>.
+        /// Removes the server's keys and the platform's marks (<see cref="OWPayload.ReadOnlyFields"/>; on a create,
+        /// <c>hidden</c> stays, <see cref="OWPayload.CreateFields"/>), and sends a null scalar string as <c>""</c>.
         /// </summary>
         /// <param name="payload">The body about to be sent. Changed in place.</param>
         /// <param name="type">The element type slug, which says which keys are scalar strings.</param>
+        /// <param name="create">True for a write that may create (create, upsert, a bulk item): it keeps <c>hidden</c>.</param>
         /// <remarks>
         /// <para>
         /// LAW, inherited from the npm SDK and worth restating: this is a BLACKLIST and must never
         /// become a whitelist. Namespaced extension fields (<c>x_*</c>) MUST pass through writes
         /// untouched -- every tool that round-trips its own state through other tools depends on it.
-        /// A whitelist would silently strip them and corrupt cross-tool state.
+        /// A whitelist would silently strip them and corrupt cross-tool state. A mark is not an extension,
+        /// whatever its prefix: <c>x_served_trimmed</c> is on the list, the field it names stays, and
+        /// <c>left_out_seal</c> goes as given. The TypeScript SDK's <c>sanitizePayload</c> (4.255.0).
         /// </para>
         /// <para>
         /// rulings.yaml <c>string-empty-is-unset</c>: for a scalar string, <c>""</c> IS the wire's
@@ -4219,12 +4224,13 @@ namespace OnlyWorlds.Sdk
         /// key stays absent -- on a PATCH that means "leave it alone", which is not a value.
         /// </para>
         /// </remarks>
-        private static JObject Sanitize(JObject payload, string type)
+        private static JObject Sanitize(JObject payload, string type, bool create = false)
         {
             if (payload == null) return null;
 
             foreach (var field in OWPayload.ReadOnlyFields)
             {
+                if (create && System.Linq.Enumerable.Contains(OWPayload.CreateFields, field)) continue;
                 payload.Remove(field);
             }
 
