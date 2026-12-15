@@ -11,12 +11,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
     /// <see cref="OWCalendar"/> and <see cref="OWCalendarLens"/> against the TypeScript SDK's own answers:
-    /// <c>Fixtures/calendar/calendar_parity.json</c>, vendored byte for byte from the Godot SDK (commit <c>a3f20da</c>,
+    /// <c>Fixtures/calendar/calendar_parity.json</c>, vendored byte for byte from the Godot SDK (commit <c>6988e6d</c>,
     /// <c>tests/data/calendar_parity.json</c>), which made it with <c>codegen/generate_calendar_parity.mjs</c> from the built
-    /// code of <c>@onlyworlds/sdk</c> 4.256.3 at commit <c>128e24c</c>. It holds, for every calendar the profile fixture
+    /// code of <c>@onlyworlds/sdk</c> 4.256.5 at commit <c>776dc9a</c>. It holds, for every calendar the profile fixture
     /// reads as one (named by case, so its value is read from <c>calendar.fixture.json</c> beside it) and for sixteen
     /// calendars written for the traps: year and mid labels, month starts, the year length, durations (a fraction carries
-    /// its IEEE 754 bits), era years and about 34,000 parses; then 262 validations and 784 resolutions.
+    /// its IEEE 754 bits), era years and about 45,000 parses; then 292 validations and 784 resolutions.
     /// </summary>
     /// <remarks>
     /// Every record is replayed. Where Unity answers otherwise on purpose, a <see cref="Known"/> entry names the
@@ -28,19 +28,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </remarks>
     public class OWCalendarParityTests
     {
-        /// <summary>The vectors' sha256 at godot-sdk a3f20da.</summary>
-        private const string VectorsSha256 = "d6e9709318f8e86369470a4e38316a7097c9acd7ad2a446a92df65ee653f5472";
-
-        /// <summary>The profile fixture the vectors were made from: dist.163's calendar.fixture.json.</summary>
-        private const string FixtureSha256 = "97c22793bdcb66d71b3cdb068941d22621ffc9939518e148356533092ed207d9";
+        /// <summary>The vectors' sha256 at godot-sdk 6988e6d.</summary>
+        private const string VectorsSha256 = "0dfaa92f765ccd1f3ab01c6fd2ffdef12ce128804462336c0c67a7665c5b7559";
 
         /// <summary>
-        /// The vendored calendar.fixture.json beside them: dist.165's. It holds dist.163's 191 cases unchanged (one case's
-        /// <c>why</c> text aside) and 30 more (17 of serial 164, 13 of serial 165), so every calendar the vectors name reads
-        /// the same value; the 30 are not in the vectors until they are made again. When the fixture moves, check the named
-        /// calendars again before moving this.
+        /// The profile fixture the vectors were made from: the calendar.fixture.json vendored beside them (dist.165's, 125
+        /// calendars). When the fixture moves, the vectors are made again.
         /// </summary>
-        private const string VendoredFixtureSha256 = "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57";
+        private const string FixtureSha256 = "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57";
 
         // ---- the documents ----
 
@@ -173,15 +168,24 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void TheVectors_AreTheGodotSdksBytes_MadeFromTheVendoredFixture()
         {
             Assert.AreEqual(VectorsSha256, Sha256(PathOf("calendar_parity.json")),
-                "the vendored vectors are not godot-sdk a3f20da's: re-vendor them byte for byte (a checkout's line endings change the bytes)");
+                "the vendored vectors are not godot-sdk 6988e6d's: re-vendor them byte for byte (a checkout's line endings change the bytes)");
             Assert.AreEqual("@onlyworlds/sdk", (string)Vectors["npm"]["package"]);
-            Assert.AreEqual("4.256.3", (string)Vectors["npm"]["version"]);
-            Assert.AreEqual("128e24c", (string)Vectors["npm"]["commit"]);
+            Assert.AreEqual("4.256.5", (string)Vectors["npm"]["version"]);
+            Assert.AreEqual("776dc9a", (string)Vectors["npm"]["commit"]);
             Assert.AreEqual(FixtureSha256, (string)Vectors["fixture_sha256"], "the vectors were made from another profile fixture");
-            Assert.AreEqual(VendoredFixtureSha256, Sha256(PathOf("calendar.fixture.json")),
-                "the vendored fixture is not dist.165's, whose calendars the vectors name are dist.163's unchanged");
-            Assert.AreEqual(95, Vectors["calendars"].Count(c => c["case"] != null), "every calendar of dist.163's fixture");
-            Assert.AreEqual(111, Vectors["calendars"].Count());
+            Assert.AreEqual(FixtureSha256, Sha256(PathOf("calendar.fixture.json")), "the vendored fixture is not the one the vectors were made from");
+            Assert.AreEqual(125, Vectors["calendars"].Count(c => c["case"] != null), "every calendar of the fixture");
+            Assert.AreEqual(141, Vectors["calendars"].Count());
+        }
+
+        [Test]
+        public void TheVectors_NameOnlyCasesTheVendoredFixtureHolds()
+        {
+            // A case the vectors name and the fixture lacks would fail as a missing key in one replay, or not at all.
+            var missing = Vectors["calendars"].Concat(Vectors["validate"]).Cast<JObject>()
+                .Where(r => r["case"] != null && !Cases.ContainsKey((string)r["case"]))
+                .Select(r => (string)r["case"]).ToList();
+            CollectionAssert.IsEmpty(missing, "the vectors' case names, each in the vendored fixture");
         }
 
         // ---- labels, month starts, year length, era years ----
@@ -196,13 +200,13 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [Test]
         public void FormatYearLabel_AnswersAsNpm()
         {
-            Replay("formatYearLabel", LabelRecords(1, "FormatYearLabel", OWCalendar.FormatYearLabel), 10580);
+            Replay("formatYearLabel", LabelRecords(1, "FormatYearLabel", OWCalendar.FormatYearLabel), 12973);
         }
 
         [Test]
         public void FormatMidLabel_AnswersAsNpm()
         {
-            Replay("formatMidLabel", LabelRecords(2, "FormatMidLabel", OWCalendar.FormatMidLabel), 10580);
+            Replay("formatMidLabel", LabelRecords(2, "FormatMidLabel", OWCalendar.FormatMidLabel), 12973);
         }
 
         // ---- the known differences past 2^53 (gaming decision 139) ----
@@ -235,7 +239,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             {
                 Calendar = x.Name, Call = "MonthStartSteps(" + x.Row[0] + ")", Input = x.Row[0], Want = x.Row[1],
                 Unity = () => new JArray(OWCalendar.MonthStartSteps(x.Cfg, (long)x.Row[0]).Select(m => new JArray(m.Month, m.Name, m.Step))),
-            }), 2220, new Known
+            }), 2820, new Known
             {
                 Name = "month-starts-past-2^53", Count = 17,
                 Why = "npm's month starts on the year of 2^53 - 1 steps are rounded doubles; Unity's are exact, and none for a year "
@@ -262,7 +266,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                     Unity = () => OWCalendar.ApproxYearLength(cfg) is long l ? new JValue(l) : JValue.CreateNull(),
                 };
             });
-            Replay("approxYearLength", records, 111);
+            Replay("approxYearLength", records, 141);
         }
 
         [Test]
@@ -272,7 +276,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             {
                 Calendar = x.Name, Call = "AbsYearForEraYear(era " + x.Row[0] + ", " + x.Row[1] + ")", Input = x.Row, Want = x.Row[2],
                 Unity = () => OWCalendar.AbsYearForEraYear(x.Cfg, x.Cfg.Eras[(int)x.Row[0]], (long)x.Row[1]),
-            }), 2870, new Known
+            }), 3020, new Known
             {
                 Name = "era-years-past-2^53", Count = 1,
                 Why = "Long starts at year -(2^53 - 1); its year -1 is -(2^53 + 1), which npm rounds to -2^53",
@@ -294,7 +298,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             {
                 Calendar = x.Name, Call = "FormatDuration(" + OWJsNumber.Format(SpanOf(x.Row)) + ")", Input = x.Row, Want = x.Row[1],
                 Unity = () => OWCalendar.FormatDuration(x.Cfg, SpanOf(x.Row)),
-            }), 4984);
+            }), 6574);
         }
 
         [Test]
@@ -306,7 +310,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 Calendar = x.Name, Call = "FormatDuration((long)" + x.Row[0] + ")", Input = x.Row, Want = x.Row[1],
                 Unity = () => OWCalendar.FormatDuration(x.Cfg, (long)x.Row[0]),
             }), whole.Count);
-            Assert.AreEqual(3332, whole.Count, "the whole spans (the other 1652 are fractions)");
+            Assert.AreEqual(4532, whole.Count, "the whole spans (the other 2042 are fractions)");
         }
 
         // ---- parse ----
@@ -324,7 +328,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                     var r = OWCalendar.ParseDate(x.Cfg, (string)x.Row[0], x.Row[1].Type == JTokenType.Null ? (long?)null : (long)x.Row[1]);
                     return r.IsError ? new JObject { ["error"] = r.Error } : new JObject { ["step"] = r.Step };
                 },
-            }), 34122, new Known
+            }), 44784, new Known
             {
                 Name = "parses-past-2^53", Count = 42,
                 Why = "npm's steps on the year of 2^53 - 1 steps are rounded doubles; Unity's are exact",
@@ -382,7 +386,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void ValidateValue_AnswersAsNpm()
         {
             Assert.AreEqual(ValidateWhereNpmThrows.Count, Vectors["validate"].Count(r => r["answer"] is JObject), "every listed answer is a row where npm throws");
-            Replay("ValidateValue", ValidateRecords(value => () => new JArray(OWCalendar.ValidateValue(value))), 262);
+            Replay("ValidateValue", ValidateRecords(value => () => new JArray(OWCalendar.ValidateValue(value))), 292);
         }
 
         [Test]
@@ -391,7 +395,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // The typed Validate sees only what ReadConfig reads, so its rows are the values the reader takes.
             var taken = ValidateRecords(value => () => new JArray(OWCalendar.Validate(OWCalendar.ReadConfig(value))))
                 .Where(r => OWCalendar.ReadConfig(r.Input) != null).ToList();
-            Replay("Validate(CalendarConfig)", taken, 111, new Known
+            Replay("Validate(CalendarConfig)", taken, 141, new Known
             {
                 Name = "version-1-leap-keys",
                 Why = "version 1 reads except and offset as unknown keys (the profile), so the typed reader drops them and the "
@@ -543,12 +547,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void Validate_ADirectionNeitherUpNorDown_IsCheckedAsNeither()
+        public void Validate_ADirectionNeitherUpNorDown_IsCheckedAsUp()
         {
-            // npm checks an up era's end only for direction absent, null or exactly "up"; "Up" is neither up nor down there.
+            // npm 4.256.4 checks an era's end as up for every direction but "down"; "Up" is up there, as in the reading.
             var cfg = new CalendarConfig { Version = 1, Grain = "year" };
             cfg.Eras.Add(new CalendarEra { Name = "S", Start = 10, End = 5, Direction = "Up" });
-            CollectionAssert.IsEmpty(OWCalendar.Validate(cfg));
+            CollectionAssert.AreEqual(new[] { "Era \"S\": end must be after start" }, OWCalendar.Validate(cfg));
         }
     }
 }

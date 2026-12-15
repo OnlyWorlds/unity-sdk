@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Validation gives an era whose direction is anything but `"down"` the up check**: its end must come after its
+  start, as the reading already counts it up. Parity with the TypeScript SDK 4.256.4.
+
 ## [0.68.1] - 2026-12-15
 
 A patch release for the calendar. An open era now ends at the next era whose direction is anything but `"down"`,

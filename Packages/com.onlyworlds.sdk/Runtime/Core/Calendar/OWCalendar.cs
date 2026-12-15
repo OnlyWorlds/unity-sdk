@@ -262,9 +262,9 @@ namespace OnlyWorlds.Sdk
             {
                 if (string.IsNullOrEmpty(era.Name)) errors.Add("Every era needs a name");
                 // TS: "start must be a number" / "end must be a number": a long always is.
-                // As TS: the up check for a direction absent or exactly "up", the down check for exactly "down"; any
-                // other word is neither (EraForStep still reads it as up).
-                if ((era.Direction ?? "up") == "up" && era.End != null && era.End.Value <= era.Start)
+                // As TS 4.256.4: the up check for every direction but "down" (absent, "up" or any other word, as
+                // EraForStep reads it), the down check for exactly "down".
+                if (!era.IsDown && era.End != null && era.End.Value <= era.Start)
                     errors.Add("Era \"" + era.Name + "\": end must be after start");
                 if (era.IsDown && era.End != null && era.End.Value >= era.Start)
                     errors.Add("Era \"" + era.Name + "\": a counting-down era must end below its start");
@@ -382,7 +382,7 @@ namespace OnlyWorlds.Sdk
                 if (!Js.Truthy(nameValue)) errors.Add("Every era needs a name");
                 if (!Js.IsFinite(start)) errors.Add("Era \"" + name + "\": start must be a number");
                 if (!Js.Nullish(end) && !Js.IsFinite(end)) errors.Add("Era \"" + name + "\": end must be a number");
-                if (DirectionIs(direction, "up") && !Js.Nullish(end) && Js.Less(start, end) == false)
+                if (!DirectionIs(direction, "down") && !Js.Nullish(end) && Js.Less(start, end) == false)
                     errors.Add("Era \"" + name + "\": end must be after start");
                 if (DirectionIs(direction, "down") && !Js.Nullish(end) && Js.Less(end, start) == false)
                     errors.Add("Era \"" + name + "\": a counting-down era must end below its start");

@@ -716,6 +716,22 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void Validation_AnEraWhoseDirectionIsNotDown_IsCheckedAsUp()
+        {
+            // npm 4.256.4: the end-after-start check is for every era whose direction is not the string "down" (absent,
+            // "up", or any other value), as the reading counts such an era up; the down check stays for "down" alone. A
+            // number and an object reach ValidateValue as they are; "Up" is the one the typed reader keeps.
+            foreach (var dir in new[] { "1", "{}", @"""Up""" })
+            {
+                var json = @"{""version"": 1, ""grain"": ""year"",
+                    ""eras"": [ { ""name"": ""S"", ""start"": 10, ""end"": 5, ""direction"": " + dir + " } ] }";
+                var want = new List<string> { "Era \"S\": end must be after start" };
+                CollectionAssert.AreEqual(want, OWCalendar.ValidateValue(JObject.Parse(json)), "ValidateValue, direction " + dir);
+                CollectionAssert.AreEqual(want, OWCalendar.Validate(Read(json)), "Validate, direction " + dir);
+            }
+        }
+
+        [Test]
         public void Profile_AnOpenEraEndsAtTheNextEraThatIsNotDown()
         {
             // The reading of the same rule: New ("sideways", with an end) ends Old, so a step after New's end is in no
