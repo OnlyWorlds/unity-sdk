@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 164;
+        public const int DistSerial = 165;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.164";
+        public const string Tag = "v0.34.1-dist.165";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -711,9 +711,22 @@ namespace OnlyWorlds.Sdk
         /// down (this release's fix). The test copy in <c>Tests/Editor/Fixtures/calendar/</c> is the dist's bytes again.
         /// The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>164 -> 165 (2026-12-15)</b>: canonical unchanged, no schema file, ruling or folder-reader fixture moved; folder
+        /// format still 0.3.32. <c>profiles/calendar.md</c> rewrites its steps 4 and 5 as the cases already held them: an
+        /// <c>up</c> era holds the steps from its <c>start</c> up to its <c>end</c>, which is not in it, and a <c>down</c>
+        /// era the steps below its pivot down to its <c>end</c>, which is; an <c>up</c> era without <c>end</c> runs to the
+        /// next <c>up</c> era in order of <c>start</c>, not the list's order; and a line closes up around an empty token in
+        /// three passes (the token and the white space beside it with at most one <c>,</c> <c>;</c> or <c>·</c> a side, then
+        /// a run of white space to one space, then white space and those marks cut from both ends, on every line).
+        /// <c>profiles/calendar.fixture.json</c> holds 13 new cases, 221 in all (125 calendars with 464 steps, 96
+        /// refusals); <see cref="OWCalendar"/> reads every one as written. The test copy in
+        /// <c>Tests/Editor/Fixtures/calendar/</c> is the dist's bytes again. The generated models changed in their serial
+        /// stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "ac4e555e72fb3039aa99d9ddb85ee0b274fddb43fcbbd73238b5873e07e93149";
+            "0ba20f33ede6adae6a06c4d516d315e2a31468f39ab331eec97bd0eb47faf369";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
