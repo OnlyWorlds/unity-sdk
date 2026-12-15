@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-15
+
+A minor release because 21 request and response types are no longer `[Serializable]` (below), which changes what
+one of them saves when a game holds it in an Inspector field. With it, Unity 6000.7's serialization analyzer no
+longer warns on the package. Tested on Unity 6000.0, 6000.4 and 6000.7.
+
 ### Changed
 
 - **21 request and response types are no longer `[Serializable]`**: `OWAccountWorldCreate`, `OWWorldKeyRow`,
