@@ -21,7 +21,6 @@ namespace OnlyWorlds.Sdk
     /// keys are not sent, so they read null (<see cref="BaseSeq"/> 0). A keeper settles it with
     /// <see cref="OWClient.ReviewNewElementAsync"/>, never with an accept or a decline of a proposal.
     /// </remarks>
-    [Serializable]
     public class OWProposal
     {
         /// <summary>The <see cref="Kind"/> of a proposed change.</summary>
@@ -214,7 +213,6 @@ namespace OnlyWorlds.Sdk
     /// <see cref="OWClient.AcceptProposalAsync"/>'s answer: the row, now accepted, beside the element as written (the
     /// accept is an ordinary write by the keeper: a new <c>change_seq</c>, a <c>/changes</c> row).
     /// </summary>
-    [Serializable]
     public class OWProposalAccepted
     {
         [JsonProperty("proposal")]
@@ -229,7 +227,6 @@ namespace OnlyWorlds.Sdk
     /// element as written with its mark cleared; on a decline, <see cref="Deleted"/>, the deleted element's id. The other
     /// is null.
     /// </summary>
-    [Serializable]
     public class OWReviewed
     {
         /// <summary>The <c>decision</c> that clears the mark and keeps the element.</summary>
@@ -246,7 +243,6 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>One moved field on a 409 <c>stale_proposal</c> (<see cref="OWApiError.Conflicts"/>): its value when proposed and now.</summary>
-    [Serializable]
     public class OWProposalConflict
     {
         [JsonProperty("field")]

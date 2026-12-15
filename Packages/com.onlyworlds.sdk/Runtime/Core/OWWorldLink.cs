@@ -9,7 +9,6 @@ namespace OnlyWorlds.Sdk
     /// /account/worlds/{world_id}/links; the TypeScript SDK's <c>createWorldLink</c> options). Only <see cref="Reader"/>
     /// is required; a member left null is not sent, and the server's default holds.
     /// </summary>
-    [Serializable]
     public class OWWorldLinkCreate
     {
         /// <summary>
@@ -102,7 +101,6 @@ namespace OnlyWorlds.Sdk
     /// One of a world's invite links, as <see cref="OWClient.ListWorldLinksAsync"/> lists it (npm's <c>OwWorldLink</c>):
     /// never its code.
     /// </summary>
-    [Serializable]
     public class OWWorldLink
     {
         /// <summary>The link's id: <see cref="OWClient.RevokeWorldLinkAsync"/> takes it.</summary>
@@ -196,7 +194,6 @@ namespace OnlyWorlds.Sdk
     /// <see cref="OWClient.CreateWorldLinkAsync"/>'s 201 (npm's <c>OwCreatedWorldLink</c>): the new link's row, plus its code,
     /// shown in this answer only (the server keeps a hash).
     /// </summary>
-    [Serializable]
     public class OWWorldLinkCreated : OWWorldLink
     {
         /// <summary>The <c>ow_j_</c> join code. Shown once; it can never be read again.</summary>

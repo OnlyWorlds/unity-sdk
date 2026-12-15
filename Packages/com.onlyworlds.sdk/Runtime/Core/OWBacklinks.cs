@@ -11,7 +11,6 @@ namespace OnlyWorlds.Sdk
     /// <c>element</c>, each a short row. Types come in the registry's order, each type's elements by <c>change_seq</c>,
     /// then id.
     /// </summary>
-    [Serializable]
     public class OWBacklinks
     {
         /// <summary>The rows of this page.</summary>
@@ -43,7 +42,6 @@ namespace OnlyWorlds.Sdk
     /// <summary>
     /// One element that links to the element asked about (npm's <c>OwBacklinkRow</c>): a short head, never a whole body.
     /// </summary>
-    [Serializable]
     public class OWBacklinkRow
     {
         [JsonProperty("id")]
@@ -87,7 +85,6 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>How many elements of one type link here, and how many through each of its link fields (npm's <c>OwBacklinkCount</c>).</summary>
-    [Serializable]
     public class OWBacklinkCount
     {
         /// <summary>An element linking through two fields counts once here and once under each field.</summary>

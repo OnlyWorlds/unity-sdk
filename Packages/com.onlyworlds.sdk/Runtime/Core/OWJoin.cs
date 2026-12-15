@@ -142,7 +142,6 @@ namespace OnlyWorlds.Sdk
     /// POST /join/preview's answer: what a join code holds, without using it (the server's
     /// <c>preview_join</c>; npm's <c>OwJoinPreview</c>).
     /// </summary>
-    [Serializable]
     public class OWJoinPreview
     {
         /// <summary>
@@ -239,7 +238,6 @@ namespace OnlyWorlds.Sdk
     /// <c>OwJoined</c>, one class here because C# has no union). Shown once: the code is spent and a
     /// lost answer cannot be replayed, so keep <see cref="Key"/> (and an agent's <see cref="Pin"/>).
     /// </summary>
-    [Serializable]
     public class OWJoined
     {
         /// <summary><c>player</c> or <c>agent</c>.</summary>
