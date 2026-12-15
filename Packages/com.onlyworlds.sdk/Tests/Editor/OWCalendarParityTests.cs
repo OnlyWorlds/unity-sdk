@@ -31,8 +31,15 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         /// <summary>The vectors' sha256 at godot-sdk a3f20da.</summary>
         private const string VectorsSha256 = "d6e9709318f8e86369470a4e38316a7097c9acd7ad2a446a92df65ee653f5472";
 
-        /// <summary>The profile fixture the vectors were made from: the vendored calendar.fixture.json beside them.</summary>
+        /// <summary>The profile fixture the vectors were made from: dist.163's calendar.fixture.json.</summary>
         private const string FixtureSha256 = "97c22793bdcb66d71b3cdb068941d22621ffc9939518e148356533092ed207d9";
+
+        /// <summary>
+        /// The vendored calendar.fixture.json beside them: dist.164's. It holds dist.163's 191 cases unchanged (one case's
+        /// <c>why</c> text aside) and 17 more, so every calendar the vectors name reads the same value; the 17 are not in
+        /// the vectors until they are made again. When the fixture moves, check the named calendars again before moving this.
+        /// </summary>
+        private const string VendoredFixtureSha256 = "9ba0e65b47622fe23c78d4aa10bf31ab1cc8846758b7c5568638a5a512104fd0";
 
         // ---- the documents ----
 
@@ -170,8 +177,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("4.256.3", (string)Vectors["npm"]["version"]);
             Assert.AreEqual("128e24c", (string)Vectors["npm"]["commit"]);
             Assert.AreEqual(FixtureSha256, (string)Vectors["fixture_sha256"], "the vectors were made from another profile fixture");
-            Assert.AreEqual(FixtureSha256, Sha256(PathOf("calendar.fixture.json")), "the vendored fixture is the one they were made from");
-            Assert.AreEqual(95, Vectors["calendars"].Count(c => c["case"] != null), "every calendar of the fixture");
+            Assert.AreEqual(VendoredFixtureSha256, Sha256(PathOf("calendar.fixture.json")),
+                "the vendored fixture is not dist.164's, whose calendars the vectors name are dist.163's unchanged");
+            Assert.AreEqual(95, Vectors["calendars"].Count(c => c["case"] != null), "every calendar of dist.163's fixture");
             Assert.AreEqual(111, Vectors["calendars"].Count());
         }
 
