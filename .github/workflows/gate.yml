@@ -25,13 +25,14 @@ jobs:
   editmode:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The package's floor (package.json's "unity": the newest 6000.0 patch), the project's own editor, and the newest
+    # The package's floor (package.json's "unity": a 6000.0 patch a Personal licence opens; 6000.0.87f1 is Extended
+    # LTS, which needs an Industry or Enterprise licence, read 2026-12-15), the project's own editor, and the newest
     # LTS. One at a time: each job activates the one Personal licence.
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        unity: ["6000.0.87f1", "6000.4.0f1", "6000.7.0f1"]
+        unity: ["6000.0.45f1", "6000.4.0f1", "6000.7.0f1"]
     environment:
       name: unity
       deployment: false # read the environment's secrets under its branch rule, without a deployment record
