@@ -25,6 +25,13 @@ jobs:
   editmode:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The package's floor (package.json's "unity": the newest 6000.0 patch), the project's own editor, and the newest
+    # LTS. One at a time: each job activates the one Personal licence.
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        unity: ["6000.0.87f1", "6000.4.0f1", "6000.7.0f1"]
     environment:
       name: unity
       deployment: false # read the environment's secrets under its branch rule, without a deployment record
@@ -36,8 +43,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: Library
-          key: Library-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}
-          restore-keys: Library-
+          key: Library-${{ matrix.unity }}-${{ hashFiles('Packages/**', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-${{ matrix.unity }}-
 
       - uses: game-ci/unity-test-runner@v4
         id: tests
@@ -46,7 +53,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          unityVersion: 6000.4.0f1
+          unityVersion: ${{ matrix.unity }}
           testMode: editmode
           artifactsPath: test-results
           # Each test logs its start (Tests/Editor/OWTestTrace.cs), so a run that stops answering names its test.
@@ -55,6 +62,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-results
+          name: test-results-${{ matrix.unity }}
           path: ${{ steps.tests.outputs.artifactsPath }}
           retention-days: 7
