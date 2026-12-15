@@ -2045,6 +2045,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [TestCase("element_bytes")]
         [TestCase("element_link_ids")]
         [TestCase("extensions_bytes")]
+        [TestCase("world_elements")]
+        [TestCase("world_bytes")]
+        [TestCase("world_links")]
         public void Limit_NamesTheSizeLimitA422Passed_AndTheThreePredicatesReadIt(string limit)
         {
             var e = CreateRefused(422, SizeRefusal("\"" + limit + "\""));

@@ -299,8 +299,10 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// Which size limit a write passed, from the envelope's <c>limit</c>: a key of the API document's
         /// <c>info.x-ow-limits</c>, where its number and unit are. Set on a 422 <c>invalid_request</c> only, and only for
-        /// the limits the server names this way (an element's size, its links, its extension fields); a full world, a file too
-        /// large or a request body too large keep their own codes. An open string: more values may come. Null for any
+        /// the limits the server names this way: an element's size, its links, its extension fields, and a world's totals
+        /// (<c>world_elements</c>, <c>world_bytes</c>, <c>world_links</c>; a world at or past one can still be read, changed
+        /// and made smaller). A world with all its players (<see cref="IsWorldFull"/>), a file too large or a request body
+        /// too large keep their own codes. An open string: more values may come. Null for any
         /// other error, when the server sends none, or when it is not a string. Mirrors the TypeScript SDK's
         /// <c>limit</c>.
         /// </summary>
