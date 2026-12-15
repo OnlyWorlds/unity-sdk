@@ -6,6 +6,16 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.68.1] - 2026-12-15
+
+A patch release for the calendar. An open era now ends at the next era whose direction is anything but `"down"`,
+so a step past such an era's end is in no era instead of the open one, and validation no longer reports the two as
+overlapping. Calendar arithmetic near the ends of a long is exact or refused, never a wrapped number: a year near the
+top reads exactly, a typed date past the range is refused instead of landing in the wrong era, and `YearStartStep`,
+`AbsYearForEraYear` and `DisplayYear` throw `OverflowException` where the answer does not fit a long. The schema pin
+moves to serial 165, whose calendar cases this package already read as written. Upgrade from 0.68.0; nothing you call
+is renamed.
+
 ### Changed
 
 - **Schema pin to serial 165** (`v0.34.1-dist.165`). The calendar profile now says that `{era}` prints an era's
