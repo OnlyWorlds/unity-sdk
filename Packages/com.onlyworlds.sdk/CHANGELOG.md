@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.68.2] - 2026-12-15
+
+A patch release. Validation gives an era whose direction is anything but `"down"` the up check, as the reading
+already counts it, so an era running up with its end before its start is reported. `OWApiError.Limit` documents the
+three world totals onlyworlds.com now refuses a write past. Upgrade from 0.68.1; nothing you call is renamed.
+
 ### Changed
 
 - **`OWApiError.Limit` names a world's three totals**: keel now refuses a write that would take a world past 50,000
