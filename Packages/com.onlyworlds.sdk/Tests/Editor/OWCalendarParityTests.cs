@@ -543,12 +543,12 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void Validate_ADirectionNeitherUpNorDown_IsCheckedAsNeither()
+        public void Validate_ADirectionNeitherUpNorDown_IsCheckedAsUp()
         {
-            // npm checks an up era's end only for direction absent, null or exactly "up"; "Up" is neither up nor down there.
+            // npm 4.256.4 checks an era's end as up for every direction but "down"; "Up" is up there, as in the reading.
             var cfg = new CalendarConfig { Version = 1, Grain = "year" };
             cfg.Eras.Add(new CalendarEra { Name = "S", Start = 10, End = 5, Direction = "Up" });
-            CollectionAssert.IsEmpty(OWCalendar.Validate(cfg));
+            CollectionAssert.AreEqual(new[] { "Era \"S\": end must be after start" }, OWCalendar.Validate(cfg));
         }
     }
 }
