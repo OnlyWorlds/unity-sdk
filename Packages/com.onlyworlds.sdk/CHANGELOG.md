@@ -6,6 +6,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **21 request and response types are no longer `[Serializable]`**: `OWAccountWorldCreate`, `OWWorldKeyRow`,
+  `OWMintedKey`, `OWAiUse`, `OWAiAskAnswer`, `OWAiSortAnswer`, `OWBacklinks`, `OWBacklinkRow`, `OWBacklinkCount`,
+  `OWFrontDoor`, `OWJoinPreview`, `OWJoined`, `OWChange`, `OWChangesPage`, `OWProposal`, `OWProposalAccepted`,
+  `OWReviewed`, `OWProposalConflict`, `OWWorldLinkCreate`, `OWWorldLink` and `OWWorldLinkCreated`. Unity could never
+  save their nullable, dictionary and `JToken` fields, and Unity 6000.7's serialization analyzer warned on each of them
+  (35 warnings in the console when the package compiled); nothing in the package serialized these types with Unity.
+  Reading and writing them as JSON is unchanged: the SDK uses Newtonsoft, which does not look at the attribute. If you
+  kept one of these types in an Inspector field of your own, Unity no longer saves that field; keep the values you
+  need in your own serializable fields, or the JSON text from `OWJson.Serialize`. A test pins the absence.
+
 ## [0.68.2] - 2026-12-15
 
 A patch release. Validation gives an era whose direction is anything but `"down"` the up check, as the reading

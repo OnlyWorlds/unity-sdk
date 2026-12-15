@@ -94,7 +94,6 @@ namespace OnlyWorlds.Sdk
     }
 
     /// <summary>A single entry from the <c>/changes</c> feed.</summary>
-    [Serializable]
     public class OWChange
     {
         [JsonProperty("op")]
@@ -189,7 +188,6 @@ namespace OnlyWorlds.Sdk
     /// <c>GET /world</c> and compare <c>updated_at</c> separately.
     /// </para>
     /// </remarks>
-    [Serializable]
     public class OWChangesPage
     {
         /// <summary>

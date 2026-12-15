@@ -14,7 +14,6 @@ namespace OnlyWorlds.Sdk
     /// <c>create_world</c>: <c>payload.get</c> for each), so null here means "not sent" and the client never sends a JSON
     /// null. The npm SDK sends a <c>null</c> it is given; the world the server makes is the same.
     /// </remarks>
-    [Serializable]
     public class OWAccountWorldCreate
     {
         /// <summary>The world's name: 1 to 255 characters, not blank (the server trims it).</summary>
@@ -130,7 +129,6 @@ namespace OnlyWorlds.Sdk
     /// <see cref="OWClient.MintWorldKeyAsync"/>'s 201 (npm's <c>OwMintedKey</c>): the key's row as the world's key list
     /// shows it, plus the full key, once, in <see cref="Key"/>.
     /// </summary>
-    [Serializable]
     public class OWMintedKey : OWWorldKeyRow
     {
         /// <summary>
@@ -146,7 +144,6 @@ namespace OnlyWorlds.Sdk
     /// <see cref="OWClient.MadeWorldKeyAsync"/> answers it; <see cref="OWMintedKey"/> is the same row with the full key.
     /// A revoked key still answers, with <see cref="Revoked"/> true.
     /// </summary>
-    [Serializable]
     public class OWWorldKeyRow
     {
         /// <summary>The key's id: <see cref="OWClient.RevokeWorldKeyAsync"/> takes it.</summary>

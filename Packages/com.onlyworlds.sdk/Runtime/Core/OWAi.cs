@@ -10,7 +10,6 @@ namespace OnlyWorlds.Sdk
     /// tool may make at POST /account/ai/{slug}. A tool calls a use by its name and sends the use's own body; it never
     /// sends a prompt.
     /// </summary>
-    [Serializable]
     public class OWAiUse
     {
         /// <summary>The use's name in its route: POST /account/ai/{slug}. <see cref="OWClient.AiAsync(string, JObject, string, System.Threading.CancellationToken)"/> takes it.</summary>
@@ -143,7 +142,6 @@ namespace OnlyWorlds.Sdk
     /// POST /account/ai/ask's 200 (npm's <c>OwAiAskAnswer</c>): <see cref="OWClient.AskAsync"/>'s answer, with the use's
     /// meter.
     /// </summary>
-    [Serializable]
     public class OWAiAskAnswer : OWAskAnswer
     {
         /// <summary>Calls to this use this account has left today; null when the use has no daily ceiling.</summary>
@@ -162,7 +160,6 @@ namespace OnlyWorlds.Sdk
     /// POST /account/ai/sort's 200 (npm's <c>OwAiSortAnswer</c>): <see cref="OWClient.SortAsync"/>'s answer, with the use's
     /// meter.
     /// </summary>
-    [Serializable]
     public class OWAiSortAnswer : OWSortAnswer
     {
         /// <summary>Calls to this use this account has left today; null when the use has no daily ceiling.</summary>

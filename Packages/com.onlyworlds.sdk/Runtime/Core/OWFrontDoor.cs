@@ -73,7 +73,6 @@ namespace OnlyWorlds.Sdk
     /// Every id is one the key may read; anything hidden from it, or outside what its role sees, is null or left out.
     /// Read <see cref="Charter"/> first.
     /// </remarks>
-    [Serializable]
     public class OWFrontDoor
     {
         /// <summary>
