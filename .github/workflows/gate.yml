@@ -41,6 +41,28 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
+      # The project around the package, as a user's would be: the editor tool this repository's maintainers drive it
+      # with stays out of the job that holds the licence, and on 6000.0 the two built-in modules 6000.0 lacks
+      # (the project was made in 6000.4) are left out. The package itself needs only Newtonsoft.
+      - name: The project for this editor
+        env:
+          UNITY_VERSION: ${{ matrix.unity }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          drop = ["com.coplaydev.unity-mcp"]
+          if os.environ["UNITY_VERSION"].startswith("6000.0."):
+              drop += ["com.unity.modules.adaptiveperformance", "com.unity.modules.vectorgraphics"]
+          for path in ("Packages/manifest.json", "Packages/packages-lock.json"):
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              for name in drop:
+                  data["dependencies"].pop(name, None)
+              with open(path, "w", encoding="utf-8") as f:
+                  json.dump(data, f, indent=2)
+          print("left out:", ", ".join(drop))
+          PY
+
       - uses: actions/cache@v4
         with:
           path: Library
