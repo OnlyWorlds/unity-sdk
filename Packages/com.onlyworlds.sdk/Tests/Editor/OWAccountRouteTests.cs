@@ -928,7 +928,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(((OWSeatTalk)null, (OWSeatTalk)null), (seats[2].Talk, seats[3].Talk), "null, and absent, read as no talk");
         }
 
-        // Keel D386 (Keel #2844, 2026-12-10): a seat row says when its newest key was issued, who asked for it and how many
+        // Keel, 2026-12-10: a seat row says when its newest key was issued, who asked for it and how many
         // keys it has had, in the seats list's own spelling (Z). A seat from before the record reads an unknown asker; a
         // removed one 0 and null; a server that does not send them, null and 0. Kills: any of the three unmapped or
         // misspelt, or a count left at its default.

@@ -178,7 +178,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 + "being mentioned -- and PATCH only destroys what it receives.");
         }
 
-        // Keel's write duty since the seal went on (Keel #2799, 2026-12-10; the API document's left_out_seal: "send it
+        // Keel's write duty since the seal went on (2026-12-10; the API document's left_out_seal: "send it
         // back in the PATCH, PUT or /bulk item that sends those values"). The seal never changes between the read and the
         // edit, so a diff alone would leave it out, and a link hidden at the read and shown since would be lost. Kills:
         // the seal skipped as unchanged; the seal sent with an empty patch; a seal invented for a copy that had none.
