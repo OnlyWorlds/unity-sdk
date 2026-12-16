@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.69.1] - 2026-12-16
+
+A patch release. The image and file tickets send the client's name, as the element writes do, and Windrose's
+links in the tools list carry `{from}`. Upgrade from 0.69.0; nothing you call is renamed.
+
 ### Changed
 
 - **The image and file tickets name the client.** `CreateMediaTicketAsync` (so `UploadImageAsync` too) and
