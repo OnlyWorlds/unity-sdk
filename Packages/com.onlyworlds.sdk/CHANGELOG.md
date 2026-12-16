@@ -14,6 +14,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   declares the header on `POST /media/ticket` and the 22 `POST /{type}/{id}/files` routes, and the server names the
   tool in its record of a ticket refused at a world's daily count. Nothing the server answers changes. Parity with the
   TypeScript SDK 4.256.7, its test vector ported.
+- **`OWTools` repinned at the tools list's `c49b245`: Windrose's links carry `{from}`.** Its world and element links
+  now end in `&from={from}`, which `OWOpeners.For` fills as it fills every other row's, so Windrose can tell a press
+  from onlyworlds.com. Still eight rows (tools.json sha256 `8a9d4be3…`), the same pin as the TypeScript SDK 4.258.1.
 - Tests only: the wire fixture refetched from the server's API document (`a56c47f90a30`), which declares `X-OW-Client`
   on the image and file ticket routes; no route, body key or error code moved.
 
