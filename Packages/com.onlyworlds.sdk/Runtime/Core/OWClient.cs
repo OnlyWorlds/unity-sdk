@@ -70,7 +70,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// This client's own name, sent as <c>X-OW-Client</c> on every element write (create, upsert, patch, delete,
-        /// link edit, bulk, adopt) and on no read. The server stores it on the element as
+        /// link edit, bulk, adopt) and on the image and file tickets, and on no read. The server stores it on the element as
         /// <see cref="OWElement.ChangedClient"/>, and on a <c>/changes</c> delete as <see cref="OWChange.DeletedClient"/>,
         /// so a reader can tell which tool made a change. Null (the default) sends
         /// <see cref="OWClient.DefaultClientName"/>; a game or tool passes its own.
@@ -114,7 +114,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// One of the writes the server reads <c>X-OW-Client</c> on (create, put, patch, delete, links, bulk, adopt, propose,
-        /// accept, review): the client's name (<see cref="OWClient.ClientName"/>) goes.
+        /// accept, review, the image and file tickets): the client's name (<see cref="OWClient.ClientName"/>) goes.
         /// </summary>
         public bool ElementWrite;
 
@@ -1137,12 +1137,14 @@ namespace OnlyWorlds.Sdk
         /// <c>media_unavailable</c>.
         /// </exception>
         /// <remarks>
-        /// A write key with its PIN, and no body. No <c>X-OW-Agent</c> or <c>X-OW-Client</c>, which the API document does
-        /// not list here. An account token or a keyless client is refused, and nothing is sent. The ticket is a credential:
-        /// keep it out of logs. Mirrors the TypeScript SDK's <c>createMediaTicket</c> (4.6.0).
+        /// A write key with its PIN, and no body, and the client's name as <c>X-OW-Client</c>, which the server names in its
+        /// record of a ticket refused at the world's daily count; no <c>X-OW-Agent</c>, which the API document does not list
+        /// here. An account token or a keyless client is refused, and nothing is sent. The ticket is a credential:
+        /// keep it out of logs. Mirrors the TypeScript SDK's <c>createMediaTicket</c> (4.6.0; <c>X-OW-Client</c> from
+        /// 4.256.7).
         /// </remarks>
         public Task<OWMediaTicket> CreateMediaTicketAsync(CancellationToken ct = default)
-            => RequestAsync<OWMediaTicket>("POST", "/media/ticket", ct: ct);
+            => RequestAsync<OWMediaTicket>("POST", "/media/ticket", named: true, ct: ct);
 
         /// <summary>
         /// Upload one image and get its permanent public URL: a ticket from the server (<see cref="CreateMediaTicketAsync"/>),
@@ -1392,10 +1394,11 @@ namespace OnlyWorlds.Sdk
         /// <remarks>
         /// A write key that may change the element, with its PIN. The body is <c>{name, kind, size}</c> and
         /// <c>label</c> when given. An agent client sends <c>X-OW-Agent</c> here, the one files route the API document lists
-        /// it on, so the file reads <see cref="OWFileAddedBy.Agent"/> true; no <c>X-OW-Client</c>, which the server does not read
-        /// here, and no <c>Idempotency-Key</c>, by the server's rule: the single-use ticket is the idempotency, and a second
-        /// call is a second ticket. The ticket is a credential: keep it out of logs. Mirrors the TypeScript SDK's
-        /// <c>createFileTicket</c> (4.32.0; <c>X-OW-Agent</c> from 4.33.1).
+        /// it on, so the file reads <see cref="OWFileAddedBy.Agent"/> true; the client's name as <c>X-OW-Client</c>, which
+        /// the server names in its record of a ticket refused at the world's daily count; and no <c>Idempotency-Key</c>, by
+        /// the server's rule: the single-use ticket is the idempotency, and a second call is a second ticket. The ticket is a
+        /// credential: keep it out of logs. Mirrors the TypeScript SDK's <c>createFileTicket</c> (4.32.0; <c>X-OW-Agent</c>
+        /// from 4.33.1, <c>X-OW-Client</c> from 4.256.7).
         /// </remarks>
         public Task<OWFileTicket> CreateFileTicketAsync(
             string type, string id, string name, long size, string kind = null, string label = null,
@@ -1410,7 +1413,7 @@ namespace OnlyWorlds.Sdk
             var body = new JObject { ["name"] = name, ["kind"] = kind ?? RequireFileKind(name), ["size"] = size };
             if (label != null) body["label"] = label;
 
-            return RequestAsync<OWFileTicket>("POST", FilesPath(type, id), body: body, agentOnly: true, ct: ct);
+            return RequestAsync<OWFileTicket>("POST", FilesPath(type, id), body: body, named: true, agentOnly: true, ct: ct);
         }
 
         /// <summary>
@@ -3949,8 +3952,8 @@ namespace OnlyWorlds.Sdk
             // declares it on: the element writes, propose, accept and review (write), the file ticket, hide and unhide (agentOnly).
             if (_agent && (write || agentOnly)) headers["X-OW-Agent"] = "1";
 
-            // The client's own name, on the element writes, propose, accept and review, and on the AI door's calls
-            // (named), never on a read nor on a decline or a withdrawal.
+            // The client's own name, on the element writes, propose, accept and review, and on the AI door's calls and
+            // the image and file tickets (named), never on a read nor on a decline or a withdrawal.
             if (write || named) headers["X-OW-Client"] = ClientName;
 
             if (ifNoneMatch != null) headers["If-None-Match"] = ifNoneMatch;

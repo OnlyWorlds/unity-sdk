@@ -6,6 +6,17 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The image and file tickets name the client.** `CreateMediaTicketAsync` (so `UploadImageAsync` too) and
+  `CreateFileTicketAsync` (so `UploadFileAsync` too) now send `X-OW-Client` with the client's name
+  (`OWClientConfig.Client`, or `unity-sdk` when none is given), as the element writes do. The server's API document
+  declares the header on `POST /media/ticket` and the 22 `POST /{type}/{id}/files` routes, and the server names the
+  tool in its record of a ticket refused at a world's daily count. Nothing the server answers changes. Parity with the
+  TypeScript SDK 4.256.7, its test vector ported.
+- Tests only: the wire fixture refetched from the server's API document (`a56c47f90a30`), which declares `X-OW-Client`
+  on the image and file ticket routes; no route, body key or error code moved.
+
 ## [0.69.0] - 2026-12-15
 
 A minor release because 21 request and response types are no longer `[Serializable]` (below), which changes what

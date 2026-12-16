@@ -67,11 +67,11 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         // -- CreateMediaTicketAsync -------------------------------------------------------------------------
 
-        // The TypeScript SDK's createMediaTicket() (4.6.0): POST /media/ticket with the key and PIN and no body. keel's
-        // document declares no header there, so an agent client sends neither write header. Kills: a body ({}), a write
-        // header, the wrong path, a ticket key misread.
+        // The TypeScript SDK's createMediaTicket() (4.6.0; X-OW-Client from 4.256.7): POST /media/ticket with the key and
+        // PIN, the client's name and no body. keel's document declares X-OW-Client there and not X-OW-Agent. Kills: a body
+        // ({}), X-OW-Agent, the name dropped, the wrong path, a ticket key misread.
         [Test]
-        public async Task CreateMediaTicket_PostsMediaTicket_NoBody_TheKeyAndPin_NoWriteHeader_AndReadsTheTicket()
+        public async Task CreateMediaTicket_PostsMediaTicket_NoBody_TheKeyAndPin_TheClientName_AndReadsTheTicket()
         {
             var t = new FakeTransport { Status = 201, ResponseBody = Ticket };
             var ticket = await Make(t).CreateMediaTicketAsync();
@@ -81,7 +81,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(Base + "/media/ticket", sent.Url);
             Assert.IsNull(sent.Body);
             Assert.IsNull(sent.BodyBytes);
-            CollectionAssert.AreEqual(new[] { "API-Key", "API-Pin" }, HeaderNames(sent));
+            CollectionAssert.AreEqual(new[] { "API-Key", "API-Pin", "X-OW-Client" }, HeaderNames(sent));
+            Assert.AreEqual("atlas", sent.Headers["X-OW-Client"]);
             Assert.AreEqual("ow_w_test", sent.Headers["API-Key"]);
             Assert.AreEqual("1234", sent.Headers["API-Pin"]);
 

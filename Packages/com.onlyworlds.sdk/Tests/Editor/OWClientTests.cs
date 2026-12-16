@@ -677,6 +677,26 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             foreach (var call in t.Calls) Assert.AreEqual(name, call.Headers["X-OW-Client"], $"{call.Method} {call.Url}");
         }
 
+        // npm 4.256.7's vector: the image and file tickets carry X-OW-Client, the caller's name or the default, as the
+        // element writes do (keel's document declares it on POST /media/ticket and the 22 POST /{type}/{id}/files, so a
+        // ticket refused at a world's daily count names its tool).
+        [TestCase("atlas", "atlas")]
+        [TestCase(null, "unity-sdk")]
+        public async Task Client_TheImageAndFileTickets_CarryTheName(string name, string want)
+        {
+            var t = new FakeTransport
+            {
+                Status = 201,
+                ResponseBody = @"{""ticket"":""t"",""upload_url"":""https://u"",""exp"":0,""prefix"":""p/"",""max_bytes"":10}",
+            };
+            var c = MakeNamed(t, name);
+            await c.CreateMediaTicketAsync();
+            await c.CreateFileTicketAsync("character", "x", "a.pdf", 3);
+
+            Assert.AreEqual(2, t.Calls.Count);
+            foreach (var call in t.Calls) Assert.AreEqual(want, call.Headers["X-OW-Client"], $"{call.Method} {call.Url}");
+        }
+
         [Test]
         public async Task Client_NoReadCarriesTheName()
         {

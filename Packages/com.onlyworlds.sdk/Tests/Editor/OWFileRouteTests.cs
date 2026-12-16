@@ -162,12 +162,13 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         // -- CreateFileTicketAsync --------------------------------------------------------------------------------
 
-        // The TypeScript SDK's createFileTicket(type, id, { name, size, label }) (4.32.0; X-OW-Agent from 4.33.1): POST
-        // /{type}/{id}/files {name, kind, size, label?}, the key and PIN, no Idempotency-Key (keel's rule), X-OW-Agent on an
-        // agent client (the one files route keel's document lists it on) and no X-OW-Client. Kills: the kind not read, the
-        // label sent as null when not given, an Idempotency-Key, X-OW-Client sent, X-OW-Agent dropped, the id unescaped.
+        // The TypeScript SDK's createFileTicket(type, id, { name, size, label }) (4.32.0; X-OW-Agent from 4.33.1,
+        // X-OW-Client from 4.256.7): POST /{type}/{id}/files {name, kind, size, label?}, the key and PIN, no Idempotency-Key
+        // (keel's rule), X-OW-Agent on an agent client (the one files route keel's document lists it on) and the client's
+        // name. Kills: the kind not read, the label sent as null when not given, an Idempotency-Key, X-OW-Client dropped,
+        // X-OW-Agent dropped, the id unescaped.
         [Test]
-        public async Task CreateFileTicket_PostsFiles_NameKindSizeLabel_KeyAndPin_AgentDeclared_NoClientName_NoIdempotencyKey()
+        public async Task CreateFileTicket_PostsFiles_NameKindSizeLabel_KeyAndPin_AgentDeclared_TheClientName_NoIdempotencyKey()
         {
             var t = new FakeTransport { Status = 201, ResponseBody = Ticket };
             var c = Make(t);
@@ -179,7 +180,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             {
                 Assert.AreEqual("POST", sent.Method);
                 Assert.AreEqual($"{Base}/location/{OddIdEscaped}/files", sent.Url);
-                CollectionAssert.AreEqual(new[] { "API-Key", "API-Pin", "Content-Type", "X-OW-Agent" }, HeaderNames(sent));
+                CollectionAssert.AreEqual(new[] { "API-Key", "API-Pin", "Content-Type", "X-OW-Agent", "X-OW-Client" }, HeaderNames(sent));
             }
 
             Assert.AreEqual(@"{""name"":""Map notes.pdf"",""kind"":""pdf"",""size"":5,""label"":""description""}", t.Calls[0].Body);
@@ -196,10 +197,10 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("file", ticket.Kind);
             Assert.AreEqual(Fid, ticket.FileId);
 
-            // A person's client declares nothing.
+            // A person's client declares no agent, and names itself as every client does.
             var plain = new FakeTransport { Status = 201, ResponseBody = Ticket };
             await Make(plain, agent: false).CreateFileTicketAsync("location", El, "a.pdf", 1);
-            CollectionAssert.AreEqual(new[] { "API-Key", "API-Pin", "Content-Type" }, HeaderNames(plain.Last));
+            CollectionAssert.AreEqual(new[] { "API-Key", "API-Pin", "Content-Type", "X-OW-Client" }, HeaderNames(plain.Last));
         }
 
         // npm's fileKindOf, keel's NAME_EXTS: the last path part, what follows its last dot (with something before it),
@@ -448,7 +449,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.IsEmpty(none);
         }
 
-        // npm 4.33.1: an agent client sends X-OW-Agent on the ticket alone, never on the other files routes or to the host.
+        // npm 4.33.1: an agent client sends X-OW-Agent on the ticket alone, never on the other files routes or to the host;
+        // npm 4.256.7: the ticket alone names the client too.
         [Test]
         public async Task Agent_DeclaresItself_OnTheTicketAlone()
         {
@@ -470,7 +472,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             {
                 var ticket = sent.Method == "POST" && sent.Url.StartsWith(Base, StringComparison.Ordinal);
                 Assert.AreEqual(ticket, sent.Headers.ContainsKey("X-OW-Agent"), $"{sent.Method} {sent.Url}");
-                Assert.IsFalse(sent.Headers.ContainsKey("X-OW-Client"), $"{sent.Method} {sent.Url}");
+                Assert.AreEqual(ticket, sent.Headers.ContainsKey("X-OW-Client"), $"{sent.Method} {sent.Url}");
             }
         }
 
