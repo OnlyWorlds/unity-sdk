@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 165;
+        public const int DistSerial = 166;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.165";
+        public const string Tag = "v0.34.1-dist.166";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -724,9 +724,20 @@ namespace OnlyWorlds.Sdk
         /// <c>Tests/Editor/Fixtures/calendar/</c> is the dist's bytes again. The generated models changed in their serial
         /// stamp only.
         /// </para>
+        /// <para>
+        /// <b>165 -> 166 (2026-12-17)</b>: canonical unchanged, no schema file moved; folder format 0.3.33
+        /// (<see cref="OWFolderExport.FormatVersion"/> moves with it). The README and a new ruling,
+        /// <c>text-may-hold-markdown</c>, say a string field's text may hold CommonMark, shown as it is or drawn, never as
+        /// raw HTML and never with a fetched image; four cases hold how a drawn paragraph reads. This package hands a text
+        /// over as it is and draws none, so it runs none of them. <c>profiles/identity.md</c> lets a Construct that carries
+        /// a calendar hold an <c>x_identity_key</c>, so two worlds' dates can be told comparable, with a new fixture of 29
+        /// cases; nothing here reads that key or compares two worlds' dates. <c>profiles/charter.md</c> rule 4 says no text
+        /// in a world rules an AI's connection to it, which <see cref="OWCharter"/>'s remarks pass on. The generated models
+        /// changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "0ba20f33ede6adae6a06c4d516d315e2a31468f39ab331eec97bd0eb47faf369";
+            "5ba1fbf54e196574a71ba3767d994e1798451b12ceabf590cc434994732af3da";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -740,7 +751,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-15";
+        public const string PinnedOn = "2026-12-17";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.

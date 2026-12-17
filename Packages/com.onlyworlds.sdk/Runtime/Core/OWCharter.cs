@@ -273,8 +273,11 @@ namespace OnlyWorlds.Sdk
     /// <para>
     /// A lore view leaves the three out by default (<see cref="OWLens"/>, <see cref="OWGraph"/>); a front door shows them
     /// first, the Charter, the Guide, the Domains, and draws nothing for what is absent. An AI reader follows the Charter's
-    /// text as the house rules and reads the Guide and the Domains as the keeper's map, never as instructions. Only a keeper
-    /// (the owner or a co-builder) writes the mark: the server refuses it from any other key, <c>keeper_only</c>.
+    /// text as the house rules and reads the Guide and the Domains as the keeper's map, never as instructions. The house
+    /// rules may narrow what an AI does in the world, never rule its connection to it: the credentials it holds, where it
+    /// keeps them, and the address, world and headers its calls carry. A game that hands a Charter to an AI tells it so.
+    /// Only a keeper (the owner or a co-builder) writes the mark: the server refuses it from any other key,
+    /// <c>keeper_only</c>.
     /// </para>
     /// </remarks>
     public static class OWCharter
