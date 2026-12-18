@@ -19,8 +19,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWLayoutByLinks3dTests
     {
-        /// <summary><c>profiles/layout-by-links-3d.fixture.json</c> in schema-dist <c>v0.34.1-dist.139</c>.</summary>
-        private const string FixtureSha256 = "acd6da7252493485cafc24356a84c53656d078872a28c695c0f7554009b6fb2a";
+        /// <summary><c>profiles/layout-by-links-3d.fixture.json</c> in schema-dist <c>v0.34.1-dist.168</c>.</summary>
+        private const string FixtureSha256 = "3c2ee29be938cab7a467c14d5f1a71a43e33ddcba693417e450322f292533576";
 
         /// <summary><c>profiles/layout-by-links-3d.directions.json</c> in schema-dist <c>v0.34.1-dist.139</c>, the fixture's own <c>table_sha256</c>.</summary>
         private const string DirectionsSha256 = "37dc2bbb4a1769e4ddafc2d0a27c9889229c3ef483e8f7cd6c9ba66a0d1afb87";
@@ -59,7 +59,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.That(Sha256(table), Is.EqualTo(DirectionsSha256));
             Assert.That((string)Fixture["table_sha256"], Is.EqualTo(DirectionsSha256));
             Assert.That((string)Fixture["method"], Is.EqualTo("by-links-3d"));
-            Assert.That(Fixture["cases"].Count(), Is.EqualTo(116));
+            Assert.That(Fixture["cases"].Count(), Is.EqualTo(117));
             Assert.That(Fixture["unplaced"].Count(), Is.EqualTo(9));
         }
 

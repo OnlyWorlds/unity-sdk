@@ -109,7 +109,7 @@ namespace OnlyWorlds.Sdk
     {
         /// <summary>
         /// The OW Folder Format version an export declares in <c>world.json</c>: the dist's folder lint's
-        /// <c>FORMAT_VERSION</c> (schema-dist serial 166, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
+        /// <c>FORMAT_VERSION</c> (schema-dist serial 168, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
         /// 0.3.24 says a multi-link names each element once, and 0.3.25 that a file nested past 200 is not read; none
         /// changes a writer's bytes. 0.3.26 is the writers' naming rules: an id checked as <c>&lt;id&gt;.json</c> whatever
         /// its name, the tail in code points. 0.3.27 says which keys of a body are the world's own fields, a reading rule
