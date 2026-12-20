@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.69.2] - 2026-12-20
+
+A patch release. A world file no longer carries the files an operating system leaves in a folder (`__MACOSX`,
+`.DS_Store`, `Thumbs.db`), as the folder format now rules; and the schema pin moves to serial 168. Upgrade from 0.69.1;
+nothing you call is renamed.
+
 ### Changed
 
 - **Schema pin to serial 168** (`v0.34.1-dist.168`), and the folder format to 0.3.33: an exported `world.json` now says
