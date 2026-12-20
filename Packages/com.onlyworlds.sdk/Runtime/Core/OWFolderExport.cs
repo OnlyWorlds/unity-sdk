@@ -724,9 +724,13 @@ namespace OnlyWorlds.Sdk
             }
         }
 
-        /// <summary>True when the id can name one folder, and not climb out of the one it sits in.</summary>
+        /// <summary>
+        /// True when the id can name one folder, and not climb out of the one it sits in, and is not one of the three
+        /// names an operating system writes (folder spec OW-4), which a writer never emits.
+        /// </summary>
         private static bool CanNameFolder(string id)
-            => !string.IsNullOrEmpty(id) && id != "." && id != ".." && id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+            => !string.IsNullOrEmpty(id) && id != "." && id != ".." && id.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+               && !OWWorldArchive.IsOsJunk(id);
 
         /// <summary>
         /// Type to (id to body), each id once, bodies in the order they arrived, a repeat keeping its last
@@ -900,7 +904,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The last segment of the URL's path, as served (not unescaped), or <c>&lt;map id&gt;.img</c> when
-        /// there is none or it cannot name a file.
+        /// there is none, it cannot name a file, or it is one of the three names an operating system writes (folder spec
+        /// OW-4), which a writer never emits.
         /// </summary>
         /// <remarks>
         /// Read from the string rather than through <see cref="Uri"/>, whose <c>AbsolutePath</c> escapes
@@ -921,7 +926,7 @@ namespace OnlyWorlds.Sdk
 
             var name = path.Substring(path.LastIndexOf('/') + 1);
             var usable = name.Length > 0 && name != "." && name != ".."
-                         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+                         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !OWWorldArchive.IsOsJunk(name);
             return usable ? name : mapId + ".img";
         }
 
