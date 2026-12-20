@@ -41,8 +41,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     {
         private const string FolderName = "owworld~";
 
-        /// <summary><c>fixtures/owworld/verdicts.json</c>'s sha256 as dist.148's MANIFEST.json records it.</summary>
-        private const string VerdictsSha256 = "282fcf2162b16cde398d8f877b12bef3dc5d7a18a66aeae58b93258f0e069a04";
+        /// <summary><c>fixtures/owworld/verdicts.json</c>'s sha256 as dist.169's MANIFEST.json records it.</summary>
+        private const string VerdictsSha256 = "107b9c34450fe42a444dc5e71e777777f47da1d33bd312ed1bda9fed8c5381d2";
 
         private static string _dir;
         private static bool _vendored;
@@ -117,7 +117,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             if (_vendored)
             {
                 Assert.AreEqual(VerdictsSha256, Sha256Of(Path.Combine(FixtureDir, "verdicts.json")),
-                    "the vendored verdicts.json is not dist.146's: re-vendor the set from schema-dist byte for byte");
+                    "the vendored verdicts.json is not the pinned dist's: re-vendor the set from schema-dist byte for byte");
             }
             else
             {
@@ -221,6 +221,58 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             }
         }
 
+        /// <summary>
+        /// The junk source's two writer cases (OW-4, serial 169): the source (records/lab/ and media/ each holding a
+        /// <c>Thumbs.db</c> and a <c>.DS_Store</c>), taken from the reader case's own entries and held to the source's
+        /// sha256, packed again by <see cref="OWWorldArchive.Pack(string, string, bool)"/>, gives the
+        /// <c>-written</c> case's files byte for byte, the marker aside; the same comparison refuses the <c>fail-</c>
+        /// case, which carries <c>records/lab/Thumbs.db</c> and nothing else more.
+        /// </summary>
+        [Test]
+        public void Pack_OnTheJunkCase_GivesTheWrittenSide_AndNotTheFailOne()
+        {
+            const string source = "pass-OW-4-junk-inside-records.owworld";
+            const string written = "pass-OW-4-junk-inside-records-written.owworld";
+            const string planted = "fail-OW-4-junk-written.owworld";
+            if (Verdicts == null || !File.Exists(Path.Combine(FixtureDir, source)))
+            {
+                Assert.Ignore("This set has no junk case (OW-4, serial 169). Nothing ran.");
+            }
+
+            var temp = Path.Combine(Path.GetTempPath(), "ow-conformance-junk-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                ZipFile.ExtractToDirectory(Path.Combine(FixtureDir, source), temp);
+                var src = (JObject)Verdicts["sources"]["junk"];
+                var top = Path.Combine(temp, (string)src["top"]);
+                var files = (JObject)src["files"];
+                foreach (var f in files.Properties())
+                {
+                    Assert.AreEqual((string)f.Value, Sha256Of(Path.Combine(top, f.Name)), $"{f.Name} is not the source's bytes");
+                }
+
+                var packed = Path.Combine(temp, "packed.owworld");
+                OWWorldArchive.Pack(top, packed);
+
+                var want = FilesOf(Path.Combine(FixtureDir, written));
+                var got = FilesOf(packed);
+                CollectionAssert.AreEqual(want.Keys.ToList(), got.Keys.ToList(), $"Pack's entries are not {written}'s");
+                foreach (var name in want.Keys)
+                {
+                    CollectionAssert.AreEqual(want[name], got[name], $"{name} differs from {written}'s bytes");
+                }
+
+                var fail = FilesOf(Path.Combine(FixtureDir, planted));
+                CollectionAssert.AreEqual(new[] { "abbey/records/lab/Thumbs.db" }, fail.Keys.Except(got.Keys).ToList(),
+                    $"{planted} carries the one name Pack leaves out");
+                CollectionAssert.IsEmpty(got.Keys.Except(fail.Keys).ToList(), $"{planted} carries all Pack writes");
+            }
+            finally
+            {
+                if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
+            }
+        }
+
         /// <summary>An archive's files by name, in its order, inflated; the marker left out (Pack always writes it).</summary>
         private static Dictionary<string, byte[]> FilesOf(string archive)
         {
@@ -269,6 +321,35 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                     // reader that reads a file the set leaves out (past 200 deep) fails here, where its verdict passes.
                     foreach (var reason in leftOut.Properties())
                     {
+                        if (reason.Name == "junk")
+                        {
+                            // OW-4: the operating system's names are left out of what the reader holds, silently
+                            // (decision 150): none is an element, a legacy element or a skipped file. This reader holds
+                            // only world.json, elements/ and spatial/, so the archive's own entries are the reading that
+                            // sees the same directories' other files, and the four there to be left out.
+                            var held = new HashSet<string>(read.Elements.Select(x => x.Path)
+                                .Concat(read.LegacyElements.Select(x => x.Path)).Concat(read.Skipped.Select(x => x.Path)),
+                                StringComparer.Ordinal);
+                            var junk = reason.Value.Select(x => (string)x).ToList();
+                            var heldJunk = junk.Where(held.Contains).ToList();
+                            if (heldJunk.Count > 0)
+                            {
+                                got = $"held as junk: [{string.Join(", ", heldJunk)}]";
+                                said += $"; the set leaves out [{string.Join(", ", junk)}] silently";
+                            }
+
+                            var inFile = FilesOf(Path.Combine(FixtureDir, file)).Keys.Select(k => k.Substring(k.IndexOf('/') + 1)).ToList();
+                            var others = inFile.Where(k => (k.StartsWith("records/", StringComparison.Ordinal)
+                                                            || k.StartsWith("media/", StringComparison.Ordinal)) && !junk.Contains(k)).ToList();
+                            if (!junk.All(inFile.Contains) || others.Count == 0)
+                            {
+                                got = "the junk case's file holds not what it says";
+                                said += $"; its records/ and media/: [{string.Join(", ", inFile)}]";
+                            }
+
+                            continue;
+                        }
+
                         var want = reason.Value.Select(x => (string)x).OrderBy(x => x, StringComparer.Ordinal).ToArray();
                         var skipped = read.Skipped.Where(x => x.Reason != null && x.Reason.StartsWith(reason.Name + ":", StringComparison.Ordinal))
                             .Select(x => x.Path).OrderBy(x => x, StringComparer.Ordinal).ToArray();

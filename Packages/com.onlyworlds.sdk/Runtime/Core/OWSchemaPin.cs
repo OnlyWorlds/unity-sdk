@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 168;
+        public const int DistSerial = 169;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.168";
+        public const string Tag = "v0.34.1-dist.169";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -746,9 +746,20 @@ namespace OnlyWorlds.Sdk
         /// <c>Tests/Editor/Fixtures/layout/</c> is the dist's bytes again. The generated models changed in their serial
         /// stamp only.
         /// </para>
+        /// <para>
+        /// <b>168 -> 169 (2026-12-20)</b>: canonical unchanged, no schema file moved; folder format 0.3.34
+        /// (<see cref="OWFolderExport.FormatVersion"/> moves with it): a writer never emits a path with a segment that is
+        /// exactly <c>__MACOSX</c>, <c>.DS_Store</c> or <c>Thumbs.db</c>, at any depth, which the writer and the export
+        /// already left out (0.69.2). The world file set holds three new OW-4 cases, 123 generated in all, and a new source,
+        /// <c>junk</c>: a reader case whose <c>left_out.junk</c> lists four such names inside <c>records/</c> and
+        /// <c>media/</c>, which the reader holds none of, and the source's two writer cases, which this package's writer
+        /// meets; the test copy in <c>Tests/Editor/Fixtures/owworld~/</c> is the dist's bytes again.
+        /// <c>profiles/layout-by-links-3d.fixture.json</c> gains one <c>saved_maps</c> row, which nothing here runs; its
+        /// test copy is the dist's bytes again. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "b92b0eb1da636a0f6281c4c5c904e527e1c7c426f42d3952d7e85aea5421c069";
+            "458b8456d370becba7d6185e9b571f83903598435e9a1438912a3a4459b12ec1";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -762,7 +773,7 @@ namespace OnlyWorlds.Sdk
             "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-18";
+        public const string PinnedOn = "2026-12-20";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
