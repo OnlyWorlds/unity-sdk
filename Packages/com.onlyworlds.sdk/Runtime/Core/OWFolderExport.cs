@@ -127,9 +127,11 @@ namespace OnlyWorlds.Sdk
         /// bytes. 0.3.32 says a multi-link's order is part of its value: a writer writes the entries in the order it holds
         /// them, which the writer and the export already did, so it changes no writer's bytes. 0.3.33 says a text may hold
         /// Markdown, which a reader shows as it is or draws; the writer and the export keep a text as it is, so it changes
-        /// no writer's bytes.
+        /// no writer's bytes. 0.3.34 says a writer never emits a path with a segment that is exactly <c>__MACOSX</c>,
+        /// <c>.DS_Store</c> or <c>Thumbs.db</c>, at any depth, <c>records/</c> and <c>media/</c> included; the writer and
+        /// the export already left them out (0.69.2), so it changes no writer's bytes.
         /// </summary>
-        public const string FormatVersion = "0.3.33";
+        public const string FormatVersion = "0.3.34";
 
         /// <summary>The name this package publishes under: the <c>tool</c> of the <c>producer</c> line it writes.</summary>
         public const string ProducerTool = "com.onlyworlds.sdk";

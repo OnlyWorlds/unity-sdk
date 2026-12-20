@@ -6,6 +6,15 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 169** (`v0.34.1-dist.169`), and the folder format to 0.3.34: an exported `world.json` now says
+  `"format_version": "0.3.34"`. The folder format now says a writer never emits `__MACOSX`, `.DS_Store` or
+  `Thumbs.db` at any depth, `records/` and `media/` included, which this package already did since 0.69.2. The world
+  file test set's three new OW-4 cases run here: a reader holds none of the four such names inside `records/` and
+  `media/`, and the source they come from packs to its writer case's files byte for byte, the four left out. The rest of
+  the serial is nothing this package reads; the generated models changed in their serial stamp only.
+
 ## [0.69.2] - 2026-12-20
 
 A patch release. A world file no longer carries the files an operating system leaves in a folder (`__MACOSX`,
