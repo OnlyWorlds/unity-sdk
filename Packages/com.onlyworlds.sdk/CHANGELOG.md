@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.69.3] - 2026-12-20
+
+A patch release. A visitor's menu of tools now offers Tactical Tangle as a plain row on a public world, since Tangle
+opens one with nothing signed in; and the schema pin moves to serial 169, the folder format to 0.3.34. Upgrade from
+0.69.2; nothing you call is renamed.
+
 ### Changed
 
 - **Schema pin to serial 169** (`v0.34.1-dist.169`), and the folder format to 0.3.34: an exported `world.json` now says
