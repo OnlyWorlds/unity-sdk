@@ -510,9 +510,11 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var hidden = new JObject { ["id"] = Element, ["type"] = "character", ["name"] = "A hidden one", ["hidden"] = true };
             Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.Element, World, "character", Element, member,
                 new OWOpenersOptions { Element = hidden }).Any(r => r.Id == "tangle"));
-            // The public sees it on a Character as a row that needs an account.
+            // Since the list at 417b8be Tangle opens a public world with nothing signed in, so the public sees it on a
+            // Character as a plain row, not one that needs an account.
+            Assert.IsTrue(tangle.Open.OpensPublic);
             var visitor = OWOpeners.For(OWTools.All, OWOpeners.Element, World, "character", Element, new OWOpenerSurface { Audience = OWOpenerSurface.Public });
-            Assert.AreEqual(OWOpenerState.NeedsAnAccount, visitor.Single(r => r.Id == "tangle").State);
+            Assert.IsNull(visitor.Single(r => r.Id == "tangle").State);
         }
 
         [Test]

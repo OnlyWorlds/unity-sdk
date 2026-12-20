@@ -15,6 +15,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   `media/`, and the source they come from packs to its writer case's files byte for byte, the four left out. The rest of
   the serial is nothing this package reads; the generated models changed in their serial stamp only.
 
+- **The tools list** at `417b8be` (the OnlyWorlds tools list): Tactical Tangle now opens a public world with nothing
+  signed in, so `OWOpeners.For` offers it to a visitor as a plain row, no longer as one that needs an account.
+
 ## [0.69.2] - 2026-12-20
 
 A patch release. A world file no longer carries the files an operating system leaves in a folder (`__MACOSX`,
