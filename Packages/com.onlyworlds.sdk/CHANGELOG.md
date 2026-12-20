@@ -21,6 +21,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   in the world, never rule its connection to it (the credentials it holds, where it keeps them, and the address, world
   and headers its calls carry). A game that hands a Charter to an AI tells it so. No answer moves.
 
+### Fixed
+
+- **A world file leaves out `__MACOSX`, `.DS_Store` and `Thumbs.db`** at any depth, `records/` and `media/` included,
+  as the folder format's OW-4 now rules: the operating system writes them, never a producer. `OWWorldArchive.Pack` no
+  longer carries them (`Thumbs.db` and anything under `records/` went in before), and `OWFolderExport` names a Map's
+  image served under one of them `<map id>.img` and refuses a Map whose id is one as a folder name (a media problem
+  line). A reader already ignored them; any other name, `thumbs.db` included, keeps what it had.
+
 ## [0.69.1] - 2026-12-16
 
 A patch release. The image and file tickets send the client's name, as the element writes do, and Windrose's

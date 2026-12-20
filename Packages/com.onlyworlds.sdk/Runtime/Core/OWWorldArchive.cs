@@ -744,12 +744,13 @@ namespace OnlyWorlds.Sdk
                 foreach (var file in Directory.GetFiles(records))
                 {
                     var name = Path.GetFileName(file);
-                    if (!IsUnityMeta(records, name)) plan.Add((RecordsFolder + "/" + name, file));
+                    if (!IsOsJunk(name) && !IsUnityMeta(records, name)) plan.Add((RecordsFolder + "/" + name, file));
                 }
 
                 foreach (var sub in Directory.GetDirectories(records))
                 {
                     var name = Path.GetFileName(sub);
+                    if (IsOsJunk(name)) continue;
                     if (leftOut != null && leftOut.Contains(Fold(name))) continue;
                     CollectRecords(sub, RecordsFolder + "/" + name, plan);
                 }
@@ -1213,14 +1214,14 @@ namespace OnlyWorlds.Sdk
             foreach (var file in Directory.GetFiles(dir))
             {
                 var name = Path.GetFileName(file);
-                if (IsToolLitter(name) || name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
+                if (IsToolLitter(name) || IsOsJunk(name) || name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
                 into.Add((relative + "/" + name, file));
             }
 
             foreach (var sub in Directory.GetDirectories(dir))
             {
                 var name = Path.GetFileName(sub);
-                if (IsToolLitter(name)) continue;
+                if (IsToolLitter(name) || IsOsJunk(name)) continue;
                 Collect(sub, relative + "/" + name, into);
             }
         }
@@ -1228,19 +1229,24 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// <c>records/</c> whole: a producer's files are its own, dot-files and its own <c>.meta</c> files included
         /// (§4.5 rule 6). Only Unity's <c>.meta</c> for a file or folder beside it is left out, since Unity writes it,
-        /// not a producer (<see cref="IsUnityMeta"/> tells the two apart).
+        /// not a producer (<see cref="IsUnityMeta"/> tells the two apart), and the operating system's three names
+        /// (<see cref="IsOsJunk"/>, OW-4).
         /// </summary>
         private static void CollectRecords(string dir, string relative, List<(string relative, string source)> into)
         {
             foreach (var file in Directory.GetFiles(dir))
             {
                 var name = Path.GetFileName(file);
-                if (IsUnityMeta(dir, name)) continue;
+                if (IsOsJunk(name) || IsUnityMeta(dir, name)) continue;
                 into.Add((relative + "/" + name, file));
             }
 
             foreach (var sub in Directory.GetDirectories(dir))
-                CollectRecords(sub, relative + "/" + Path.GetFileName(sub), into);
+            {
+                var name = Path.GetFileName(sub);
+                if (IsOsJunk(name)) continue;
+                CollectRecords(sub, relative + "/" + name, into);
+            }
         }
 
         /// <summary>
@@ -1350,6 +1356,22 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>A dot-prefixed name: a tool's private state or litter, never the world (spec, Rules for Tools).</summary>
         private static bool IsToolLitter(string name) => name.StartsWith(".", StringComparison.Ordinal);
+
+        /// <summary>
+        /// The three names an operating system writes into a folder (folder spec OW-4): "a path with a segment that is
+        /// exactly <c>__MACOSX</c>, <c>.DS_Store</c> or <c>Thumbs.db</c>, compared as written with no folding, is written
+        /// by an operating system into any folder a person opens or zips, never by a producer and never by a person. A
+        /// READER ignores it at any depth, <c>records/</c> and <c>media/</c> included, and accepts the file; a WRITER
+        /// never emits it, in a world file or a folder. Every other file keeps what it had."
+        /// </summary>
+        private static readonly HashSet<string> OsJunkNames =
+            new HashSet<string>(StringComparer.Ordinal) { "__MACOSX", ".DS_Store", "Thumbs.db" };
+
+        /// <summary>
+        /// Whether one path segment, a file's name or a folder's, is one of <see cref="OsJunkNames"/>, as written: a
+        /// writer leaves it out, and a folder so named with everything under it.
+        /// </summary>
+        internal static bool IsOsJunk(string name) => name != null && OsJunkNames.Contains(name);
 
         /// <summary>
         /// Whether a path sits under a folder whose name starts with a dot, at any depth (its last segment, the file, not

@@ -317,6 +317,48 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEqual(expected, EntryNames(Path.Combine(_temp, "w.owworld")), "The file holds what Pack said.");
         }
 
+        [Test]
+        public void Pack_LeavesOutTheThreeOsNames_AtAnyDepth_RecordsAndMediaIncluded()
+        {
+            // Folder spec OW-4: a segment exactly __MACOSX, .DS_Store or Thumbs.db is the operating system's, never the
+            // world's: a writer never emits it, records/ and media/ included. Any other name keeps what it had.
+            var root = Path.Combine(_temp, "w");
+            Write(root, "world.json", WorldJson("0695db52-0000-7000-8000-0000000000aa", "W"));
+            Write(root, "elements/character/one--000000e1.json", ElementBody);
+            Write(root, "records/test-producer/a.json", "{}\n");
+            Write(root, "records/test-producer/Thumbs.db", "x");
+            Write(root, "records/test-producer/.DS_Store", "x");
+            Write(root, "records/test-producer/__MACOSX/._a.json", "x");
+            Write(root, "records/Thumbs.db", "x");
+            Write(root, "media/a.png", "png");
+            Write(root, "media/Thumbs.db", "x");
+            Write(root, "media/.DS_Store", "x");
+            Write(root, "media/__MACOSX/._a.png", "x");
+            Write(root, "__MACOSX/._world.json", "x");
+            Write(root, "elements/Thumbs.db", "x");
+            Write(root, "elements/character/Thumbs.db", "x");
+            Write(root, "elements/__MACOSX/x.json", "{\"id\":\"mac\"}");
+            // Exactly as written, no fold: these are a producer's own files (another producer's folder, since NTFS
+            // would make thumbs.db and Thumbs.db one file).
+            Write(root, "records/other-producer/thumbs.db", "kept");
+            Write(root, "records/test-producer/Thumbs.db.bak", "kept");
+
+            var entries = OWWorldArchive.Pack(root, Path.Combine(_temp, "w.owworld"));
+
+            var expected = new List<string>
+            {
+                "mimetype",
+                "w/elements/character/one--000000e1.json",
+                "w/media/a.png",
+                "w/records/other-producer/thumbs.db",
+                "w/records/test-producer/Thumbs.db.bak",
+                "w/records/test-producer/a.json",
+                "w/world.json",
+            };
+            CollectionAssert.AreEqual(expected, entries);
+            CollectionAssert.AreEqual(expected, EntryNames(Path.Combine(_temp, "w.owworld")), "The file holds what Pack said.");
+        }
+
         // -- Pack is deterministic ------------------------------------------------
 
         [Test]

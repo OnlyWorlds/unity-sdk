@@ -796,6 +796,30 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public async Task Export_NeverWritesTheThreeOsNames_AnImageOrAMapsFolder()
+        {
+            // Folder spec OW-4: __MACOSX, .DS_Store and Thumbs.db are the operating system's, never a world's, so an image
+            // served under one of those names is named by its Map, and a Map whose id is one names no folder.
+            var transport = new RouteTransport { World = "{\"id\":\"w\",\"name\":\"n\"}" }.Type("map", Page(
+                "{\"id\":\"m-1\",\"name\":\"Thumbs\",\"image_url\":\"https://h.test/Thumbs.db\"}",
+                "{\"id\":\"m-2\",\"name\":\"Store\",\"image_url\":\"https://h.test/.DS_Store\"}",
+                "{\"id\":\"__MACOSX\",\"name\":\"Mac\",\"image_url\":\"https://h.test/mac.png\"}"));
+            var options = new OWFolderExportOptions { FetchMedia = (url, ct) => Task.FromResult(new byte[] { 1 }) };
+
+            var report = await OWFolderExport.ExportAsync(Client(transport), _folder, options);
+
+            Assert.IsTrue(File.Exists(Path.Combine(_folder, "media", "m-1", "base-image", "m-1.img")));
+            Assert.IsTrue(File.Exists(Path.Combine(_folder, "media", "m-2", "base-image", "m-2.img")));
+            CollectionAssert.AreEqual(new[] { "Mac: its id cannot name a folder" }, report.MediaProblems);
+            var junk = new[] { "__MACOSX", ".DS_Store", "Thumbs.db" };
+            foreach (var path in Directory.GetFileSystemEntries(_folder, "*", SearchOption.AllDirectories))
+            {
+                var segments = path.Substring(_folder.Length).Split('/', '\\');
+                Assert.IsFalse(segments.Any(s => junk.Contains(s)), path);
+            }
+        }
+
+        [Test]
         public async Task Export_ImageUrlsThatAreNotWebAddresses_AreLeftAlone()
         {
             var transport = new RouteTransport { World = "{\"id\":\"w\",\"name\":\"n\"}" }.Type("map", Page(
