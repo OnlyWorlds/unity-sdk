@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.69.4] - 2026-12-21
+
+A patch release. Institution is now drawn in pink and Trait in blue, the standard's new drawing defaults (serial
+170), and a layout keeps its shape when a type's colour changes. Upgrade from 0.69.3; nothing you call is renamed.
+
 ### Changed
 
 - **Institution is drawn in pink and Trait in blue** (the standard's drawing defaults, serial 170): `OWPresentation.GroupOf` and `ColorFor`
@@ -18,6 +23,8 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   stand in the order the layout page gives them, read from the shared fixture's `groups` and `group_order`; until now
   the order came from the presentation file's colour groups, which held the same words. When a type's colour changes,
   its picture keeps its shape. No point moves with this release.
+- The schema pin is serial 170, and the client's documentation comments say onlyworlds.com stores a value at most 16 levels
+  deep (it was 200); a deeper one is sent and answered by the server's 422, which names the key.
 
 ## [0.69.3] - 2026-12-20
 
