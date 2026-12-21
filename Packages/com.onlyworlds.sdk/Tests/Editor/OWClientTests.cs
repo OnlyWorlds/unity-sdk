@@ -2337,6 +2337,23 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void AnElementPastTheServersDepth_IsSent_AndItsRefusalIsReadByTheKey()
+        {
+            // 17 levels, one past what the server stores; the answer as production gave it on 2026-12-21.
+            var t = new FakeTransport
+            {
+                Status = 422,
+                ResponseBody = @"{""error"":{""type"":""invalid_request"",""code"":""invalid_request"",""message"":""x_tool is nested more than 16 levels deep (objects and arrays, the element itself as the first). Nothing was changed."",""param"":""x_tool"",""doc_url"":""https://docs.onlyworlds.com/api/errors/#invalid_request""}}",
+            };
+            var e = Assert.ThrowsAsync<OWApiError>(() => Make(t).PatchAsync<JObject>("character", NonFiniteId, new JObject { ["x_tool"] = Nest(17) }));
+            Assert.AreEqual(1, t.Calls.Count, "sent: the bound is the server's to say");
+            Assert.AreEqual((422, "invalid_request", "x_tool"), (e.StatusCode, e.Code, e.Param));
+            StringAssert.Contains("x_tool is nested more than 16 levels deep", e.Message);
+            Assert.IsTrue(e.IsValidationError);
+            Assert.IsFalse(e.IsRetryable, "the body's fault, never retried");
+        }
+
+        [Test]
         public async Task ABodyNestedPast256_PastWhatKeelReads_IsRefusedByName_AndNothingIsSent_256IsSent()
         {
             var t = new FakeTransport();
