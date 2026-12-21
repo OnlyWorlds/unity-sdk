@@ -117,7 +117,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void TheGroups_AreTheFixturesAndThePresentationDefaults()
+        public void TheKindsRanks_AreTheFixturesGroups_WhateverColourATypeIsDrawnIn()
         {
             var order = Fixture["group_order"].Select(t => (string)t).ToList();
             Assert.That(order, Is.EqualTo(new[] { "blue", "green", "pink", "amber" }));

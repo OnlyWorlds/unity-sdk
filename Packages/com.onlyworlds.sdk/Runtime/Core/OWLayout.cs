@@ -153,7 +153,7 @@ namespace OnlyWorlds.Sdk
         public static OWLayoutByKind LayoutByKind(OWWorldGraph graph) => LayoutByKind(graph?.ToJson());
 
         /// <summary>
-        /// Lay out a whole graph by kind. Each kind present gets an anchor on a circle, in colour group order
+        /// Lay out a whole graph by kind. Each kind present gets an anchor on a circle, in the page's group order
         /// (<c>colors.order</c>) and then by type word; every element starts near its kind's anchor, at a seeded jitter.
         /// Then, for 320 steps (160 past 2,000 elements): elements closer than a few rest lengths push each other apart (a
         /// cell holding more than 12 pushes with a rotating sample of 12, scaled up), every link pulls its two ends towards
@@ -358,7 +358,7 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Lay out one element and what is linked to it. The focus stands at 0, 0. Its neighbours (one link away, either
-        /// direction) stand on a ring round it, in colour group order, then by type word, then by name (code point order,
+        /// direction) stand on a ring round it, in the page's group order, then by type word, then by name (code point order,
         /// the same in every language and locale), up to 60 on the first ring and further rings beyond it. With
         /// <paramref name="steps"/> 2, each neighbour's own neighbours stand on an outer ring, fanned out near the
         /// neighbour that reached them.
