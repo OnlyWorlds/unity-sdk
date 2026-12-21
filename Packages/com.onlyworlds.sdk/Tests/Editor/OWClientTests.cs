@@ -2357,7 +2357,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(1, t.Calls.Count);
             Assert.AreEqual(256, TextDepth(t.Last.Body), "256 deep, sent whole");
 
-            // A bulk item's element 200 deep, counted from the element as keel stores it, is sent: the element sits at
+            // A bulk item's element 200 deep is sent (the server stores 16 and refuses it itself): the element sits at
             // depth 4 of the body ({items: [{element}]}), so the body is 203 deep.
             t.ResponseBody = @"{""errors"":false,""items"":[]}";
             await c.BulkAsync(new[] { new OWBulkItem("character", new JObject { ["id"] = NonFiniteId, ["name"] = "K", ["x_tool"] = Nest(200) }) });

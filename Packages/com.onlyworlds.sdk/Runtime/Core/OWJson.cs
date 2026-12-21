@@ -123,9 +123,9 @@ namespace OnlyWorlds.Sdk
         /// read as written:
         /// <list type="bullet">
         /// <item>nested more than <see cref="BodyMaxDepth"/> (256) deep, an object or array at the top at 1: the server's reader
-        /// of a body takes no more. What the server stores is held to the standard's 200, counted from the element a value sits
-        /// in (inside a bulk item too), and the server refuses past that by name, so no value the server would store is refused
-        /// here.</item>
+        /// of a body takes no more. What the server stores is held to 16 levels (<see cref="MaxDepth"/> is what a
+        /// reader reads), counted from the element a value sits in (inside a bulk item too), and the server refuses past that
+        /// by name, so no value the server would store is refused here.</item>
         /// <item>a NaN or an infinity anywhere in it, named with its place (a dotted path, a list index in brackets:
         /// <c>items[1].element.x_weight</c>). Written as <c>null</c>, it would clear the field without a word.</item>
         /// </list>
