@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 169;
+        public const int DistSerial = 170;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.169";
+        public const string Tag = "v0.34.1-dist.170";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -757,9 +757,17 @@ namespace OnlyWorlds.Sdk
         /// <c>profiles/layout-by-links-3d.fixture.json</c> gains one <c>saved_maps</c> row, which nothing here runs; its
         /// test copy is the dist's bytes again. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>169 -> 170 (2026-12-21)</b>: canonical unchanged, no schema file moved. <c>presentation.json</c> draws
+        /// Institution in the pink group and Trait in the blue one, so <see cref="OWPresentation.GroupOf"/> and
+        /// <see cref="OWPresentation.ColorFor"/> answer them so; the four groups' colours stay. The layouts keep their order,
+        /// which <see cref="OWLayout"/> reads from the layout fixture's own groups. <c>profiles/lens.fixture.json</c> follows
+        /// in two nodes of its graph cases; the test copy is the dist's bytes again. The generated models changed in their
+        /// serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "458b8456d370becba7d6185e9b571f83903598435e9a1438912a3a4459b12ec1";
+            "5a3bb52ead606063bffd3aa08ca87bbe6b803d42ed6048d7f173740e151f75e7";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -770,10 +778,10 @@ namespace OnlyWorlds.Sdk
         /// silently the way an unguarded vendored copy always eventually does.
         /// </remarks>
         public const string PresentationSha256 =
-            "af84662c29628b6e90b923c9541f68f5924563adce397cebbadfdbf0f06e5f18";
+            "b06e54317a91beefe30407678a87469cbd0fae7969a10432f010eb8054fd29e7";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-20";
+        public const string PinnedOn = "2026-12-21";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.

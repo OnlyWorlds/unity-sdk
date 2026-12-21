@@ -105,7 +105,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             StringAssert.Contains("'pink'", ex.Message);
             StringAssert.Contains("colors.families", ex.Message);
             // The types drawn in that word are named, so a reader knows what would have been drawn grey.
-            foreach (var type in new[] { "construct", "language", "law", "title", "trait" })
+            foreach (var type in new[] { "construct", "institution", "language", "law", "title" })
                 StringAssert.Contains(type, ex.Message);
 
             // Never a grey for a known type: the failure is the answer for every type, a pink one and any other.

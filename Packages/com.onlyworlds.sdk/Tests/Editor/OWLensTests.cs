@@ -29,7 +29,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     public class OWLensTests
     {
         /// <summary>The fixture's sha256 as dist.141's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "9b3694d4190e77848f0ad8d26ffc8d587ed84a7a58a316a5df5a4d2aaa364b23";
+        private const string DistSha256 = "7203d9e623fc20e6b2b3068dc28f7dd8906c88d9e8ee8a912b07828cb40880ab";
 
         /// <summary>The fixture's cases by kind, as dist.141 holds them (256 in all, dist.138 adding four resolve cases, dist.140 six graph cases and dist.141 four more; the graph and degree kinds are the graph reader's).</summary>
         private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>

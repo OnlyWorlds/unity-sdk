@@ -82,6 +82,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             // Serial 86 moved these two (Titus's pick on the colour groups).
             Assert.AreEqual("amber", OWPresentation.FamilyOf("ability"));
             Assert.AreEqual("pink", OWPresentation.FamilyOf("construct"));
+            // Serial 170 moved these two: Trait stands with those it describes, Institution with what people set up.
+            Assert.AreEqual("blue", OWPresentation.FamilyOf("trait"));
+            Assert.AreEqual("pink", OWPresentation.FamilyOf("institution"));
         }
 
         [Test]
