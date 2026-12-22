@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.69.5] - 2026-12-22
+
+A patch release. The list of OnlyWorlds tools this package carries is current again: a visitor looking at a public
+world's Character is offered Subs, the convoy game, with no account. Upgrade from 0.69.4; nothing you call is renamed.
+
 ### Changed
 
 - **The tools list** at `602fc32` (the OnlyWorlds tools list): Subs now opens a public world's Character with nothing
