@@ -38,7 +38,7 @@ namespace OnlyWorlds.Sdk
         /// written.</summary>
         public string PlayedAt { get; }
 
-        /// <summary>The engine's version; with <see cref="Seed"/>, the replay. Null when unset.</summary>
+        /// <summary>The engine's version; with <see cref="Seed"/> it fixes the engine's dice, not what a setup or a person chose. Null when unset.</summary>
         public string Version { get; }
 
         /// <summary>The run's seed, a string. Null when unset.</summary>

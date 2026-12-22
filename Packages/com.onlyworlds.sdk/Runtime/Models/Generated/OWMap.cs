@@ -2,8 +2,8 @@
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
 // canonical: 00.34.01
-// serial: 170
-// published: 2026-12-21
+// serial: 171
+// published: 2026-12-22
 
 using System;
 using System.Collections.Generic;

@@ -18,8 +18,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWRecordTests
     {
-        /// <summary>The fixture's sha256 as dist.123's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "a0dc588db339eeb9ae2732a6828af34412235ac8a9aaa27bef566391685f611e";
+        /// <summary>The fixture's sha256 as dist.171's MANIFEST.json records it.</summary>
+        private const string DistSha256 = "43e1e4e47189f159545f3db9fe57192901cb44cfb327125b5b19409c55d83834";
 
         private static JObject _fixture;
 
@@ -67,7 +67,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.123's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.171's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
@@ -77,7 +77,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("record", (string)Fixture["profile"]);
             Assert.AreEqual((string)Fixture["mark"]["field"], OWRecord.MarkField);
             CollectionAssert.AreEqual(Fixture["mark"]["members"].Select(m => (string)m).ToList(), OWRecord.Members.ToList());
-            Assert.AreEqual(46, Fixture["cases"].Count(), "dist.123's fixture holds 46 cases");
+            Assert.AreEqual(47, Fixture["cases"].Count(), "dist.171's fixture holds 47 cases");
         }
 
         [TestCaseSource(nameof(Cases))]
