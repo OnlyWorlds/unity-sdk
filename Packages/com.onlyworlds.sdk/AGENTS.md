@@ -46,10 +46,10 @@ var world = await client.GetWorldAsync();   // world["name"] is "Moppetopia"
 - **Fixtures pin reading and writing**, under `Tests/Editor/Fixtures/`: `owworld~/` (`.owworld` files a reader must
   accept or refuse, with `verdicts.json`), `folder-write/` and `file-names/` (the bytes and file names a world folder
   is written with), `wire/keel-wire.json` (the API's own description, which every request is checked against).
-- **Never put a real key or PIN in a repository, a scene or a serialized field**: it travels inside the build. If a
-  game ships with a key, it is a read key (`ow_r_`), and one its owner made also reads the elements they hid: if anything
-  is hidden, ship the world as a file packed without it. Read write credentials at run time. An AI that writes takes an
-  agent seat of its own (https://docs.onlyworlds.com/docs/development/agents) and sets `Agent = true` on `OWClientConfig`.
+- **Never put a real key or PIN in a repository, a scene or a serialized field**: it travels inside the build. A game
+  reads a public world with no key (`World`, its id, in `OWClientConfig`), as the public sees it. If it ships with a key,
+  that is a read key (`ow_r_`), and one its owner made also reads the elements they hid. Read write credentials at run
+  time. An AI that writes takes an agent seat of its own (https://docs.onlyworlds.com/docs/development/agents) and sets `Agent = true` on `OWClientConfig`.
 
 ## Where changes are
 
