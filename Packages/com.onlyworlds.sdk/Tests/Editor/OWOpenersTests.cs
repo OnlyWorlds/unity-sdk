@@ -520,7 +520,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         [Test]
         public void TheBakedList_OffersSubs_OnACharacterOnly_AndNeverOnAWorldsMenu()
         {
-            // The list at 0a7539c: Subs opens a world's Character as a captain, and has no world link.
+            // The list at 0a7539c: Subs opens a world's Character as a captain, and has no world link. Since 602fc32 a
+            // public world's Character needs no account.
             var subs = OWTools.All.Single(t => t.Id == "subs");
             Assert.IsNull(subs.Open.World);
             CollectionAssert.AreEqual(new[] { "character" }, subs.Open.ElementTypes);
@@ -536,7 +537,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             foreach (var type in OWElementTypes.Slugs.Where(s => s != "character"))
                 Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.Element, World, type, Element, member).Any(r => r.Id == "subs"), type);
             var visitor = OWOpeners.For(OWTools.All, OWOpeners.Element, World, "character", Element, new OWOpenerSurface { Audience = OWOpenerSurface.Public });
-            Assert.AreEqual(OWOpenerState.NeedsAnAccount, visitor.Single(r => r.Id == "subs").State);
+            Assert.IsTrue(subs.Open.OpensPublic);
+            Assert.IsNull(visitor.Single(r => r.Id == "subs").State);
         }
 
         [Test]
