@@ -63,7 +63,9 @@ same world from the API or from a cache asset, and shows nullable fields, links 
 Create a world at [onlyworlds.com](https://www.onlyworlds.com); its keys are on the world's page. A new key is shown
 once, so copy it then.
 
-- **`ow_r_`** reads, with no PIN. This is the key to ship in a game.
+- **`ow_r_`** reads, with no PIN. If your game ships with a key, it is this kind. But the one you make reads what you do,
+  the elements you hid included, and players can take a key out of a game. If you hid anything, ship the world as a file
+  with those elements left out instead (`IncludeHidden = false`, under **World files** below).
 - **`ow_w_`** reads and writes. Writes also send a secret in `ApiPin`. For code, use an
   [agent seat](https://docs.onlyworlds.com/docs/development/agents): it has its own key and secret (`ow_s_…`),
   works in one world, and the world's owner can remove it at any time. The account PIN works too, but it opens every
