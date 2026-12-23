@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-23
+
+A minor release because it adds public API: `OWApiError.IsIdDeleted`. When a game sends an element this world deleted
+and the server refuses it, the game can now tell that from an id that is merely taken. The README also says what a key
+shipped in a game shows its players, and how to ship without one. Upgrade from 0.69.5; nothing you call is renamed.
+
 ### Added
 
 - `OWApiError.IsIdDeleted` (409 `id_deleted`, new on the server): a create under the id of an element this world deleted, by
