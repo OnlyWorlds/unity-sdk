@@ -266,6 +266,7 @@
   "OnlyWorlds.Sdk.OWApiError.IsFileTooLarge": {},
   "OnlyWorlds.Sdk.OWApiError.IsFilesFull": {},
   "OnlyWorlds.Sdk.OWApiError.IsHostBlocked": {},
+  "OnlyWorlds.Sdk.OWApiError.IsIdDeleted": {},
   "OnlyWorlds.Sdk.OWApiError.IsKnownOfNotWritable": {},
   "OnlyWorlds.Sdk.OWApiError.IsNotAuthor": {},
   "OnlyWorlds.Sdk.OWApiError.IsNotFound": {},

@@ -1390,12 +1390,30 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             return OWApiError.ParseRetryAfter(value, now);
         }
 
+        // npm's vector (4.274.0): 409 id_deleted has its own flag, and is no cursor to drop, no key conflict, nothing to retry.
+        [Test]
+        public void AnIdThisWorldDeleted_HasItsOwnFlag()
+        {
+            var t = new FakeTransport
+            {
+                Status = 409,
+                ResponseBody = @"{""error"":{""type"":""invalid_request"",""code"":""id_deleted"",""message"":""deleted here""}}",
+            };
+            var e = Assert.ThrowsAsync<OWApiError>(() => Make(t).CreateAsync<JObject>("character",
+                new JObject { ["id"] = "11111111-2222-4333-8444-555555555555", ["name"] = "K" }));
+            Assert.IsTrue(e.IsIdDeleted);
+            Assert.IsFalse(e.IsResyncRequired);
+            Assert.IsFalse(e.IsRetryable);
+            Assert.IsFalse(new OWApiError((System.Net.HttpStatusCode)409, "m", code: "id_conflict").IsIdDeleted);
+        }
+
         // keel's registry (core/errors.py ERROR_CODES) and npm's per-code docs (errors.ts).
         [TestCase(409, "idempotency_in_flight", ExpectedResult = true)]
         [TestCase(409, "upload_pending", ExpectedResult = true)]
         [TestCase(409, "removal_in_flight", ExpectedResult = true)]
         [TestCase(409, "idempotency_error", ExpectedResult = false)]
         [TestCase(409, "id_conflict", ExpectedResult = false)]
+        [TestCase(409, "id_deleted", ExpectedResult = false)]
         [TestCase(409, "resync_required", ExpectedResult = false)]
         [TestCase(429, "rate_limited", ExpectedResult = true)]
         [TestCase(429, "quota_exceeded", ExpectedResult = false)]

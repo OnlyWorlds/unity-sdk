@@ -262,6 +262,15 @@ namespace OnlyWorlds.Sdk
         public bool IsAnswerNotParsed => StatusCode == 422 && Code == "answer_not_parsed";
 
         /// <summary>
+        /// This world deleted the element with this id (409 <c>id_deleted</c>), and only the world's owner, a co-builder or
+        /// whoever deleted it can put it back: a create under its id wrote nothing. Leave the element out, or ask one of
+        /// them. Never send it again under a new id: that makes a copy of what was deleted. <c>/bulk</c> answers it in the
+        /// item's slot, and an item that links to a refused one is refused with it. A guest, and a member the element was
+        /// hidden from, reads a 404 instead. Mirrors the TypeScript SDK's <c>isIdDeleted</c>.
+        /// </summary>
+        public bool IsIdDeleted => StatusCode == 409 && Code == "id_deleted";
+
+        /// <summary>
         /// <c>/changes</c> refused the cursor (409 <c>resync_required</c>): a guest key's view of the
         /// world changed, or the key's role did. Walk the feed again from the start and REPLACE the
         /// local copy: a guest never receives deletes, so only a replace drops what it no longer sees.
