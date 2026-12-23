@@ -15,6 +15,7 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Changed
 
+- The list of OnlyWorlds tools at `defd462`, as the TypeScript and Python SDKs carry it. No row a game reads differs.
 - The schema pin is serial 171. The shared record fixture gains a case, a marked Event that names no Character and so is
   on nobody's list, which this package already answered. The comment on a record's `version` says what the record page
   now says: with `seed` it fixes the engine's dice, not what a setup or a person chose.
