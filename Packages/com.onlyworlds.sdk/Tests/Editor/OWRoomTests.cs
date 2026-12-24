@@ -20,8 +20,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWRoomTests
     {
-        /// <summary>The fixture's sha256 as dist.172's MANIFEST.json records it (serial 135 added <c>talk_cases</c>, serial 151 <c>hang_cases</c>, read by no reader here yet).</summary>
-        private const string DistSha256 = "7a10529f8b99330b9faf0e86494cb8abf1a2af15c33829531607895d17514cca";
+        /// <summary>The fixture's sha256 as dist.173's MANIFEST.json records it (serial 135 added <c>talk_cases</c>, serial 151 <c>hang_cases</c>, read by no reader here yet).</summary>
+        private const string DistSha256 = "deca24150bb0ff661b6f9f8838153b5479cbeb2f33bf18e5b0f40b25fc86cafc";
 
         private const string World = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f";
 
@@ -71,7 +71,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.172's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.173's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
@@ -83,7 +83,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEqual(pairs, OWRoom.Pairs.ToList());
             Assert.AreEqual(10, OWRoom.Pairs.Count);
             Assert.AreEqual(OWRoom.MarkField, (string)Fixture["mark"]["field"]);
-            Assert.AreEqual(49, ((JArray)Fixture["cases"]).Count, "dist.172's fixture holds 49 cases");
+            Assert.AreEqual(52, ((JArray)Fixture["cases"]).Count, "dist.173's fixture holds 52 cases");
         }
 
         [TestCaseSource(nameof(Cases))]
@@ -116,11 +116,11 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         /// <summary>The talk list is read whole: a case added later must not pass unseen.</summary>
         [Test]
-        public void TheTalkCases_AreSerial135s_EachNamedOnce_AndTheirFieldsAreTheReaders()
+        public void TheTalkCases_AreAllHere_EachNamedOnce_AndTheirFieldsAreTheReaders()
         {
             Assert.IsNotNull(Fixture, "the vendored room fixture was not found");
             var names = Fixture["talk_cases"].Select(c => (string)c["name"]).ToList();
-            Assert.AreEqual(13, names.Count, "serial 135's fixture holds 13 talk cases");
+            Assert.AreEqual(17, names.Count, "dist.173's fixture holds 17 talk cases");
             Assert.AreEqual(names.Count, names.Distinct().Count(), "a case is found by its name, so each name is once");
             CollectionAssert.AreEqual(new[] { ("objects", "object"), ("constructs", "construct") }, OWRoom.TalkFields.ToList());
             CollectionAssert.Contains(OWRoom.Pairs.ToList(), OWRoom.LinePair, "a line is a room pair");
@@ -167,7 +167,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         /// The mark's nine shapes (the schema steward's ruling for serial 83; four of them are the fixture's own cases since dist.83,
         /// the empty list and object since dist.126): a mark counts by presence, as the API reads it. Any JSON value but
         /// null counts, a string only when something is left after trimming White_Space and a list or an object only when
-        /// it holds something; the value is never compared. Each case is the mark as JSON and whether it
+        /// it holds something, whatever it is. Each case is the mark as JSON and whether it
         /// marks. Shared by every reader of the room mark (<see cref="OWGraphTests"/>, <see cref="OWLensTests"/>).
         /// </summary>
         public static IEnumerable<TestCaseData> MarkShapes()
@@ -176,7 +176,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             yield return new TestCaseData("\"\"", false); // an empty string
             yield return new TestCaseData("\"  \"", false); // White_Space only
             yield return new TestCaseData("\"\\u001f\"", true); // U+001F is not White_Space
-            yield return new TestCaseData("\"  " + World + "\\t\"", true); // an id padded, never compared
+            yield return new TestCaseData("\"  " + World + "\\t\"", true); // an id padded
             yield return new TestCaseData("[]", false); // an empty list (serial 126: a compact reader leaves it out)
             yield return new TestCaseData("{}", false); // an empty object (serial 126)
             yield return new TestCaseData("[\"" + World + "\"]", true); // a list with something in it

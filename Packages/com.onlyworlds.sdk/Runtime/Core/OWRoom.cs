@@ -1,7 +1,7 @@
 // The room profile: which elements a parlor or a workshop puts in a world, told apart by type and supertype together
 // with the mark x_room_of (schema-dist profiles/room.md, serial 45; "trimmed and without regard to case" defined once
 // at serial 47; the ninth pair, relation/Take, at serial 66; the tenth, narrative/Report, at serial 112, the report
-// profile's; a talk on an Object or a Construct, the lines that name it, at serial 135). The reading aids beside them (the charter, its guide and its domains, by their pair and the mark
+// profile's; a talk on an Object or a Construct, the lines that name it, at serial 135; a message marked letter is no line, at serial 173). The reading aids beside them (the charter, its guide and its domains, by their pair and the mark
 // x_charter_of) at serial 82: room.md's "Not in the room" line and the lens profile's rule 4. Both marks are read by one rule, the server's: present and not null, a string only when something is left after
 // trimming White_Space (x_charter_of since isCharterElement, 4.98.0; x_room_of since serial 83's ruling).
 //
@@ -42,7 +42,8 @@ namespace OnlyWorlds.Sdk
         /// not null. Both, always. The mark is read as the API reads it and as <see cref="IsCharterElement"/> reads its
         /// own: a string mark counts only when something is left after trimming White_Space (so <c>"  "</c> is no mark),
         /// an empty list or an empty object is no mark (serial 126), any other JSON value but null counts (so <c>7</c>
-        /// and <c>false</c> are one), and the value is never compared.
+        /// and <c>false</c> are one). Which mark it is makes no difference here; <see cref="TalksOf"/> tells the word
+        /// <c>letter</c> from the rest.
         /// </summary>
         /// <param name="element">An element body that names its <c>type</c> (a slug); null is no element.</param>
         /// <remarks>
@@ -103,7 +104,8 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// A mark (<see cref="MarkField"/> or <see cref="ReadingAidMarkField"/>) as the API reads it: present and not
         /// null; a string only when something is left after trimming White_Space; a list or an object only when it holds
-        /// something. Any other JSON value (a number, a boolean) is a mark. The value is never compared.
+        /// something. Any other JSON value (a number, a boolean) is a mark. This asks only whether there is one, never
+        /// which.
         /// </summary>
         /// <remarks>
         /// One presence for every mark read by presence (schema-dist serial 126): the review mark's own
@@ -138,7 +140,9 @@ namespace OnlyWorlds.Sdk
         /// The talks on an element this element is in as a line (the room profile's "a talk on an Object or a
         /// Construct", serial 135): each <c>(type, id)</c> its <c>objects</c> (<c>object</c>) and <c>constructs</c>
         /// (<c>construct</c>) name, read from the element alone. Empty when it is no line: a line is a room element of
-        /// <see cref="LinePair"/> with the mark, so a Message without the mark, a board entry or a report is in no talk.
+        /// <see cref="LinePair"/> whose mark is not the word <c>letter</c>, so a Message without the mark, a message
+        /// marked <c>letter</c> (sent between members outside any room, serial 173), a board entry or a report is in no
+        /// talk. The word is compared as written: <c>Letter</c>, or the word with a space round it, is a line's mark.
         /// </summary>
         /// <param name="element">An element body as served; null is no element.</param>
         /// <remarks>
@@ -156,7 +160,9 @@ namespace OnlyWorlds.Sdk
         /// </para>
         /// </remarks>
         public static IReadOnlyList<(string type, string id)> TalksOf(JObject element) =>
-            IsRoomElementOf(element, LinePair) ? TalkElementsOf(element) : Array.Empty<(string, string)>();
+            IsRoomElementOf(element, LinePair) && !(element[MarkField] is JValue { Value: "letter" })
+                ? TalkElementsOf(element)
+                : Array.Empty<(string, string)>();
 
         /// <summary>
         /// The <c>(type, id)</c> an element's <see cref="TalkFields"/> name, read as <see cref="TalksOf"/> reads a line's,
