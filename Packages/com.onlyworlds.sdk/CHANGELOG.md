@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The schema pin is serial 172. The shared message and room fixtures gain a case each for the word `letter` as a
+  message's room mark, a message sent outside any room: it is a room element and is unread for its recipient like any
+  other, as this package already answered.
+
 ## [0.70.0] - 2026-12-23
 
 A minor release because it adds public API: `OWApiError.IsIdDeleted`. When a game sends an element this world deleted

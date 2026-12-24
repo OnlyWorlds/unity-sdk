@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 171;
+        public const int DistSerial = 172;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.171";
+        public const string Tag = "v0.34.1-dist.172";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -773,9 +773,17 @@ namespace OnlyWorlds.Sdk
         /// does; its fixture holds one case more, 47, which <see cref="OWRecord"/> already answered as written, and the test copy
         /// is the dist's bytes again. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>171 -> 172 (2026-12-24)</b>: canonical unchanged, no schema file moved. <c>profiles/room.md</c> and
+        /// <c>profiles/message.md</c> give <c>x_room_of</c> the word <c>letter</c>, for a message between members sent
+        /// outside any room: a room element like the others, and unread like any message. Each fixture holds one case more
+        /// (49 and 132), which <see cref="OWRoom"/> and <see cref="OWMessage"/> already answered as written; whether such a
+        /// message is a line of a room's talk is not ruled. <c>profiles/family.md</c> and its fixture are new, who is whose
+        /// parent and sibling, and nothing here reads them. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "bfb7437f55cae31228654fcc990ae9f07caa197b8148203433414dedb3ba76fc";
+            "2f2f19410f3e247dedc86fc7abbd91b5b7add7e76d06651665001c6673c05755";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -789,7 +797,7 @@ namespace OnlyWorlds.Sdk
             "b06e54317a91beefe30407678a87469cbd0fae7969a10432f010eb8054fd29e7";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-22";
+        public const string PinnedOn = "2026-12-24";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
