@@ -62,6 +62,13 @@ namespace OnlyWorlds.Sdk
             : World.TryGetValue("time_range_current", out var w) ? w
             : null;
 
+        /// <summary>
+        /// When it is in this world, or null where the world does not say: <see cref="OWCalendarLens.WorldNow"/>
+        /// over world.json. A 0 is null here, since it is what a world holds that nobody ever set;
+        /// <see cref="TimeCurrent"/> is the key as it stands on disk.
+        /// </summary>
+        public long? Now => OWCalendarLens.WorldNow(World);
+
         /// <summary>True when the world declares an api block -- the sync switch.</summary>
         /// <remarks>Absent means local-only, and no sync machinery may attach.</remarks>
         public bool IsSyncable => World?["api"] != null && World["api"].Type != JTokenType.Null;

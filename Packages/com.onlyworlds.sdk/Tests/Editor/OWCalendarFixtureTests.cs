@@ -16,8 +16,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWCalendarFixtureTests
     {
-        /// <summary>The fixture's sha256 as dist.165's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57";
+        /// <summary>The fixture's sha256 as dist.174's MANIFEST.json records it.</summary>
+        private const string DistSha256 = "6a66b0db6b19234836c657a81e242b2eb27254a5c096e3381904d325bb55f825";
 
         private static string FixturePath
         {
@@ -37,7 +37,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = System.BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(FixturePath))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.165's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.174's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
@@ -114,6 +114,22 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(464, steps, "the dist.165 fixture's calendars read 464 steps");
             Assert.AreEqual(13, founds, "the dist.165 fixture holds 13 cases with a world's elements");
             Assert.AreEqual(12, speaking, "the dist.165 fixture holds 12 cases with the World's keys");
+        }
+
+        [Test]
+        public void EveryWorldNowCase_ReadsAsTheProfileSays()
+        {
+            var cases = (JArray)JObject.Parse(File.ReadAllText(FixturePath))["world_now_cases"];
+            var misses = new List<string>();
+            foreach (JObject c in cases)
+            {
+                var want = c["now"].Type == JTokenType.Null ? (long?)null : (long)c["now"];
+                var got = OWCalendarLens.WorldNow((JObject)c["world"]);
+                if (got != want) misses.Add($"{c["name"]}: {got?.ToString() ?? "no now"}, the profile's {want?.ToString() ?? "no now"}");
+            }
+            Assert.IsEmpty(misses, string.Join("\n", misses));
+            Assert.AreEqual(16, cases.Count, "the dist.174 fixture holds 16 cases of a world's now");
+            Assert.IsNull(OWCalendarLens.WorldNow(null), "no world says no now");
         }
     }
 }

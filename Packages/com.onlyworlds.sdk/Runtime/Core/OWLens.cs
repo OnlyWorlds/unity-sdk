@@ -181,8 +181,9 @@ namespace OnlyWorlds.Sdk
         public int? AsOf { get; set; }
 
         /// <summary>
-        /// The world's now (its <c>time_current</c>), read when <see cref="AsOf"/> is null. With neither, the fence has
-        /// no upper edge and <c>window</c> cuts nothing; <c>from</c> and <c>to</c> still apply.
+        /// The world's now (<see cref="OWCalendarLens.WorldNow"/>), read when <see cref="AsOf"/> is null. A 0 is no now:
+        /// it is what a world holds that nobody ever set. With neither, the fence has no upper edge and <c>window</c>
+        /// cuts nothing; <c>from</c> and <c>to</c> still apply.
         /// </summary>
         public int? Now { get; set; }
 
@@ -1487,7 +1488,8 @@ namespace OnlyWorlds.Sdk
             public Reading(View view, OWLensOptions options)
             {
                 View = view;
-                AsOf = options?.AsOf ?? options?.Now;
+                // A now of 0 says nothing (the calendar profile, serial 174); an asked-for 0 is a date.
+                AsOf = options?.AsOf ?? (options?.Now == 0 ? null : options?.Now);
                 Clock = options?.Clock ?? DateTimeOffset.UtcNow;
                 Members = options?.Members;
             }
@@ -1626,7 +1628,7 @@ namespace OnlyWorlds.Sdk
         /// element's date reads through it, and so does an <c>x_lens</c> key (the profile's ruling 13: <c>depth</c>
         /// <c>2.0</c> is 2).
         /// </summary>
-        private static bool Whole(JToken token, out long value)
+        internal static bool Whole(JToken token, out long value)
         {
             value = 0;
             if (token is JValue f && f.Type == JTokenType.Float)

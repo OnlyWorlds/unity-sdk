@@ -185,6 +185,21 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void The_worlds_now_reads_past_a_key_that_says_nothing()
+        {
+            foreach (var (keys, now) in new (string, long?)[]
+            {
+                ("\"time_current\": null, \"time_range_current\": 12", 12), ("\"time_current\": \"12\", \"time_range_current\": 7", 7),
+                ("\"time_current\": 0, \"time_range_current\": 453", 453), ("\"time_current\": 0", null),
+                ("\"time_current\": -492", -492), ("\"x\": 1", null),
+            })
+            {
+                AtlasSpelledWorld("{\"id\": \"w1\", \"name\": \"W\", " + keys + "}");
+                Assert.AreEqual(now, OWFolderReader.Read(_root).Now, keys);
+            }
+        }
+
+        [Test]
         public void A_linked_folders_server_world_is_api_world_id_then_id()
         {
             AtlasSpelledWorld("{\"id\": \"local\", \"name\": \"W\", \"api\": {\"world_id\": \"server\"}}");

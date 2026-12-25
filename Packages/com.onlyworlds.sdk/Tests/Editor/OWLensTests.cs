@@ -28,13 +28,13 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </remarks>
     public class OWLensTests
     {
-        /// <summary>The fixture's sha256 as dist.141's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "7203d9e623fc20e6b2b3068dc28f7dd8906c88d9e8ee8a912b07828cb40880ab";
+        /// <summary>The fixture's sha256 as dist.174's MANIFEST.json records it.</summary>
+        private const string DistSha256 = "aa4e21a1059be93c14ddaf28f362d0c6f8a638bf36edd8c6fd2bb6d664cc597f";
 
-        /// <summary>The fixture's cases by kind, as dist.141 holds them (256 in all, dist.138 adding four resolve cases, dist.140 six graph cases and dist.141 four more; the graph and degree kinds are the graph reader's).</summary>
+        /// <summary>The fixture's cases by kind, as dist.174 holds them (259 in all, dist.138 adding four resolve cases, dist.140 six graph cases, dist.141 four more and dist.174 three resolve cases; the graph and degree kinds are the graph reader's).</summary>
         private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>
         {
-            ["shape"] = 6, ["keys"] = 25, ["resolve"] = 145, ["invariant"] = 4, ["uses"] = 5, ["graph"] = 66, ["degree"] = 5,
+            ["shape"] = 6, ["keys"] = 25, ["resolve"] = 148, ["invariant"] = 4, ["uses"] = 5, ["graph"] = 66, ["degree"] = 5,
         };
 
         private static JObject _fixture;
@@ -85,7 +85,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.141's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.174's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
@@ -93,7 +93,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             Assert.IsNotNull(Fixture, "the vendored lens fixture was not found");
             var cases = Fixture["cases"].Cast<JObject>().ToList();
-            Assert.AreEqual(256, cases.Count, "dist.141's fixture holds 256 cases");
+            Assert.AreEqual(259, cases.Count, "dist.174's fixture holds 259 cases");
             var counts = cases.GroupBy(c => (string)c["kind"]).ToDictionary(g => g.Key, g => g.Count());
             CollectionAssert.AreEquivalent(Counts, counts);
         }

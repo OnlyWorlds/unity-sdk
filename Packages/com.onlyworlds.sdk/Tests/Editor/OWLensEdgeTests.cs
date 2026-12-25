@@ -147,7 +147,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         /// <summary>
         /// The reading's moment and facts, read off the world as the TypeScript replay reads them: the case's
-        /// <c>as_of</c>, the world's <c>now</c> (else its <c>time_current</c>) as the fence's edge, the case's
+        /// <c>as_of</c>, the world's <c>now</c> (else <see cref="OWCalendarLens.WorldNow"/>) as the fence's edge, the case's
         /// <c>clock</c>, the world's members list.
         /// </summary>
         internal static OWLensOptions OptionsOf(JObject e)
@@ -156,7 +156,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             return new OWLensOptions
             {
                 AsOf = Whole(e["as_of"]),
-                Now = Whole(world["now"]) ?? Whole(world["time_current"]) ?? Whole(world["time_range_current"]),
+                Now = Whole(world["now"]) ?? (int?)OWCalendarLens.WorldNow(world),
                 Clock = e["clock"]?.Type == JTokenType.String
                     ? DateTimeOffset.Parse((string)e["clock"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
                     : (DateTimeOffset?)null,

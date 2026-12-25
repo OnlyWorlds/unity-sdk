@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 173;
+        public const int DistSerial = 174;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.173";
+        public const string Tag = "v0.34.1-dist.174";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -790,9 +790,17 @@ namespace OnlyWorlds.Sdk
         /// <c>profiles/review.md</c> shortens a quote and changes no reading. The generated models changed in their serial
         /// stamp only.
         /// </para>
+        /// <para>
+        /// <b>173 -> 174 (2026-12-25)</b>: canonical unchanged, no schema file moved. <c>profiles/calendar.md</c> says when a
+        /// world has a now: a 0, the standard's default, says nothing. <see cref="OWCalendarLens.WorldNow"/> reads it so,
+        /// and a lens with a <c>Now</c> of 0 no longer cuts what is dated after 0. The calendar fixture gains 16
+        /// <c>world_now_cases</c>, the lens fixture three resolve cases. <c>profiles/location-ties.md</c> and its fixture are new,
+        /// who lives at a Location, who holds it and who works there, and nothing here reads them. The generated models
+        /// changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "15cb6e31bd4b3dd729f3a3d0c751ef0d76b5b538338e96abf0c110cf13ac40f1";
+            "e1044e002ad2d55abf042fd0ccc502aa9a3af78865bb773ee14cb92531dff451";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -806,7 +814,7 @@ namespace OnlyWorlds.Sdk
             "b06e54317a91beefe30407678a87469cbd0fae7969a10432f010eb8054fd29e7";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-24";
+        public const string PinnedOn = "2026-12-25";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.

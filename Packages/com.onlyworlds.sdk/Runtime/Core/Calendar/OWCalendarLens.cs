@@ -154,6 +154,25 @@ namespace OnlyWorlds.Sdk
             return ResolveCalendar(elements, (string)named);
         }
 
+        /// <summary>
+        /// When it is in a world: its now, a whole number of steps, or null where the world does not say (the calendar
+        /// profile's "The world's now"). <paramref name="world"/> is the World's own keys: <c>world.json</c> in a folder
+        /// says <c>time_current</c>, the body GET /world returns says <c>time_range_current</c>, and either is taken,
+        /// <c>time_current</c> first.
+        /// </summary>
+        /// <remarks>
+        /// A 0 says nothing, since it is what a world holds that nobody ever set, and neither does a key left out,
+        /// <c>null</c> or anything that is no whole number: the other key is read then. So a world whose years run through
+        /// 0 has no now at that one step, and a game that steps a world keeps its position somewhere besides
+        /// <c>time_current</c>. A date somebody asks for (<see cref="OWLensOptions.AsOf"/>) is another matter: 0 is a date there.
+        /// </remarks>
+        public static long? WorldNow(JObject world)
+        {
+            foreach (var key in new[] { "time_current", "time_range_current" })
+                if (world != null && world.TryGetValue(key, out var t) && OWLens.Whole(t, out var now) && now != 0) return now;
+            return null;
+        }
+
         static string Text(JToken t)
         {
             if (t == null || t.Type == JTokenType.Null || t.Type == JTokenType.Undefined) return null;

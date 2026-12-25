@@ -11,9 +11,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
     /// <see cref="OWCalendar"/> and <see cref="OWCalendarLens"/> against the TypeScript SDK's own answers:
-    /// <c>Fixtures/calendar/calendar_parity.json</c>, vendored byte for byte from the Godot SDK (commit <c>6988e6d</c>,
+    /// <c>Fixtures/calendar/calendar_parity.json</c>, vendored byte for byte from the Godot SDK (commit <c>6eb0d08</c>,
     /// <c>tests/data/calendar_parity.json</c>), which made it with <c>codegen/generate_calendar_parity.mjs</c> from the built
-    /// code of <c>@onlyworlds/sdk</c> 4.256.5 at commit <c>776dc9a</c>. It holds, for every calendar the profile fixture
+    /// code of <c>@onlyworlds/sdk</c> 4.281.0 at commit <c>202b941</c>. It holds, for every calendar the profile fixture
     /// reads as one (named by case, so its value is read from <c>calendar.fixture.json</c> beside it) and for sixteen
     /// calendars written for the traps: year and mid labels, month starts, the year length, durations (a fraction carries
     /// its IEEE 754 bits), era years and about 45,000 parses; then 292 validations and 784 resolutions.
@@ -28,14 +28,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </remarks>
     public class OWCalendarParityTests
     {
-        /// <summary>The vectors' sha256 at godot-sdk 6988e6d.</summary>
-        private const string VectorsSha256 = "0dfaa92f765ccd1f3ab01c6fd2ffdef12ce128804462336c0c67a7665c5b7559";
+        /// <summary>The vectors' sha256 at godot-sdk 6eb0d08.</summary>
+        private const string VectorsSha256 = "bb9a2fb8a5f8149e5936117674a34c6daacf00c4f344aad9d1b42ffcd3d46edd";
 
         /// <summary>
-        /// The profile fixture the vectors were made from: the calendar.fixture.json vendored beside them (dist.165's, 125
+        /// The profile fixture the vectors were made from: the calendar.fixture.json vendored beside them (dist.174's, 125
         /// calendars). When the fixture moves, the vectors are made again.
         /// </summary>
-        private const string FixtureSha256 = "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57";
+        private const string FixtureSha256 = "6a66b0db6b19234836c657a81e242b2eb27254a5c096e3381904d325bb55f825";
 
         // ---- the documents ----
 
@@ -168,10 +168,10 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void TheVectors_AreTheGodotSdksBytes_MadeFromTheVendoredFixture()
         {
             Assert.AreEqual(VectorsSha256, Sha256(PathOf("calendar_parity.json")),
-                "the vendored vectors are not godot-sdk 6988e6d's: re-vendor them byte for byte (a checkout's line endings change the bytes)");
+                "the vendored vectors are not godot-sdk 6eb0d08's: re-vendor them byte for byte (a checkout's line endings change the bytes)");
             Assert.AreEqual("@onlyworlds/sdk", (string)Vectors["npm"]["package"]);
-            Assert.AreEqual("4.256.5", (string)Vectors["npm"]["version"]);
-            Assert.AreEqual("776dc9a", (string)Vectors["npm"]["commit"]);
+            Assert.AreEqual("4.281.0", (string)Vectors["npm"]["version"]);
+            Assert.AreEqual("202b941", (string)Vectors["npm"]["commit"]);
             Assert.AreEqual(FixtureSha256, (string)Vectors["fixture_sha256"], "the vectors were made from another profile fixture");
             Assert.AreEqual(FixtureSha256, Sha256(PathOf("calendar.fixture.json")), "the vendored fixture is not the one the vectors were made from");
             Assert.AreEqual(125, Vectors["calendars"].Count(c => c["case"] != null), "every calendar of the fixture");
