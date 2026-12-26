@@ -1450,6 +1450,7 @@
   "OnlyWorlds.Sdk.OWMapLayout.ToJson": {},
   "OnlyWorlds.Sdk.OWMapSpace": {},
   "OnlyWorlds.Sdk.OWMapSpace.CarryOf": {},
+  "OnlyWorlds.Sdk.OWMapSpace.DownOf": {},
   "OnlyWorlds.Sdk.OWMapSpace.LayoutOf": {},
   "OnlyWorlds.Sdk.OWMapSpace.Maps": {},
   "OnlyWorlds.Sdk.OWMapSpace.Of": {},

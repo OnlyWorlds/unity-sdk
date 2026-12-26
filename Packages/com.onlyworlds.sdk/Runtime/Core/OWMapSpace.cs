@@ -4,13 +4,14 @@
 // looks, cameras, units, rooms and doors are a drawing tool's and are not read here. Since serial 110 the profile's
 // second, small reading, OWMapSpace.LayoutOf: one Map's layout keys (x_layout on the Map, x_hand on its Pins). Since
 // serial 139 its third, OWMapSpace.CarryOf: where a point on a child Map lies on its parent and on each Map above it
-// (x_parent_frame on the child, rules 13 and 14). Beside the profile, OWMapSpace.PinsKnownTo: which of a map's Pins one
+// (x_parent_frame on the child, rules 13 and 14); and its fourth, OWMapSpace.DownOf, the same walk reversed: a point on a
+// Map in the pixels of a Map below it (rule 15). Beside the profile, OWMapSpace.PinsKnownTo: which of a map's Pins one
 // reader knows, a rule of the packages (the TypeScript SDK 4.200.0's pinsKnownTo, the Python package's pins_known_to)
 // held by their shared cases, Tests/Editor/Fixtures/pins-known-to/pins-known-to.cases.json (OWPinsKnownToTests).
 //
 // Written from the profile and its conformance fixture, profiles/map-space.fixture.json, which is this file's own test
-// (OWMapSpaceTests its cases, OWMapLayoutTests its layout_cases, OWMapCarryTests its frame_cases); the TypeScript SDK's
-// mapSpace, layoutOf and carryOf and the Python package's map_space, layout_of and carry_of answer the same cases.
+// (OWMapSpaceTests its cases, OWMapLayoutTests its layout_cases, OWMapCarryTests its frame_cases and down_cases); the
+// TypeScript SDK's mapSpace, layoutOf, carryOf and downOf answer the same cases.
 
 using System;
 using System.Collections.Generic;
@@ -322,7 +323,7 @@ namespace OnlyWorlds.Sdk
             Y = y;
         }
 
-        /// <summary>The Map's id.</summary>
+        /// <summary>The Map's id; in <see cref="OWMapSpace.DownOf"/>'s first point the <c>from</c> given, null too.</summary>
         public string Map { get; }
 
         /// <summary>Pixels from the Map's left edge.</summary>
@@ -332,7 +333,7 @@ namespace OnlyWorlds.Sdk
         public double Y { get; }
 
         /// <summary>The profile's <c>{map, x, y}</c>.</summary>
-        public JObject ToJson() => new JObject { ["map"] = Map, ["x"] = X, ["y"] = Y };
+        public JObject ToJson() => new JObject { ["map"] = OWMapSpace.Str(Map), ["x"] = X, ["y"] = Y };
 
         /// <summary>The same Map and the same two 64-bit floats (0 and -0 are one number, as the profile compares them).</summary>
         public bool Equals(OWMapCarryPoint other) => Map == other.Map && X == other.X && Y == other.Y;
@@ -379,10 +380,14 @@ namespace OnlyWorlds.Sdk
         /// <summary>A <see cref="OWMapCarryLint"/> word when this Map's own key is one, else null. A Map further up the chain is read for its own lint by its own reading.</summary>
         public string Lint { get; }
 
-        /// <summary>The point on this Map as given, then the point on each Map it is carried to, in order up the chain. Empty only for a row that is no Map.</summary>
+        /// <summary>The point as given, then the point on each Map it is carried to, in order: up the chain (<see cref="OWMapSpace.CarryOf"/>) or down it (<see cref="OWMapSpace.DownOf"/>). Empty only for a row that is no Map.</summary>
         public IReadOnlyList<OWMapCarryPoint> Points { get; }
 
-        /// <summary>A <see cref="OWMapCarryStop"/> word: why the last point is carried no further. Null only for a row that is no Map.</summary>
+        /// <summary>
+        /// A <see cref="OWMapCarryStop"/> word. From <see cref="OWMapSpace.CarryOf"/>: why the last point is carried no
+        /// further, null only for a row that is no Map. From <see cref="OWMapSpace.DownOf"/>: null when there is a way
+        /// down, else why there is none.
+        /// </summary>
         public string Stop { get; }
 
         /// <summary>The profile's answer, <c>{parent_frame, lint, points, stop}</c>, every key present, in that order; <c>parent_frame</c>'s numbers as served.</summary>
@@ -754,47 +759,68 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="ArgumentException"><paramref name="x"/> or <paramref name="y"/> is NaN or infinite.</exception>
         public static OWMapCarry CarryOf(JObject map, double x, double y, IEnumerable<JToken> maps)
         {
-            if (map == null) throw new ArgumentNullException(nameof(map), "OWMapSpace.CarryOf: map is one Map element");
-            if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
-                throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
-                    "OWMapSpace.CarryOf: the point is two finite numbers; got [{0:R}, {1:R}]", x, y));
-            if (maps == null) throw new ArgumentNullException(nameof(maps), "OWMapSpace.CarryOf: maps is a list of Map elements");
+            CheckCarry("OWMapSpace.CarryOf", map, x, y, maps);
             var id = MapId(map);
             if (id == null) return OWMapCarry.NoMap;
 
-            var served = new Dictionary<string, JObject>(StringComparer.Ordinal);
-            foreach (var t in maps)
-                if (t is JObject row && MapId(row) is string mid) served[mid] = row;
-
-            var ownFrame = FrameOf(map, out var ownLint, out var ownTokens);
+            var walk = new CarryWalk(map, id, maps);
             var points = new List<OWMapCarryPoint> { new OWMapCarryPoint(id, x, y) };
-            var reached = new HashSet<string>(StringComparer.Ordinal) { id };
-            var at = map;
-            var frame = ownFrame;
-            string stop;
-            for (;;)
+            foreach (var l in walk.Levels)
             {
-                var parentId = Id(at["parent_map"]);
-                if (parentId == null) { stop = OWMapCarryStop.Top; break; }
-                if (!served.TryGetValue(parentId, out var parent)) { stop = OWMapCarryStop.Dangling; break; }
-                if (reached.Contains(parentId)) { stop = OWMapCarryStop.Cycle; break; }
-                if (frame == null) { stop = OWMapCarryStop.NoFrame; break; }
-                if (!CarrySize(at["width"], out var width) || !CarrySize(at["height"], out var height))
-                {
-                    stop = OWMapCarryStop.NoCarry;
-                    break;
-                }
-
                 // Rule 14's order: the difference, then the product, then the quotient, then the sum.
-                x = frame[0] + ((x * (frame[2] - frame[0])) / width);
-                y = frame[1] + ((y * (frame[3] - frame[1])) / height);
-                points.Add(new OWMapCarryPoint(parentId, x, y));
-                reached.Add(parentId);
-                at = parent;
-                frame = FrameOf(parent, out _, out _);
+                x = l.Frame[0] + ((x * (l.Frame[2] - l.Frame[0])) / l.Width);
+                y = l.Frame[1] + ((y * (l.Frame[3] - l.Frame[1])) / l.Height);
+                points.Add(new OWMapCarryPoint(l.Parent, x, y));
             }
 
-            return new OWMapCarry(ownTokens, ownFrame, ownLint, points, stop);
+            return new OWMapCarry(walk.OwnTokens, walk.OwnFrame, walk.OwnLint, points, walk.Stop);
+        }
+
+        /// <summary>
+        /// The reading down (the map-space profile's rule 15): a point on a Map, said in the pixels of a Map below it, the
+        /// other way from <see cref="CarryOf"/>. For a tap on a region that lands in a town, or a road drawn on the wide
+        /// Map that a closer one shows. <paramref name="map"/> is the Map the point lands on, <paramref name="from"/> the
+        /// id of the Map it is given on, (<paramref name="x"/>, <paramref name="y"/>) the point on that Map, and
+        /// <paramref name="maps"/> the Maps the reader is served, each row read as <see cref="CarryOf"/> reads one.
+        /// </summary>
+        /// <remarks>
+        /// The answer's <see cref="OWMapCarry.ParentFrame"/> and <see cref="OWMapCarry.Lint"/> are
+        /// <paramref name="map"/>'s own. <see cref="OWMapCarry.Points"/> is the point on <paramref name="from"/> as given,
+        /// then the point on each Map down the chain, the last on <paramref name="map"/>; <see cref="OWMapCarry.Stop"/> is
+        /// null when there is a way down. The way is <see cref="CarryOf"/>'s walk up from <paramref name="map"/>, followed
+        /// until it reaches <paramref name="from"/> and then reversed, one level at a time, as
+        /// <c>((X - x0) * width) / (x1 - x0)</c> and <c>((Y - y0) * height) / (y1 - y0)</c> in 64-bit floats, in that order.
+        /// When the walk ends without reaching <paramref name="from"/> there is no way down: the stop is the
+        /// <see cref="OWMapCarryStop"/> word it ended on and the point on <paramref name="from"/> stands alone, never
+        /// brought part of the way. When <paramref name="from"/> is <paramref name="map"/> the point stands alone too, with
+        /// no stop. A null or empty <paramref name="from"/> is no Map's id and is never reached. A
+        /// <paramref name="map"/> that is no Map answers no points and no stop. A point outside the parent frame is brought
+        /// down as written, never clipped; <c>z</c> is not brought down; a point carried up and brought down again is not on
+        /// every point the same to the last bit. Pure. Parity with the TypeScript SDK's <c>downOf</c>.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="map"/> or <paramref name="maps"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="x"/> or <paramref name="y"/> is NaN or infinite.</exception>
+        public static OWMapCarry DownOf(JObject map, string from, double x, double y, IEnumerable<JToken> maps)
+        {
+            CheckCarry("OWMapSpace.DownOf", map, x, y, maps);
+            var id = MapId(map);
+            if (id == null) return OWMapCarry.NoMap;
+
+            var walk = new CarryWalk(map, id, maps);
+            var points = new List<OWMapCarryPoint> { new OWMapCarryPoint(from, x, y) };
+            // The level that carries a point onto `from`; none when `from` is the Map itself, which no walk returns to.
+            var top = walk.Levels.FindIndex(l => l.Parent == from);
+            if (top < 0 && from != id) return new OWMapCarry(walk.OwnTokens, walk.OwnFrame, walk.OwnLint, points, walk.Stop);
+            for (var i = top; i >= 0; i--)
+            {
+                // Rule 15's order: the difference, then the product, then the quotient.
+                var l = walk.Levels[i];
+                x = ((x - l.Frame[0]) * l.Width) / (l.Frame[2] - l.Frame[0]);
+                y = ((y - l.Frame[1]) * l.Height) / (l.Frame[3] - l.Frame[1]);
+                points.Add(new OWMapCarryPoint(l.Id, x, y));
+            }
+
+            return new OWMapCarry(walk.OwnTokens, walk.OwnFrame, walk.OwnLint, points, null);
         }
 
         /// <summary>
@@ -940,6 +966,79 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         private static bool CarrySize(JToken token, out double size) =>
             FiniteNumber(token, out size) && Math.Floor(size) == size && size > 0;
+
+        /// <summary>What <see cref="CarryOf"/> and <see cref="DownOf"/> both refuse, <paramref name="who"/> the one called.</summary>
+        private static void CheckCarry(string who, JObject map, double x, double y, IEnumerable<JToken> maps)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map), who + ": map is one Map element");
+            if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
+                throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
+                    "{0}: the point is two finite numbers; got [{1:R}, {2:R}]", who, x, y));
+            if (maps == null) throw new ArgumentNullException(nameof(maps), who + ": maps is a list of Map elements");
+        }
+
+        /// <summary>One step of the walk: a Map, its own parent frame and written size, and the parent they carry a point onto.</summary>
+        private readonly struct CarryLevel
+        {
+            internal CarryLevel(string id, double[] frame, double width, double height, string parent)
+            {
+                Id = id;
+                Frame = frame;
+                Width = width;
+                Height = height;
+                Parent = parent;
+            }
+
+            internal readonly string Id;
+            internal readonly double[] Frame;
+            internal readonly double Width;
+            internal readonly double Height;
+            internal readonly string Parent;
+        }
+
+        /// <summary>
+        /// Rule 14's walk up <c>parent_map</c> from one Map: the levels a point can be carried through and why it ends. It
+        /// depends on no point, so <see cref="CarryOf"/> goes up it and <see cref="DownOf"/> comes down it.
+        /// </summary>
+        private sealed class CarryWalk
+        {
+            internal readonly List<CarryLevel> Levels = new List<CarryLevel>();
+            internal readonly double[] OwnFrame;
+            internal readonly string OwnLint;
+            internal readonly JArray OwnTokens;
+            internal readonly string Stop;
+
+            internal CarryWalk(JObject map, string id, IEnumerable<JToken> maps)
+            {
+                var served = new Dictionary<string, JObject>(StringComparer.Ordinal);
+                foreach (var t in maps)
+                    if (t is JObject row && MapId(row) is string mid) served[mid] = row;
+
+                OwnFrame = FrameOf(map, out OwnLint, out OwnTokens);
+                var reached = new HashSet<string>(StringComparer.Ordinal) { id };
+                var at = map;
+                var frame = OwnFrame;
+                for (;;)
+                {
+                    var parentId = Id(at["parent_map"]);
+                    if (parentId == null) { Stop = OWMapCarryStop.Top; break; }
+                    if (!served.TryGetValue(parentId, out var parent)) { Stop = OWMapCarryStop.Dangling; break; }
+                    if (reached.Contains(parentId)) { Stop = OWMapCarryStop.Cycle; break; }
+                    if (frame == null) { Stop = OWMapCarryStop.NoFrame; break; }
+                    if (!CarrySize(at["width"], out var width) || !CarrySize(at["height"], out var height))
+                    {
+                        Stop = OWMapCarryStop.NoCarry;
+                        break;
+                    }
+
+                    Levels.Add(new CarryLevel(id, frame, width, height, parentId));
+                    reached.Add(parentId);
+                    at = parent;
+                    id = parentId;
+                    frame = FrameOf(parent, out _, out _);
+                }
+            }
+        }
 
         // -- Reading -----------------------------------------------------------------------
 

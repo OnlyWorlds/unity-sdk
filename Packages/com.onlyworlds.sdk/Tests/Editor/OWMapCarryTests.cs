@@ -16,7 +16,9 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// case's id (or each row <c>map_index</c> lists, whatever its type), <c>maps</c> every row of the case, of which the
     /// reader keeps the Maps itself, and <c>point</c> the case's. A number in the answer compares as a 64-bit float,
     /// exactly and with no tolerance (<c>100.0</c> and <c>100</c> are one number); every other part as written, key
-    /// order included. The TypeScript SDK's <c>test/carry-of.test.mjs</c> (4.183.0) replays the same cases.
+    /// order included. The TypeScript SDK's <c>test/carry-of.test.mjs</c> (4.183.0) replays the same cases. Its
+    /// <c>down_cases</c> (rule 15) are replayed the same way through <see cref="OWMapSpace.DownOf"/>, from the case's
+    /// <c>from</c>.
     /// </summary>
     public class OWMapCarryTests
     {
@@ -215,6 +217,63 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                     Assert.IsFalse(m.Properties().Any(p => p.Name == "parent_frame" || p.Name == "x_parent_frame"),
                         (string)c["name"] + ": a map-space entry carries a frame key");
             }
+        }
+
+        // -- The reading down (rule 15) --------------------------------------------------------
+
+        private static List<JObject> DownCases() => Fixture["down_cases"].Cast<JObject>().ToList();
+
+        /// <summary>One case per down case, numbered in the fixture's order; the case is found by its name.</summary>
+        public static IEnumerable<TestCaseData> DownSource()
+        {
+            var fixture = Fixture;
+            if (fixture == null || !(fixture["down_cases"] is JArray))
+            {
+                yield return new TestCaseData(string.Empty).SetName("MapDown_FixtureNotFound");
+                yield break;
+            }
+
+            var i = 0;
+            foreach (var c in DownCases())
+                yield return new TestCaseData((string)c["name"]).SetName($"MapDown_{++i:D2}");
+        }
+
+        [Test]
+        public void TheFixture_HoldsTheDownCases_EachNamedOnce_AndEachIsReplayed()
+        {
+            Assert.IsNotNull(Fixture, "the vendored map-space fixture was not found");
+            var names = DownCases().Select(c => (string)c["name"]).ToList();
+            Assert.Greater(names.Count, 0, "the fixture holds no down case");
+            Assert.AreEqual(names.Count, names.Distinct().Count(), "a case is found by its name, so each name is once");
+            CollectionAssert.AreEqual(names, DownSource().Select(t => (string)t.Arguments[0]).ToList(), "every down case, once, in order");
+        }
+
+        [TestCaseSource(nameof(DownSource))]
+        public void EveryDownCase_IsAnsweredAsTheProfileSays(string name)
+        {
+            Assert.IsNotNull(Fixture, "the vendored map-space fixture was not found");
+            var c = DownCases().Single(x => (string)x["name"] == name);
+            var point = (JArray)c["point"];
+            var before = c.ToString(Formatting.None);
+            foreach (var row in RowsRead(c))
+            {
+                var got = OWMapSpace.DownOf(row, (string)c["from"], (double)point[0], (double)point[1], (JArray)c["elements"]);
+                Same(got.ToJson(), (JObject)c["want"], name);
+                Assert.AreEqual(c["want"]["stop"].Type == JTokenType.Null ? null : (string)c["want"]["stop"], got.Stop, name);
+            }
+
+            Assert.AreEqual(before, c.ToString(Formatting.None), name + ": the case moved");
+        }
+
+        [Test]
+        public void DownOf_RefusesWhatCarryOfRefuses_AndNamesItself()
+        {
+            var m = Row(@"{""type"":""map"",""id"":""a"",""width"":10,""height"":10}");
+            var maps = new JArray(m);
+            foreach (var (x, y) in new[] { (double.NaN, 2d), (1d, double.PositiveInfinity) })
+                StringAssert.StartsWith("OWMapSpace.DownOf:", Assert.Throws<ArgumentException>(() => OWMapSpace.DownOf(m, "a", x, y, maps)).Message);
+            Assert.Throws<ArgumentNullException>(() => OWMapSpace.DownOf(null, "a", 1, 2, maps));
+            Assert.Throws<ArgumentNullException>(() => OWMapSpace.DownOf(m, "a", 1, 2, null));
         }
 
         // -- Beyond the fixture: the refusals (the TypeScript SDK's TypeError, test/carry-of.test.mjs) and npm's choices
