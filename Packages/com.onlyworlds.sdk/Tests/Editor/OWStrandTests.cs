@@ -11,7 +11,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
     /// The strand profile's conformance fixture (schema-dist <c>profiles/strand.fixture.json</c>, vendored byte for byte
-    /// in <c>Tests/Editor/Fixtures/strand/</c> from dist.175), replayed case by case through <see cref="OWStrand.Of"/>
+    /// in <c>Tests/Editor/Fixtures/strand/</c> from dist.176), replayed case by case through <see cref="OWStrand.Of"/>
     /// over the fixture's named worlds and their readers. keel's reader, the TypeScript SDK and the Python package answer
     /// the same cases. When the dist moves the fixture, re-vendor it and update the hash below.
     /// </summary>
@@ -22,8 +22,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </remarks>
     public class OWStrandTests
     {
-        /// <summary>The fixture's sha256 as serial 175 publishes it (a strand of three beside the strand of five).</summary>
-        private const string DistSha256 = "53f3cecf478bf326915a9fe313aac76769b7d506b6e93d846c20f3f3210ccea3";
+        /// <summary>The fixture's sha256 as dist.176's MANIFEST.json records it, serial 175's bytes (a strand of three beside the strand of five).</summary>
+        private const string DistSha256 = "2b44f0702e5f11103a719b66947a1279201c8d8f25b32263557c1f2d8bbd22e7";
 
         private const string Story = "019a7f00-0000-7000-8000-000000000301";
 
@@ -73,7 +73,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not serial 175's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.176's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]

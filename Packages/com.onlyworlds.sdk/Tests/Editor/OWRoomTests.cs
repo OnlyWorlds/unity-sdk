@@ -20,8 +20,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWRoomTests
     {
-        /// <summary>The fixture's sha256 as dist.173's MANIFEST.json records it (serial 135 added <c>talk_cases</c>, serial 151 <c>hang_cases</c>, read by no reader here yet).</summary>
-        private const string DistSha256 = "deca24150bb0ff661b6f9f8838153b5479cbeb2f33bf18e5b0f40b25fc86cafc";
+        /// <summary>The fixture's sha256 as dist.176's MANIFEST.json records it (serial 135 added <c>talk_cases</c>, serial 151 <c>hang_cases</c>, read by no reader here yet).</summary>
+        private const string DistSha256 = "4b458c40f007be425ca35c7264ac83fd16b42f8da1d8ade4b87433944d47611a";
 
         private const string World = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f";
 
@@ -146,6 +146,18 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             if (supertype != null) el["supertype"] = JToken.FromObject(supertype);
             if (mark != null) el[OWRoom.MarkField] = JToken.FromObject(mark);
             return el;
+        }
+
+        /// <summary>A mark that is no text is not the word letter, so its message is a line like any other.</summary>
+        [TestCase("7")]
+        [TestCase("false")]
+        [TestCase("[\"letter\"]")]
+        [TestCase("{\"letter\": 1}")]
+        public void AMarkThatIsNoText_MakesNoLetter(string mark)
+        {
+            var line = OWJson.ParseObject("{\"type\": \"narrative\", \"supertype\": \"Message\", \"x_room_of\": " + mark
+                + ", \"objects\": [\"0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e10\"]}");
+            Assert.AreEqual(1, OWRoom.TalksOf(line).Count, mark);
         }
 
         /// <summary>One code point as a string, so an invisible one is named in the source.</summary>

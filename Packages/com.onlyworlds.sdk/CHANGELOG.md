@@ -20,6 +20,9 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 - **`OWStrand.IsEmpty` is true when no slot is filled**, and no longer when there is no story: a world begun with a
   Character has no story and is not empty. For a strand of the older form the answer is the same as before.
+- The schema pin is serial 176. The shared strand fixture holds 87 cases where it held 42 (serial 175). The room fixture
+  holds two more cases on what a line hangs on, which has no reader here yet: a message whose `x_room_of` is no text, a
+  list with the word `letter` in it included, is a line like any other, as `OWRoom.TalksOf` already read it (serial 176).
 
 ## [0.71.0] - 2026-12-26
 
