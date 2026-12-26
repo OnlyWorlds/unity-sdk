@@ -6,6 +6,21 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`OWStrand.Of` reads a strand of three** ([the strand profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/strand.md), serial 175): a story or an Event, a Character and a Location, each
+  what a person chose. The World's `x_strand` is one when it has the member `character`, null included. Its slots ask for
+  no link, so a chosen Character stands there whoever the story's `protagonist` is, and a world may begin with any one of
+  them. `OWStrand.Ties` says how they belong together, an `OWStrandTie` (`From`, `Field`, `To`) for each link from one to
+  another, and `OWStrand.MembersOfThree` names the mark's members. A front door's strand (`OWReadingAids.Strand`) carries
+  its ties as served.
+- A mark without `character` is read exactly as before, and its `Ties` is null: check for null before you read it.
+
+### Changed
+
+- **`OWStrand.IsEmpty` is true when no slot is filled**, and no longer when there is no story: a world begun with a
+  Character has no story and is not empty. For a strand of the older form the answer is the same as before.
+
 ## [0.71.0] - 2026-12-26
 
 A minor release because it adds public API (below): when it is in a world, and what a world's file held that its folder

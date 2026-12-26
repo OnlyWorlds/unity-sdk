@@ -185,7 +185,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The world's strand as the key reads it, fourth at the door (the strand profile's rule 2, serial 100): the server serves
         /// it as <c>reading_aids.strand</c>, six null slots (an empty <see cref="OWStrand"/>, <see cref="OWStrand.IsEmpty"/>)
-        /// when the world has none or its story is out of the key's view. Null when the packet carries no <c>strand</c>
+        /// when the world has none or this key sees nothing of it. Null when the packet carries no <c>strand</c>
         /// (a server from before serial 100) and from <see cref="OWCharter.CharterOf"/>, which reads the three aids alone;
         /// <see cref="OWStrand.Of"/> reads the strand from a world snapshot.
         /// </summary>

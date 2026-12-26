@@ -11,7 +11,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
     /// The strand profile's conformance fixture (schema-dist <c>profiles/strand.fixture.json</c>, vendored byte for byte
-    /// in <c>Tests/Editor/Fixtures/strand/</c> from dist.99), replayed case by case through <see cref="OWStrand.Of"/>
+    /// in <c>Tests/Editor/Fixtures/strand/</c> from dist.175), replayed case by case through <see cref="OWStrand.Of"/>
     /// over the fixture's named worlds and their readers. keel's reader, the TypeScript SDK and the Python package answer
     /// the same cases. When the dist moves the fixture, re-vendor it and update the hash below.
     /// </summary>
@@ -22,8 +22,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </remarks>
     public class OWStrandTests
     {
-        /// <summary>The fixture's sha256 as serial 134 publishes it (each filled slot carries <c>type</c>; no member is trimmed).</summary>
-        private const string DistSha256 = "7bc2d2dae11c0722b1db987c070b249ddcbc55b81683c4bfa26900c7ffe0fc53";
+        /// <summary>The fixture's sha256 as serial 175 publishes it (a strand of three beside the strand of five).</summary>
+        private const string DistSha256 = "53f3cecf478bf326915a9fe313aac76769b7d506b6e93d846c20f3f3210ccea3";
 
         private const string Story = "019a7f00-0000-7000-8000-000000000301";
 
@@ -73,19 +73,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not serial 134's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not serial 175's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
-        public void TheFixture_HoldsDist99sCases_AndItsMarkIsTheReaders()
+        public void TheFixture_HoldsSerial175sCases_AndItsMarksAreTheReaders()
         {
             Assert.IsNotNull(Fixture, "the vendored strand fixture was not found");
             var cases = Fixture["cases"].Cast<JObject>().ToList();
-            Assert.AreEqual(42, cases.Count, "serial 134's fixture holds 42 cases");
+            Assert.AreEqual(87, cases.Count, "serial 175's fixture holds 87 cases");
             CollectionAssert.AreEqual(new[] { "strand" }, cases.Select(c => (string)c["kind"]).Distinct().ToArray());
             Assert.AreEqual("strand", (string)Fixture["profile"]);
             Assert.AreEqual((string)Fixture["mark"]["field"], OWStrand.MarkField);
             CollectionAssert.AreEqual(Fixture["mark"]["members"].Select(m => (string)m).ToList(), OWStrand.Members.ToList());
+            CollectionAssert.AreEqual(Fixture["mark_of_three"]["members"].Select(m => (string)m).ToList(), OWStrand.MembersOfThree.ToList());
         }
 
         [TestCaseSource(nameof(Cases))]
@@ -277,7 +278,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 checkedWorlds++;
             }
 
-            Assert.AreEqual(39, checkedWorlds); // serial 134 adds thirteen harbour worlds whose members are white space, padded or no mark
+            Assert.AreEqual(82, checkedWorlds);
         }
 
         /// <summary>The world's own hidden list hides as each element's own mark does, and the reading changes no body it is given.</summary>
@@ -296,6 +297,24 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsTrue(JToken.DeepEquals(byMark, byList), byList.ToString(Formatting.None));
             Assert.IsTrue(JToken.DeepEquals(before, new JArray(bare)), "a body was changed");
             Assert.AreEqual(worldBefore, fixtureWorld.ToString(Formatting.None), "the World body was changed");
+        }
+
+        /// <summary>
+        /// A world begun with a Character has no story and is no empty strand. Kills: <see cref="OWStrand.IsEmpty"/> asking
+        /// for the story alone, as it did while every strand hung off one.
+        /// </summary>
+        [Test]
+        public void AWorldBegunWithACharacter_IsNotEmpty()
+        {
+            var world = World("harbour");
+            world[OWStrand.MarkField] = new JObject { ["character"] = "019a7f00-0000-7000-8000-000000000331", ["location"] = JValue.CreateNull() };
+            var got = OWStrand.Of(world, ElementsOf(world), OWLensReader.Owner());
+            Assert.IsNull(got.Narrative);
+            Assert.IsFalse(got.IsEmpty);
+            Assert.AreEqual("Ilse the Keeper", got.Character?.Name);
+            Assert.AreEqual("The Docks", got.Now?.Name);
+            CollectionAssert.IsEmpty(got.Ties);
+            Assert.IsNull(OWStrand.Of(World("harbour"), ElementsOf(World("harbour")), OWLensReader.Owner()).Ties, "a strand of five has none");
         }
 
         /// <summary>A null reader is refused before anything is read.</summary>

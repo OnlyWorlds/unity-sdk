@@ -138,6 +138,26 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void Me_AStrandOfThree_IsReadWithItsTies()
+        {
+            // Serial 175: a strand of three is served with `ties`, read as served; an entry without its three strings is no tie.
+            const string three = @"{""narrative"":null,""event"":null,""location"":{""id"":""loc-1"",""type"":""location"",""name"":""L""},
+                ""character"":{""id"":""c-1"",""type"":""character"",""name"":""C""},""now"":null,""same"":null,
+                ""ties"":[{""from"":""c-1"",""field"":""birthplace"",""to"":""loc-1""},{""from"":""c-1"",""field"":7,""to"":""loc-1""},""x""]}";
+            var strand = OWReadingAids.Of(JObject.Parse(Me(three))).Strand;
+            Assert.IsFalse(strand.IsEmpty, "a strand with no story is no empty strand");
+            Assert.AreEqual(1, strand.Ties.Count);
+            Assert.AreEqual("c-1", strand.Ties[0].From);
+            Assert.AreEqual("birthplace", strand.Ties[0].Field);
+            Assert.AreEqual("loc-1", strand.Ties[0].To);
+            Assert.AreEqual(@"[{""from"":""c-1"",""field"":""birthplace"",""to"":""loc-1""}]",
+                strand.ToJson()["ties"].ToString(Newtonsoft.Json.Formatting.None));
+
+            Assert.IsNull(OWReadingAids.Of(JObject.Parse(Me(NoStrand))).Strand.Ties, "none served, none read");
+            Assert.IsNull(OWReadingAids.Of(JObject.Parse(Me(NoStrand))).Strand.ToJson()["ties"], "and none written");
+        }
+
+        [Test]
         public async Task AnAgentsJoinAnswer_CarriesTheStrand_AsItsMeDoes()
         {
             // keel's test: the hero hidden from the new seat, so the hero's two slots and `same` are null.
