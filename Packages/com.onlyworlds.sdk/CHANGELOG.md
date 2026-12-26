@@ -31,6 +31,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   - **If you keep links inside a world on purpose**, those elements are no longer read: put the files themselves in the
     folder. The path you give may still be a link, or lie under one. A world in OneDrive reads as before: its files
     carry the Windows attribute links carry, and are no links.
+- **The world download from onlyworlds.com (`OWEnvelopeReader`) is read as what it is.** A group under `elements` whose
+  key is not one of the 22 types is left out whole and named once in `Skipped`. Before this, its elements came in with
+  the unknown word as their type, or as the type a body declared. A file with no `elements` object is refused with
+  `OWFolderFormatException`, where it read as an empty world; an empty world's file has `"elements": {}` and reads.
+  `OWFolderExport.ExportFileAsync` refuses both files and writes nothing.
 
 ### Changed
 

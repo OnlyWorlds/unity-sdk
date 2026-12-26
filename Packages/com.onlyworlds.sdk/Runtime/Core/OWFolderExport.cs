@@ -403,7 +403,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="FileNotFoundException">There is no file at <paramref name="path"/>.</exception>
         /// <exception cref="OWFolderFormatException">
         /// The file is not an export (<see cref="OWEnvelopeReader.Parse"/>), or it holds what a folder cannot keep whole:
-        /// an element the reader skipped (no id), a type that is not one of the standard's, or one id under two types,
+        /// an element the reader skipped (no id), a group that is not one of the standard's types, or one id under two types,
         /// or two elements of one type whose file names are one once case is folded (as <see cref="ExportAsync"/>).
         /// </exception>
         /// <exception cref="IOException">As <see cref="ExportAsync"/>: an occupied folder, or one too deep on Windows.</exception>
@@ -436,19 +436,13 @@ namespace OnlyWorlds.Sdk
             {
                 var first = read.Skipped[0];
                 throw new OWFolderFormatException(
-                    $"{read.Skipped.Count} element(s) in the file cannot be written to a folder, the first {first.Path} ({first.Reason}).");
+                    $"{read.Skipped.Count} part(s) of the file cannot be written to a folder, the first {first.Path} ({first.Reason}).");
             }
 
             var types = OWElementTypes.Slugs;
             var byType = new Dictionary<string, List<JObject>>();
             foreach (var element in read.Elements)
             {
-                if (Array.IndexOf(types, element.Type) < 0)
-                {
-                    throw new OWFolderFormatException(
-                        $"{element.Path} is a '{element.Type}', which is not one of the standard's element types: a folder has no place for it.");
-                }
-
                 if (!byType.TryGetValue(element.Type, out var list)) byType[element.Type] = list = new List<JObject>();
                 list.Add(element.Body);
             }

@@ -35,7 +35,9 @@ namespace OnlyWorlds.Sdk
     /// <para>
     /// The result is a folder read's, so a caller opens a file as it opens a folder. The same rules
     /// hold: an element without an id is skipped and reported, the body's own <c>type</c> beats the
-    /// key it sits under, unknown keys are ignored, and the bodies are kept verbatim.
+    /// key it sits under, unknown keys are ignored, and the bodies are kept verbatim. A group under <c>elements</c> whose
+    /// key is not one of the 22 type slugs as written is left out whole and reported once, by its key: none of its bodies
+    /// is read, whatever type one declares.
     /// </para>
     /// </remarks>
     public static class OWEnvelopeReader
@@ -55,8 +57,8 @@ namespace OnlyWorlds.Sdk
         /// <param name="json">The file's text.</param>
         /// <param name="source">Where it came from, for each element's and skip's <c>Path</c> (optional).</param>
         /// <exception cref="OWFolderFormatException">
-        /// Not JSON, not an object, <c>format</c> other than <see cref="Format"/>, or no world with an id:
-        /// the failures that make the whole file unreadable. Everything else degrades to a skipped entry. A number the
+        /// Not JSON, not an object, <c>format</c> other than <see cref="Format"/>, no world with an id, or no
+        /// <c>elements</c> object (an empty world's is <c>{}</c>): the failures that make the whole file unreadable. Everything else degrades to a skipped entry. A number the
         /// reader cannot hold, anywhere in the file, refuses it by that name (<see cref="OWNumberOutOfRangeException"/>,
         /// the inner exception): the file is one JSON text, read whole.
         /// </exception>
@@ -107,11 +109,26 @@ namespace OnlyWorlds.Sdk
                 ExportedAt = envelope["exported_at"]?.ToString(),
             };
 
-            if (!(envelope["elements"] is JObject groups)) return result;
+            // An empty world's file says {}. Without the object this is another format, never a world with no elements.
+            if (!(envelope["elements"] is JObject groups))
+            {
+                throw new OWFolderFormatException(
+                    $"{where} has no elements object, which every world export has (an empty world's is {{}}): it is not read as one.");
+            }
 
             foreach (var group in groups.Properties())
             {
                 var slug = group.Name;
+                if (Array.IndexOf(OWElementTypes.Slugs, slug) < 0)
+                {
+                    result.Skipped.Add(new OWSkippedFile
+                    {
+                        Path = $"{where}#elements/{slug}",
+                        Reason = $"'{slug}' is not one of the 22 types as the standard spells them, so none of the group is read",
+                    });
+                    continue;
+                }
+
                 if (!(group.Value is JArray list))
                 {
                     result.Skipped.Add(new OWSkippedFile { Path = $"{where}#elements/{slug}", Reason = "not a list" });

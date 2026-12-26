@@ -165,6 +165,34 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(new[] { "not a list", "not an object" }, read.Skipped.Select(s => s.Reason).ToArray());
         }
 
+        [TestCase("widget")]
+        [TestCase("Character")]
+        [TestCase("characters")]
+        [TestCase("")]
+        public void AGroupThatIsNoType_IsLeftOutWholeAndNamed_AndTheRestIsRead(string group)
+        {
+            // Two bodies, one declaring a type of the 22: neither is read, as that type or as the group's word.
+            var read = OWEnvelopeReader.Parse(Envelope("{\"" + group + "\":[{\"id\":\"a\",\"name\":\"A\"},"
+                + "{\"id\":\"b\",\"type\":\"character\"}],\"event\":[{\"id\":\"e1\"}]}"), "x.json");
+
+            CollectionAssert.AreEqual(new[] { "e1" }, read.Elements.Select(e => e.Id));
+            Assert.AreEqual(1, read.Skipped.Count, "one line for the group, not one for each body");
+            Assert.AreEqual("x.json#elements/" + group, read.Skipped[0].Path);
+            StringAssert.StartsWith($"'{group}' is not one of the 22 types", read.Skipped[0].Reason);
+        }
+
+        [TestCase("", TestName = "NoElements_IsRefused")]
+        [TestCase(",\"elements\":[]", TestName = "ElementsAList_IsRefused")]
+        [TestCase(",\"elements\":null", TestName = "ElementsNull_IsRefused")]
+        [TestCase(",\"elements\":5", TestName = "ElementsANumber_IsRefused")]
+        public void ElementsThatIsNoObject_IsRefused(string elements)
+        {
+            var json = "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\"}" + elements + "}";
+
+            var ex = Assert.Throws<OWFolderFormatException>(() => OWEnvelopeReader.Parse(json, "f.json"));
+            StringAssert.StartsWith("f.json has no elements object", ex.Message);
+        }
+
         [Test]
         public void AnEmptyWorld_HasNoElementsAndNoSkips()
         {

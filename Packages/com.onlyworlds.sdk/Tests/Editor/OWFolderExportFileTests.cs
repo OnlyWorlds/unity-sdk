@@ -209,6 +209,26 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
+        public void AGroupThatIsNoType_IsRefused_WhateverItsBodiesDeclare()
+        {
+            var path = ExportFile(@"{""widget"":[{""id"":""c1"",""type"":""character"",""name"":""A""}],""event"":[{""id"":""e1"",""name"":""E""}]}");
+
+            var ex = Assert.ThrowsAsync<OWFolderFormatException>(() => OWFolderExport.ExportFileAsync(path, _folder, NoMedia));
+            StringAssert.Contains("#elements/widget", ex.Message);
+            AssertNothingWritten();
+        }
+
+        [TestCase("null")]
+        [TestCase(@"[{""id"":""c1"",""type"":""character"",""name"":""A""}]")]
+        public void ElementsThatIsNoObject_IsRefused(string elements)
+        {
+            var path = ExportFile(elements);
+
+            Assert.ThrowsAsync<OWFolderFormatException>(() => OWFolderExport.ExportFileAsync(path, _folder, NoMedia));
+            AssertNothingWritten();
+        }
+
+        [Test]
         public void OneIdUnderTwoTypes_IsRefused()
         {
             var path = ExportFile(@"{""character"":[{""id"":""x1"",""name"":""A""}],""creature"":[{""id"":""x1"",""name"":""B""}]}");
