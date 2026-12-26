@@ -150,6 +150,16 @@ namespace OnlyWorlds.Sdk
         /// <summary>The id the file carried, when it was dropped because another file serves that id; null otherwise.
         /// A caller that maps ids to files reads it: deleting the served file would serve this one.</summary>
         public string Id;
+
+        /// <summary>
+        /// The key of a whole group a world download held and the reader left out, as the file spells it, because it is not
+        /// one of the 22 types; null for everything else. Only <see cref="OWEnvelopeReader"/> and
+        /// <see cref="OWFolderExport.ExportFileAsync"/> give one.
+        /// </summary>
+        public string Group;
+
+        /// <summary>With <see cref="Group"/>, how many bodies that group held (0 when it was no list); otherwise 0.</summary>
+        public int GroupCount;
     }
 
     /// <summary>

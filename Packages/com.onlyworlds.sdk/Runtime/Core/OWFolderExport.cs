@@ -33,6 +33,14 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         public List<string> MediaProblems = new List<string>();
 
+        /// <summary>
+        /// What <see cref="OWFolderExport.ExportFileAsync"/> left out of the folder: each group of the file whose key is not
+        /// one of the 22 types, by its key and its number of bodies (<see cref="OWSkippedFile.Group"/>,
+        /// <see cref="OWSkippedFile.GroupCount"/>). Empty when the folder holds all the file did, and from
+        /// <see cref="OWFolderExport.ExportAsync"/> always.
+        /// </summary>
+        public List<OWSkippedFile> Skipped = new List<OWSkippedFile>();
+
         /// <summary>Every element written.</summary>
         public int Total
         {
@@ -403,7 +411,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="FileNotFoundException">There is no file at <paramref name="path"/>.</exception>
         /// <exception cref="OWFolderFormatException">
         /// The file is not an export (<see cref="OWEnvelopeReader.Parse"/>), or it holds what a folder cannot keep whole:
-        /// an element the reader skipped (no id), a group that is not one of the standard's types, or one id under two types,
+        /// an element the reader skipped (no id), or one id under two types,
         /// or two elements of one type whose file names are one once case is folded (as <see cref="ExportAsync"/>).
         /// </exception>
         /// <exception cref="IOException">As <see cref="ExportAsync"/>: an occupied folder, or one too deep on Windows.</exception>
@@ -411,7 +419,13 @@ namespace OnlyWorlds.Sdk
         /// <para>
         /// The bodies are written as the file holds them and <c>world.json</c> as <see cref="WorldForDisk"/> makes it, so
         /// every key the file's world carries rides along (§4.1: never dropped). An element the reader would skip is a
-        /// refusal here, not a skip: a folder is born whole or not at all.
+        /// refusal here, not a skip.
+        /// </para>
+        /// <para>
+        /// A group of the file whose key is not one of the 22 types has no place in a folder: it is left out whole, the
+        /// rest is written, and the report names it with its number of bodies
+        /// (<see cref="OWFolderExportReport.Skipped"/>). Show that to whoever asked for the folder: the file holds more
+        /// than the folder does.
         /// </para>
         /// <para>
         /// The file's maker is the folder's maker: the <c>producer</c> line its world carries (the server's) is written verbatim,
@@ -432,11 +446,13 @@ namespace OnlyWorlds.Sdk
             var read = OWEnvelopeReader.Read(path);
             progress?.Report(new OWFolderExportProgress { Stage = "world", Done = 1, Total = 1 });
 
-            if (read.Skipped.Count > 0)
+            // A group that is no type is left out and named in the report; anything else the reader skipped refuses the file.
+            var faulty = read.Skipped.Where(s => s.Group == null).ToList();
+            if (faulty.Count > 0)
             {
-                var first = read.Skipped[0];
+                var first = faulty[0];
                 throw new OWFolderFormatException(
-                    $"{read.Skipped.Count} part(s) of the file cannot be written to a folder, the first {first.Path} ({first.Reason}).");
+                    $"{faulty.Count} element(s) in the file cannot be written to a folder, the first {first.Path} ({first.Reason}).");
             }
 
             var types = OWElementTypes.Slugs;
@@ -449,7 +465,9 @@ namespace OnlyWorlds.Sdk
 
             progress?.Report(new OWFolderExportProgress { Stage = "elements", Done = types.Length, Total = types.Length });
 
-            return await WriteAsync(read.World, byType, root, parent, options, progress, ct).ConfigureAwait(OWAwait.OnCaller);
+            var report = await WriteAsync(read.World, byType, root, parent, options, progress, ct).ConfigureAwait(OWAwait.OnCaller);
+            report.Skipped.AddRange(read.Skipped);
+            return report;
         }
 
         /// <summary>The member roles whose slice is the role's, with no Character (<c>co_builder</c> as the server serves it).</summary>

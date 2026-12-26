@@ -36,8 +36,8 @@ namespace OnlyWorlds.Sdk
     /// The result is a folder read's, so a caller opens a file as it opens a folder. The same rules
     /// hold: an element without an id is skipped and reported, the body's own <c>type</c> beats the
     /// key it sits under, unknown keys are ignored, and the bodies are kept verbatim. A group under <c>elements</c> whose
-    /// key is not one of the 22 type slugs as written is left out whole and reported once, by its key: none of its bodies
-    /// is read, whatever type one declares.
+    /// key is not one of the 22 type slugs as written is left out whole and reported once, by its key and its number of bodies
+    /// (<see cref="OWSkippedFile.Group"/>): none of its bodies is read, whatever type one declares.
     /// </para>
     /// </remarks>
     public static class OWEnvelopeReader
@@ -125,6 +125,8 @@ namespace OnlyWorlds.Sdk
                     {
                         Path = $"{where}#elements/{slug}",
                         Reason = $"'{slug}' is not one of the 22 types as the standard spells them, so none of the group is read",
+                        Group = slug,
+                        GroupCount = (group.Value as JArray)?.Count ?? 0,
                     });
                     continue;
                 }

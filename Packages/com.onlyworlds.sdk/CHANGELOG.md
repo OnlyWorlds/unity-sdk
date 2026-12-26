@@ -31,14 +31,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   - **If you keep links inside a world on purpose**, those elements are no longer read: put the files themselves in the
     folder. The path you give may still be a link, or lie under one. A world in OneDrive reads as before: its files
     carry the Windows attribute links carry, and are no links.
-- **The world download from onlyworlds.com (`OWEnvelopeReader`) is read as what it is.** A group under `elements` whose
-  key is not one of the 22 types is left out whole and named once in `Skipped`. Before this, its elements came in with
-  the unknown word as their type, or as the type a body declared. A file with no `elements` object is refused with
-  `OWFolderFormatException`, where it read as an empty world; an empty world's file has `"elements": {}` and reads.
-  `OWFolderExport.ExportFileAsync` refuses both files and writes nothing.
 
 ### Changed
 
+- **The world download from onlyworlds.com (`OWEnvelopeReader`) is read as what it is.** A group under `elements` whose
+  key is not one of the 22 types is left out whole and named once in `Skipped`, with its key in the new
+  `OWSkippedFile.Group` and its number of bodies in `GroupCount`. Before this, its elements came in with the unknown
+  word as their type, or as the type a body declared.
+  - **`OWFolderExport.ExportFileAsync` now writes the rest of such a file**, where it refused one with a body of no known
+    type and wrote a body that declared one. What it left out is in the new `OWFolderExportReport.Skipped`: if you
+    show a person that their download was saved, show them that list too.
+  - A file with no `elements` object is refused with `OWFolderFormatException` and nothing is written, where it read
+    as an empty world. An empty world's file has `"elements": {}` and reads as before.
 - A message marked `letter`, one member's message to another sent outside any room, is in no talk: `OWRoom.TalksOf`
   answers an empty list for it, where it named the Objects and Constructs the message links. A game that shows the
   talk on an element by this call no longer shows those messages there. The word counts only as written: `Letter`, or

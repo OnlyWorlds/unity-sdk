@@ -199,22 +199,29 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void ATypeThatIsNotTheStandards_IsRefused()
+        public async Task AGroupThatIsNoType_IsLeftOutAndNamed_AndTheRestIsWritten()
         {
-            var path = ExportFile(@"{""spaceship"":[{""id"":""s1"",""name"":""Hyperion""}]}");
+            // One body declares nothing, one a type of the 22: neither is written, as that type or as any other.
+            var path = ExportFile(@"{""spaceship"":[{""id"":""s1"",""name"":""Hyperion""},{""id"":""c1"",""type"":""character"",""name"":""A""}],""event"":[{""id"":""e1"",""name"":""""}]}");
 
-            var ex = Assert.ThrowsAsync<OWFolderFormatException>(() => OWFolderExport.ExportFileAsync(path, _folder, NoMedia));
-            StringAssert.Contains("'spaceship'", ex.Message);
-            AssertNothingWritten();
+            var report = await OWFolderExport.ExportFileAsync(path, _folder, NoMedia);
+
+            CollectionAssert.AreEqual(new[] { "spaceship" }, report.Skipped.Select(s => s.Group));
+            Assert.AreEqual(2, report.Skipped[0].GroupCount);
+            Assert.AreEqual(1, report.Total);
+            var files = Directory.GetFiles(_folder, "*", SearchOption.AllDirectories)
+                .Select(f => f.Substring(_folder.Length + 1).Replace('\\', '/')).OrderBy(f => f, System.StringComparer.Ordinal);
+            CollectionAssert.AreEqual(new[] { "elements/event/e1.json", "world.json" }, files);
         }
 
         [Test]
-        public void AGroupThatIsNoType_IsRefused_WhateverItsBodiesDeclare()
+        public void AFaultyBodyBesideSuchAGroup_StillRefusesTheFile()
         {
-            var path = ExportFile(@"{""widget"":[{""id"":""c1"",""type"":""character"",""name"":""A""}],""event"":[{""id"":""e1"",""name"":""E""}]}");
+            var path = ExportFile(@"{""spaceship"":[{""id"":""s1""}],""character"":[{""name"":""Nobody""}]}");
 
             var ex = Assert.ThrowsAsync<OWFolderFormatException>(() => OWFolderExport.ExportFileAsync(path, _folder, NoMedia));
-            StringAssert.Contains("#elements/widget", ex.Message);
+            StringAssert.StartsWith("1 element(s)", ex.Message);
+            StringAssert.Contains("#elements/character/0", ex.Message);
             AssertNothingWritten();
         }
 

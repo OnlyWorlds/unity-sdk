@@ -179,6 +179,17 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(1, read.Skipped.Count, "one line for the group, not one for each body");
             Assert.AreEqual("x.json#elements/" + group, read.Skipped[0].Path);
             StringAssert.StartsWith($"'{group}' is not one of the 22 types", read.Skipped[0].Reason);
+            Assert.AreEqual(group, read.Skipped[0].Group);
+            Assert.AreEqual(2, read.Skipped[0].GroupCount);
+        }
+
+        [Test]
+        public void OnlyAGroupThatIsNoType_GivesAGroup()
+        {
+            var read = OWEnvelopeReader.Parse(Envelope("{\"character\":[{\"name\":\"Nobody\"}],\"event\":7,\"widget\":{\"id\":\"a\"}}"));
+
+            Assert.AreEqual(new[] { null, null, "widget" }, read.Skipped.Select(s => s.Group).ToArray());
+            Assert.AreEqual(new[] { 0, 0, 0 }, read.Skipped.Select(s => s.GroupCount).ToArray(), "a group that is no list holds no bodies");
         }
 
         [TestCase("", TestName = "NoElements_IsRefused")]
