@@ -487,14 +487,67 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void AFileWithTheAttributeAndNoLink_IsNoLink()
         {
             if (!Windows) Assert.Ignore("Only Windows gives the attribute to what is no link.");
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps");
-            var alias = Directory.Exists(folder)
-                ? Directory.GetFiles(folder, "*.exe").FirstOrDefault(f => (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0)
-                : null;
+            var alias = AppAlias();
             if (alias == null) Assert.Ignore("Skipped: this machine has no app alias to look at.");
 
             Assert.IsFalse(OWDiskLink.Is(alias), alias);
         }
+
+        /// <summary>An app alias of this machine (Windows' attribute with no link's tag), or null.</summary>
+        private static string AppAlias()
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps");
+            return Directory.Exists(folder)
+                ? Directory.GetFiles(folder, "*.exe").FirstOrDefault(f => (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0)
+                : null;
+        }
+
+#if UNITY_EDITOR_WIN
+        /// <summary>A folder reached by a path past 260 characters, everything in it made and removed by a short one.</summary>
+        private string FarWayTo(string folder)
+        {
+            var way = Path.Combine(_base, new string('n', 240 - _base.Length - 1));
+            LinkFolder(way, folder);
+            return way;
+        }
+
+        [Test]
+        public void AFileWithTheAttributeAndNoLink_IsNoLink_PastThePathLimitToo()
+        {
+            // OneDrive keeps deep folders. An app alias stands in for one of its files: the attribute, and no link's tag.
+            var alias = AppAlias();
+            if (alias == null) Assert.Ignore("Skipped: this machine has no app alias to look at.");
+            var apps = "apps-" + new string('a', 40);
+            LinkFolder(Path.Combine(_base, "t", apps), Path.GetDirectoryName(alias));
+
+            var far = Path.Combine(FarWayTo(Path.Combine(_base, "t")), apps, Path.GetFileName(alias));
+            Assert.Greater(far.Length, 260);
+            Assert.AreNotEqual((FileAttributes)0, File.GetAttributes(far) & FileAttributes.ReparsePoint, "the attribute is seen there");
+            Assert.IsFalse(OWDiskLink.Is(far), far);
+            Assert.IsFalse(OWDiskLink.In(Path.GetDirectoryName(far)).Contains(Path.GetFileName(far)));
+            Assert.IsTrue(OWDiskLink.Is(Path.GetDirectoryName(far)), "and a link there is still one");
+        }
+
+        [TestCase(@"C:\w\a.json", @"\\?\C:\w\a.json")]
+        [TestCase("C:/w/a.json", @"\\?\C:\w\a.json")]
+        [TestCase(@"\\server\share\w\a.json", @"\\?\UNC\server\share\w\a.json")]
+        [TestCase(@"\\?\C:\w\a.json", @"\\?\C:\w\a.json")]
+        [TestCase(@"\\?\UNC\server\share\a.json", @"\\?\UNC\server\share\a.json")]
+        public void ThePathWindowsIsAsked_HasNoLimit(string path, string asked) => Assert.AreEqual(asked, OWDiskLink.Unlimited(path));
+
+        [Test]
+        public void ATagIsRead_PastThePathLimitToo()
+        {
+            var folder = new string('f', 60);
+            Put(Path.Combine(_base, "t"), folder + "/a.json", "a", "A");
+            var far = Path.Combine(FarWayTo(Path.Combine(_base, "t")), folder, "a.json");
+
+            Assert.Greater(far.Length, 260);
+            Assert.IsTrue(OWDiskLink.TryReadTag(far, out var tag), far);
+            Assert.AreEqual(0u, tag);
+            Assert.IsFalse(OWDiskLink.TryReadTag(far + "x", out _), "nothing there gives no tag");
+        }
+#endif
 
         [Test]
         public void WhatIsThereAndWhatIsNot()

@@ -83,14 +83,26 @@ namespace OnlyWorlds.Sdk
 
 #if UNITY_EDITOR_WIN || (!UNITY_EDITOR && (UNITY_STANDALONE_WIN || UNITY_WSA))
         // Compiled for the Windows editor and Windows players only: no other build holds the import.
-        private static bool TryReadTag(string path, out uint tag)
+        internal static bool TryReadTag(string path, out uint tag)
         {
             // A listing of the one name: it answers from the folder's entry, so nothing behind the name is opened.
-            var handle = FindFirstFileW(path, out var found);
+            var handle = FindFirstFileW(Unlimited(path), out var found);
             tag = found.Reserved0;
             if (handle == new IntPtr(-1)) return false;
             FindClose(handle);
             return true;
+        }
+
+        /// <summary>
+        /// The full path in the form Windows takes at any length (<c>\\?\C:\...</c>, <c>\\?\UNC\server\share\...</c>). As it
+        /// stands, a path of 260 characters or more is refused, while a listing and <see cref="File.GetAttributes"/>
+        /// reach one: a file OneDrive keeps in a deep folder would have no tag to read, and be taken for a link.
+        /// </summary>
+        internal static string Unlimited(string path)
+        {
+            var full = Path.GetFullPath(path);
+            if (full.StartsWith(@"\\?\", StringComparison.Ordinal) || full.StartsWith(@"\\.\", StringComparison.Ordinal)) return full;
+            return full.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + full.Substring(2) : @"\\?\" + full;
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
