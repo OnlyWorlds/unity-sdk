@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-26
+
+A minor release because it adds public API (below): when it is in a world, and what a world's file held that its folder
+does not. Upgrade if your game or tool opens world folders other people made: a link inside such a folder no longer
+brings files from outside the world into it, or into the `.owworld` you pack from it. Nothing you call is renamed.
+
 ### Added
 
 - **`OWCalendarLens.WorldNow(world)` and `OWFolderReadResult.Now`: when it is in a world**, or nothing where the world
