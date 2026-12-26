@@ -115,9 +115,15 @@ namespace OnlyWorlds.Sdk
         /// message names the type, the id and why; nothing is written. (An empty id is the no-id refusal above.) Or
         /// both names this element may take are held by another element's file once case is folded (below): the
         /// reason is <see cref="OWWorldArchiveReason.Collision"/>, the message names the type and both ids, and nothing
-        /// is written.
+        /// is written. Or <c>elements/</c>, this element's type folder or the file it would be written to is a link (a
+        /// symbolic link, or on Windows a junction or mount point), which leads out of the folder: the reason is
+        /// <see cref="OWWorldArchiveReason.Link"/>, the message names the link, and nothing is written.
         /// </exception>
         /// <remarks>
+        /// <para>
+        /// A file or folder that is a link is not the world's, as the reader has it: one that holds this id is neither
+        /// written nor removed. The path in <paramref name="folder"/> may itself be a link.
+        /// </para>
         /// <para>
         /// A body read from a file that is not UTF-8 and not edited is not written: the file stays as it is,
         /// byte for byte, and its path is returned.
@@ -198,7 +204,8 @@ namespace OnlyWorlds.Sdk
         /// would take one file name once case is folded (<see cref="OWWorldArchiveReason.Collision"/>, see
         /// <see cref="WriteElement"/>), or one id is given under two or more types (folder spec §4: no file for it under
         /// any type, the id named, <c>Element id dup1 was given under both character and location; nothing was
-        /// written.</c>). Every body is checked before the first is written, so a refused batch writes nothing.
+        /// written.</c>), or one would be written through a link (<see cref="OWWorldArchiveReason.Link"/>, see
+        /// <see cref="WriteElement"/>). Every body is checked before the first is written, so a refused batch writes nothing.
         /// </exception>
         /// <remarks>
         /// <para>
@@ -471,10 +478,16 @@ namespace OnlyWorlds.Sdk
         /// (<see cref="OWWorldArchiveReason.NameCase"/>): nothing is removed.
         /// </exception>
         /// <remarks>
+        /// <para>
         /// Every type directory is searched, because an element's type may have changed since it
         /// was written, and a delete that only looks where it expects the file leaves an orphan
         /// behind -- which the reader then serves as a live element. Only what the reader serves from is
         /// searched: a type folder named as written, and a file whose extension is <c>.json</c> in lower case.
+        /// </para>
+        /// <para>
+        /// Nothing is removed through a link (a symbolic link, or on Windows a junction or mount point): <c>elements/</c>
+        /// or a type folder that is one is not searched, and a file that is one stays, as does what it leads to.
+        /// </para>
         /// </remarks>
         public static bool DeleteElement(string folder, string id)
         {
@@ -483,14 +496,16 @@ namespace OnlyWorlds.Sdk
             RefuseFixedNameInAnotherCase(folder);
 
             var elementsRoot = Path.Combine(folder, "elements");
-            if (!Directory.Exists(elementsRoot)) return false;
+            if (!Directory.Exists(elementsRoot) || OWDiskLink.Is(elementsRoot)) return false;
 
+            var links = OWDiskLink.In(elementsRoot);
             var removed = false;
             foreach (var typeDir in Directory.GetDirectories(elementsRoot))
             {
                 // Only a type folder as written, where the reader serves from (ruled 2026-11-23): a file in elements/Character/,
                 // elements/widget/ or a tool's .atlas/ is not the element's, so it is not removed.
-                if (Array.IndexOf(OWElementTypes.Slugs, Path.GetFileName(typeDir)) < 0) continue;
+                var type = Path.GetFileName(typeDir);
+                if (Array.IndexOf(OWElementTypes.Slugs, type) < 0 || links.Contains(type)) continue;
                 foreach (var file in FilesHoldingId(typeDir, id))
                 {
                     File.Delete(file);
@@ -516,7 +531,8 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="OWFolderFormatException">
         /// The world's id is no non-empty string; or the folder holds <c>world.json</c>, <c>elements/</c> or
         /// <c>spatial/</c> in another case and not as written (<see cref="OWWorldArchiveReason.NameCase"/>): a
-        /// <c>World.JSON</c> keeps its bytes.
+        /// <c>World.JSON</c> keeps its bytes. Or the <c>world.json</c> there is a link
+        /// (<see cref="OWWorldArchiveReason.Link"/>): what it leads to keeps its bytes.
         /// </exception>
         /// <remarks>
         /// On disk the world's now-line is <c>time_current</c>, the canonical schema's spelling --
@@ -540,8 +556,9 @@ namespace OnlyWorlds.Sdk
             }
 
             RefuseFixedNameInAnotherCase(folder);
-            Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, "world.json");
+            if (OWDiskLink.Is(path)) throw ThroughLink(path, "world.json");
+            Directory.CreateDirectory(folder);
             WriteJsonFile(path, world);
             return path;
         }
@@ -705,25 +722,45 @@ namespace OnlyWorlds.Sdk
         /// The element would go to <c>elements/&lt;type&gt;/</c> and <c>elements/</c> holds that type folder in another
         /// case and not as written (<c>elements/Character/</c>): on a disk that folds case the file would land there,
         /// where no reader reads it (a type folder is read as written, folder spec §4.8, ruled 2026-11-23). The reason
-        /// is <see cref="OWWorldArchiveReason.NameCase"/>, the message names the folder; nothing is written.
+        /// is <see cref="OWWorldArchiveReason.NameCase"/>, the message names the folder; nothing is written. Or
+        /// <c>elements/</c> or that type folder is a link: the reason is <see cref="OWWorldArchiveReason.Link"/>.
         /// </exception>
         private static string DirectoryFor(string folder, string id, string type)
         {
             var directory = Path.Combine(folder, "elements", type);
             // §4 (v0.3.8, one id, one file): an element older Atlas kept under spatial/<type>/ is written there, in
             // its own file, so the folder never holds one id in both layouts. A new element goes to elements/.
+            // A linked folder holds nothing of this world's, so it is not looked in.
+            var link = LinkOnTheWay(folder, "elements", type);
             var legacy = Path.Combine(folder, "spatial", type);
             if (Array.IndexOf(OWFolderReader.LegacySpatialTypes, type) >= 0
                 && HoldsFolderAsWritten(Path.Combine(folder, "spatial"), type)
+                && LinkOnTheWay(folder, "spatial", type) == null
                 && FilesHoldingId(legacy, id).Count > 0
-                && (!Directory.Exists(directory) || FilesHoldingId(directory, id).Count == 0))
+                && (link != null || !Directory.Exists(directory) || FilesHoldingId(directory, id).Count == 0))
             {
                 return legacy;
             }
 
+            if (link != null) throw ThroughLink(link, $"element '{id}'");
             RefuseTypeFolderInAnotherCase(Path.Combine(folder, "elements"), id, type);
             return directory;
         }
+
+        /// <summary>The first link on the way to a type folder, the layout's folder or the type folder itself; null for none.</summary>
+        private static string LinkOnTheWay(string folder, string layout, string type)
+        {
+            var root = Path.Combine(folder, layout);
+            if (OWDiskLink.Is(root)) return root;
+            var directory = Path.Combine(root, type);
+            return OWDiskLink.Is(directory) ? directory : null;
+        }
+
+        /// <summary>The refusal to write <paramref name="what"/> where a link stands (<see cref="OWDiskLink"/>).</summary>
+        private static OWFolderFormatException ThroughLink(string link, string what)
+            => new OWFolderFormatException(OWWorldArchiveReason.Link,
+                $"'{link}' is a link, which a world folder's reader does not follow, so {what} is not written through it. "
+                + "Put the file or folder itself there; nothing was written.");
 
         /// <summary>Whether <paramref name="parent"/> lists a folder named exactly <paramref name="name"/>.</summary>
         private static bool HoldsFolderAsWritten(string parent, string name)
@@ -764,21 +801,26 @@ namespace OnlyWorlds.Sdk
         /// The full-id form is a file the writer could not read as well (or the only form, for a name with no slug):
         /// there is no name left that writes over nothing, so nothing is written. The message names the file. Or the
         /// full-id form is another element's file once folded (<see cref="OWWorldArchiveReason.Collision"/>): the message
-        /// names the type and both ids.
+        /// names the type and both ids. Or a name it would take is a link (<see cref="OWWorldArchiveReason.Link"/>).
         /// </exception>
         private static string ResolveFilename(string directory, string type, string id, string name)
             => Resolve(HeldIn(directory), directory, type, id, name);
 
-        /// <summary>A file in a type directory, by its folded name: its path and the id the reader serves it as (null for none).</summary>
+        /// <summary>
+        /// A name in a type directory, by its folded form: its path, the id the reader serves it as (null for none) and
+        /// whether it is a link.
+        /// </summary>
         private readonly struct Holder
         {
             public readonly string Path;
             public readonly string Id;
+            public readonly bool Link;
 
-            public Holder(string path, string id)
+            public Holder(string path, string id, bool link = false)
             {
                 Path = path;
                 Id = id;
+                Link = link;
             }
         }
 
@@ -790,6 +832,10 @@ namespace OnlyWorlds.Sdk
         {
             var held = new Dictionary<string, Holder>(StringComparer.Ordinal);
             if (!Directory.Exists(directory)) return held;
+
+            // First, so that where a disk tells two spellings apart the link is the one met. One to a folder counts too.
+            var links = OWDiskLink.In(directory);
+            foreach (var name in links) held[OWWorldArchive.Fold(name)] = new Holder(System.IO.Path.Combine(directory, name), null, true);
             foreach (var file in Directory.GetFiles(directory, "*.json"))
             {
                 var key = OWWorldArchive.Fold(System.IO.Path.GetFileName(file));
@@ -804,6 +850,7 @@ namespace OnlyWorlds.Sdk
         {
             var candidate = ElementFilename(id, name);
             if (!held.TryGetValue(OWWorldArchive.Fold(candidate), out var atShort)) return candidate;
+            if (atShort.Link) throw ThroughLink(atShort.Path, $"element '{id}'");
 
             // The path is taken. If it is taken by THIS element, that is not a collision -- it is
             // the ordinary case of rewriting a file in place.
@@ -813,6 +860,7 @@ namespace OnlyWorlds.Sdk
             // person's bytes stay, and this element takes the next name.
             var full = ElementFilenameFullId(id, name);
             if (!held.TryGetValue(OWWorldArchive.Fold(full), out var atFull)) return full;
+            if (atFull.Link) throw ThroughLink(atFull.Path, $"element '{id}'");
             if (string.Equals(atFull.Id, id, StringComparison.Ordinal)) return full;
             if (atFull.Id == null)
             {
@@ -860,11 +908,14 @@ namespace OnlyWorlds.Sdk
         private static Dictionary<string, List<string>> UndecodableFiles(string folder, string type)
         {
             var found = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            foreach (var directory in new[] { Path.Combine(folder, "elements", type), Path.Combine(folder, "spatial", type) })
+            foreach (var layout in new[] { "elements", "spatial" })
             {
-                if (!Directory.Exists(directory)) continue;
+                var directory = Path.Combine(folder, layout, type);
+                if (!Directory.Exists(directory) || LinkOnTheWay(folder, layout, type) != null) continue;
+                var links = OWDiskLink.In(directory);
                 foreach (var file in Directory.GetFiles(directory, "*.json"))
                 {
+                    if (links.Contains(Path.GetFileName(file))) continue;
                     try { StrictUtf8.GetString(File.ReadAllBytes(file)); continue; }
                     catch (DecoderFallbackException) { }
                     catch (Exception) { continue; }  // unreadable here: not this check's to judge
@@ -900,15 +951,16 @@ namespace OnlyWorlds.Sdk
             }
         }
 
-        /// <summary>Every file in this directory whose body carries the given id.</summary>
+        /// <summary>Every file in this directory whose body carries the given id; a link is none of them, and is not opened.</summary>
         private static List<string> FilesHoldingId(string directory, string id)
         {
             var found = new List<string>();
             if (!Directory.Exists(directory)) return found;
 
+            var links = OWDiskLink.In(directory);
             foreach (var file in Directory.GetFiles(directory, "*.json"))
             {
-                if (string.Equals(IdInFile(file), id, StringComparison.Ordinal)) found.Add(file);
+                if (!links.Contains(Path.GetFileName(file)) && string.Equals(IdInFile(file), id, StringComparison.Ordinal)) found.Add(file);
             }
 
             return found;

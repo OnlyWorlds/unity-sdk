@@ -161,7 +161,11 @@ namespace OnlyWorlds.Sdk
         /// <summary>Two names that are one after NFC then simple case folding.</summary>
         public const string Collision = "collision";
 
-        /// <summary>A symbolic link or another special file, by its Unix mode.</summary>
+        /// <summary>
+        /// In an archive, a symbolic link or another special file, by its Unix mode. Of a folder, a symbolic link, or on
+        /// Windows a junction or mount point, where <see cref="OWWorldArchive.Pack(string, string, bool)"/> would carry a
+        /// file or folder or <see cref="OWFolderWriter"/> would write one.
+        /// </summary>
         public const string Link = "link";
 
         /// <summary>An encrypted entry, or one compressed with a method other than stored or deflate.</summary>
@@ -359,7 +363,9 @@ namespace OnlyWorlds.Sdk
         /// <c>too_deep</c>, as the TypeScript SDK's <c>writeWorldFile</c> refuses it; or an entry name the reader would
         /// refuse (folder spec §4.7's writer rules: an unsafe path, a name some disk cannot hold, two names one after the
         /// fold, a file and a folder at one path, a top folder named <c>mimetype</c> in any case), with the reader's
-        /// cause in <see cref="OWFolderFormatException.Reason"/>: nothing is written.
+        /// cause in <see cref="OWFolderFormatException.Reason"/>; or a file or folder the archive would carry that is a
+        /// link (<see cref="OWWorldArchiveReason.Link"/>, the path named), since the archive holds the folder and not what
+        /// a link leads to; <paramref name="worldFolder"/> itself may be one: nothing is written.
         /// </exception>
         /// <exception cref="ArgumentException"><paramref name="archivePath"/> is inside the folder.</exception>
         public static List<string> Pack(string worldFolder, string archivePath, bool keepApiBlock = false)
@@ -734,17 +740,23 @@ namespace OnlyWorlds.Sdk
             foreach (var folder in ContentFolders)
             {
                 var dir = Path.Combine(root, folder);
+                RefuseLink(dir, folder);
                 if (Directory.Exists(dir)) Collect(dir, folder, plan);
             }
 
             var records = Path.Combine(root, RecordsFolder);
+            RefuseLink(records, RecordsFolder);
             if (Directory.Exists(records))
             {
+                var links = OWDiskLink.In(records);
+                RefuseLink(links, RecordsManifest, RecordsFolder);
                 var leftOut = includePrivateRecords ? null : PrivateProducers(records);
                 foreach (var file in Directory.GetFiles(records))
                 {
                     var name = Path.GetFileName(file);
-                    if (!IsOsJunk(name) && !IsUnityMeta(records, name)) plan.Add((RecordsFolder + "/" + name, file));
+                    if (IsOsJunk(name)) continue;
+                    RefuseLink(links, name, RecordsFolder); // before IsUnityMeta, which opens it
+                    if (!IsUnityMeta(records, name)) plan.Add((RecordsFolder + "/" + name, file));
                 }
 
                 foreach (var sub in Directory.GetDirectories(records))
@@ -752,6 +764,7 @@ namespace OnlyWorlds.Sdk
                     var name = Path.GetFileName(sub);
                     if (IsOsJunk(name)) continue;
                     if (leftOut != null && leftOut.Contains(Fold(name))) continue;
+                    RefuseLink(links, name, RecordsFolder);
                     CollectRecords(sub, RecordsFolder + "/" + name, plan);
                 }
             }
@@ -761,6 +774,26 @@ namespace OnlyWorlds.Sdk
             plan.Sort((a, b) => CompareByCodePoint(a.relative, b.relative));
             return plan;
         }
+
+        /// <summary>
+        /// Refuses a pack where a file or folder it carries is a link: the archive holds the folder, not what a link leads
+        /// to (<see cref="OWDiskLink"/>). Never asked of a name the pack leaves out, and never of the folder a caller gives.
+        /// </summary>
+        /// <exception cref="OWFolderFormatException">Its reason <see cref="OWWorldArchiveReason.Link"/>; nothing is written.</exception>
+        private static void RefuseLink(string path, string relative)
+        {
+            if (OWDiskLink.Is(path)) throw IsLink(relative);
+        }
+
+        /// <summary>The same of a name in a folder listed, whose <paramref name="links"/> are known.</summary>
+        private static void RefuseLink(HashSet<string> links, string name, string relativeFolder)
+        {
+            if (links.Contains(name)) throw IsLink(relativeFolder + "/" + name);
+        }
+
+        private static OWFolderFormatException IsLink(string relative)
+            => new OWFolderFormatException(OWWorldArchiveReason.Link,
+                $"'{relative}' in the folder is a link; the archive holds files only.");
 
         /// <summary>What a share's read of a planned file found (folder spec §4.8).</summary>
         internal enum ShareRead
@@ -1211,10 +1244,12 @@ namespace OnlyWorlds.Sdk
 
         private static void Collect(string dir, string relative, List<(string relative, string source)> into)
         {
+            var links = OWDiskLink.In(dir);
             foreach (var file in Directory.GetFiles(dir))
             {
                 var name = Path.GetFileName(file);
                 if (IsToolLitter(name) || IsOsJunk(name) || name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) continue;
+                RefuseLink(links, name, relative);
                 into.Add((relative + "/" + name, file));
             }
 
@@ -1222,6 +1257,7 @@ namespace OnlyWorlds.Sdk
             {
                 var name = Path.GetFileName(sub);
                 if (IsToolLitter(name) || IsOsJunk(name)) continue;
+                RefuseLink(links, name, relative);
                 Collect(sub, relative + "/" + name, into);
             }
         }
@@ -1234,10 +1270,13 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         private static void CollectRecords(string dir, string relative, List<(string relative, string source)> into)
         {
+            var links = OWDiskLink.In(dir);
             foreach (var file in Directory.GetFiles(dir))
             {
                 var name = Path.GetFileName(file);
-                if (IsOsJunk(name) || IsUnityMeta(dir, name)) continue;
+                if (IsOsJunk(name)) continue;
+                RefuseLink(links, name, relative); // before IsUnityMeta, which opens it
+                if (IsUnityMeta(dir, name)) continue;
                 into.Add((relative + "/" + name, file));
             }
 
@@ -1245,6 +1284,7 @@ namespace OnlyWorlds.Sdk
             {
                 var name = Path.GetFileName(sub);
                 if (IsOsJunk(name)) continue;
+                RefuseLink(links, name, relative);
                 CollectRecords(sub, relative + "/" + name, into);
             }
         }
@@ -1388,6 +1428,7 @@ namespace OnlyWorlds.Sdk
         private static byte[] WorldJsonBytes(string root, bool keepApiBlock)
         {
             var path = Path.Combine(root, WorldFile);
+            RefuseLink(path, WorldFile);
             if (!File.Exists(path)) throw new OWFolderFormatException($"No world.json in '{root}'.");
 
             var bytes = File.ReadAllBytes(path);
@@ -1428,12 +1469,14 @@ namespace OnlyWorlds.Sdk
         /// A default file name for a folder's archive: <c>&lt;world name slug&gt;.owworld</c>, else the id's tail.
         /// </summary>
         /// <exception cref="OWFolderFormatException">No readable <c>world.json</c>, or no id (a non-empty string) in it; or a
-        /// fixed name in another case (<see cref="OWWorldArchiveReason.NameCase"/>).</exception>
+        /// fixed name in another case (<see cref="OWWorldArchiveReason.NameCase"/>); or a <c>world.json</c> that is a link
+        /// (<see cref="OWWorldArchiveReason.Link"/>).</exception>
         public static string DefaultArchiveName(string worldFolder)
         {
             var root = FullDirectory(worldFolder);
             if (Directory.Exists(root)) OWFixedNames.RefuseFolder(root);
             var path = Path.Combine(root, WorldFile);
+            RefuseLink(path, WorldFile);
             if (!File.Exists(path)) throw new OWFolderFormatException($"No world.json in '{root}'.");
 
             JObject world;

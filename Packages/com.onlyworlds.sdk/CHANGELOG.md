@@ -19,6 +19,18 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 - **A lens in a world whose now was never set no longer cuts what is dated after 0.** `OWLens.Resolve` and the graph
   with a lens took the default 0 for a date, and an Event of the year 1205 was left out as lying in the future. A
   reading that asks for 0 still gets 0.
+- **A world folder is read, packed and written through no link**, as the TypeScript SDK 4.276.0 and the Python package
+  0.188.0 do. A link is a symbolic link, or on Windows also a junction or mount point. Before this, a link inside a
+  world folder brought files from outside it into the world and into its `.owworld`, `records/` included, and removing
+  an element could delete a file outside the folder.
+  - `OWFolderReader.Read` passes over a link that stands for `elements/`, `spatial/`, a folder in them or an element's
+    file, and names it in `Skipped`, its reason starting `a link:`. A `world.json` that is a link counts as missing.
+  - `OWWorldArchive.Pack` refuses a folder in which a file or folder it would carry is a link, with the reason `link`
+    and the path, and writes nothing. A name the pack leaves out anyway refuses nothing.
+  - `OWFolderWriter` refuses to write through a link with the same reason, and `DeleteElement` looks behind none.
+  - **If you keep links inside a world on purpose**, those elements are no longer read: put the files themselves in the
+    folder. The path you give may still be a link, or lie under one. A world in OneDrive reads as before: its files
+    carry the Windows attribute links carry, and are no links.
 
 ### Changed
 

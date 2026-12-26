@@ -188,6 +188,11 @@ namespace OnlyWorlds.Sdk
     /// and an element file's extension is <c>.json</c> in lower case (<c>X.JSON</c> is none). A file in a folder that is
     /// no type, or spelled otherwise, is skipped and reported, whatever it holds. An id is compared as written, never as
     /// a UUID: one UUID in capitals in one file and in lower case in another is two elements.</item>
+    /// <item><b>A link is not followed</b>, whatever it leads to: a symbolic link, or on Windows also a junction or mount
+    /// point (a file OneDrive keeps is none, and is read). One that stands for <c>elements/</c>, <c>spatial/</c>, a
+    /// folder in them or a <c>.json</c> file in one is reported, its <see cref="OWSkippedFile.Reason"/> starting
+    /// "a link:"; one named <c>world.json</c> is no <c>world.json</c>. The folder path given may itself be a link, or
+    /// lie under one. A link put in while the folder is being read is not guarded against.</item>
     /// <item><b>Both spellings are accepted</b>: <c>map</c>/<c>map_id</c>, <c>zone</c>/<c>zone_id</c> (Atlas writes the
     /// <c>_id</c> forms on pins and markers), <c>time_current</c>/<c>time_range_current</c>. The bodies here stay as
     /// written; <see cref="WithSchemaLinkNames"/> is the schema's view, and it is what the cache is given.</item>
@@ -212,7 +217,8 @@ namespace OnlyWorlds.Sdk
         /// </param>
         /// <exception cref="DirectoryNotFoundException">The folder does not exist.</exception>
         /// <exception cref="OWFolderFormatException">
-        /// There is no readable <c>world.json</c>, or it has no id (a non-empty string). Or the folder holds
+        /// There is no readable <c>world.json</c> (one that is a link counts as none, and the message says so), or it has
+        /// no id (a non-empty string). Or the folder holds
         /// <c>world.json</c>, <c>elements/</c> or <c>spatial/</c> in another case and not as written (<c>Elements/</c>):
         /// its <see cref="OWFolderFormatException.Reason"/> is <see cref="OWWorldArchiveReason.NameCase"/>, whether or
         /// not <paramref name="includeLegacySpatial"/> reads <c>spatial/</c>. Those are the failures that make the whole
@@ -238,35 +244,54 @@ namespace OnlyWorlds.Sdk
             // written, never by the file system's pattern or path lookup, which fold case on NTFS and APFS: a folder's
             // name is taken from its listing, and every file is listed and judged by its own name (NameFault).
             var files = new List<(string path, string type, bool legacy)>();
-            var elementsRoot = Path.Combine(folderPath, "elements");
-            if (Directory.Exists(elementsRoot))
-            {
-                foreach (var typeDir in ByName(Directory.GetDirectories(elementsRoot)))
-                {
-                    var type = Path.GetFileName(typeDir);
-                    if (IsDotPrefixed(type)) continue;
-                    foreach (var file in ByName(JsonFilesIn(typeDir))) files.Add((file, type, false));
-                }
-            }
-
-            if (includeLegacySpatial)
-            {
-                var spatialRoot = Path.Combine(folderPath, "spatial");
-                if (Directory.Exists(spatialRoot))
-                {
-                    var dirs = ByName(Directory.GetDirectories(spatialRoot))
-                        .Where(d => !IsDotPrefixed(Path.GetFileName(d))).ToList();
-                    foreach (var dir in LegacyOrder(dirs, Path.GetFileName))
-                    {
-                        foreach (var file in ByName(JsonFilesIn(dir))) files.Add((file, Path.GetFileName(dir), true));
-                    }
-                }
-            }
+            ListLayout(Path.Combine(folderPath, "elements"), false, files, result.Skipped);
+            if (includeLegacySpatial) ListLayout(Path.Combine(folderPath, "spatial"), true, files, result.Skipped);
 
             var texts = ReadAllTexts(files);
             Assemble(result, files, texts);
             return result;
         }
+
+        /// <summary>
+        /// Lists one layout's files (<c>elements/</c>, or <c>spatial/</c> when <paramref name="legacy"/>) in visit order.
+        /// A link, for the layout's folder, a folder in it or a file, goes to <paramref name="skipped"/> instead
+        /// (<see cref="OWDiskLink"/>): nothing behind it is listed.
+        /// </summary>
+        private static void ListLayout(
+            string root, bool legacy, List<(string path, string type, bool legacy)> files, List<OWSkippedFile> skipped)
+        {
+            if (OWDiskLink.Is(root))
+            {
+                skipped.Add(LinkAt(root));
+                return;
+            }
+
+            if (!Directory.Exists(root)) return;
+
+            // Some systems list a link that leads nowhere as a file: one in a type folder's place is named as any link is.
+            var types = legacy ? LegacySpatialTypes : OWElementTypes.Slugs;
+            var links = OWDiskLink.In(root);
+            var typeLinks = links.Where(name => Array.IndexOf(types, name) >= 0).Select(name => Path.Combine(root, name));
+            var dirs = ByName(Directory.GetDirectories(root).Union(typeLinks).ToArray())
+                .Where(d => !IsDotPrefixed(Path.GetFileName(d))).ToList();
+            foreach (var dir in legacy ? LegacyOrder(dirs, Path.GetFileName) : dirs)
+            {
+                if (links.Contains(Path.GetFileName(dir)))
+                {
+                    skipped.Add(LinkAt(dir));
+                    continue;
+                }
+
+                var inside = OWDiskLink.In(dir);
+                foreach (var file in ByName(JsonFilesIn(dir, inside)))
+                {
+                    if (inside.Contains(Path.GetFileName(file))) skipped.Add(LinkAt(file));
+                    else files.Add((file, Path.GetFileName(dir), legacy));
+                }
+            }
+        }
+
+        private static OWSkippedFile LinkAt(string path) => new OWSkippedFile { Path = path, Reason = OWDiskLink.Reason };
 
         /// <summary>
         /// Why a file is not read for its name, or null when its name is an element file's (the folder format's rulings
@@ -298,10 +323,11 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The files in a directory whose names end <c>.json</c> in any spelling: the ones a reader reads, and the ones it
         /// skips by name and says so. Listed whole and filtered here, never by the file system's pattern, which folds
-        /// case on one platform and not on another.
+        /// case on one platform and not on another. The directory's <paramref name="links"/> with such a name are among
+        /// them, one to a folder too, to be named and not read.
         /// </summary>
-        private static string[] JsonFilesIn(string directory)
-            => Directory.GetFiles(directory)
+        private static string[] JsonFilesIn(string directory, HashSet<string> links)
+            => Directory.GetFiles(directory).Union(links.Select(name => Path.Combine(directory, name)))
                 .Where(f => Path.GetFileName(f).EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToArray();
 
         /// <summary>
@@ -538,6 +564,12 @@ namespace OnlyWorlds.Sdk
         private static JObject ReadWorldJson(string folderPath)
         {
             var path = Path.Combine(folderPath, "world.json");
+
+            if (OWDiskLink.Is(path))
+            {
+                throw new OWFolderFormatException(
+                    $"No world.json in '{folderPath}': the one there is a link, which is not followed. Put the file itself there.");
+            }
 
             if (!File.Exists(path))
             {
