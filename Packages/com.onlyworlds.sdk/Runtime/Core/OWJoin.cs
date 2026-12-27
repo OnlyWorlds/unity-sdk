@@ -228,6 +228,13 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("visit_days")]
         public int? VisitDays;
 
+        /// <summary>
+        /// An AI's link only: the name its maker gave the AI, to send as <c>agentName</c> to <see cref="OWJoin.RedeemAsync"/>. Null when they
+        /// gave none (choose your own), on every other link, and from a server that does not send it.
+        /// </summary>
+        [JsonProperty("agent_name")]
+        public string AgentName;
+
         /// <summary>A party link: more than one player joins by it, each as a picked or a fresh Character.</summary>
         [JsonIgnore]
         public bool IsTable => MaxUses.HasValue && MaxUses.Value > 1;

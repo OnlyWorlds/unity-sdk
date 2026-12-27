@@ -243,6 +243,19 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsNull(p.Characters);
         }
 
+        // keel's join preview since 2026-12-27: an AI's link carries the name its maker gave the AI, null when they gave none, and
+        // no such key on a person's or a player's link. Kills: the key unmapped or misspelt.
+        [Test]
+        public async Task AnAIsLink_PreviewsTheNameItsMakerGaveIt()
+        {
+            var named = Preview.TrimEnd().TrimEnd('}') + @",""agent_name"":""Scribe""}";
+            Assert.AreEqual("Scribe", (await OWJoin.PreviewAsync(Code, new FakeTransport { ResponseBody = named }, Base)).AgentName);
+            var none = named.Replace(@"""agent_name"":""Scribe""", @"""agent_name"":null");
+            Assert.AreNotEqual(named, none, "the null was planted");
+            Assert.IsNull((await OWJoin.PreviewAsync(Code, new FakeTransport { ResponseBody = none }, Base)).AgentName, "none given");
+            Assert.IsNull((await OWJoin.PreviewAsync(Code, new FakeTransport { ResponseBody = Preview }, Base)).AgentName, "absent: null");
+        }
+
         // The TypeScript SDK's OwJoinPreview.visit_days and the agent join's seat.ends_at (4.230.0): an AI's link that is a
         // visit previews how many days the seat lasts, and its join answer says when the seat ends; null for a seat that
         // stays, and absent from a server that does not send them. Kills: either key unmapped or misspelt, or null read as 0.

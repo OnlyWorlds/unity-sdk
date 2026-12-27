@@ -1059,6 +1059,7 @@
   "OnlyWorlds.Sdk.OWJoinPick.Name": {},
   "OnlyWorlds.Sdk.OWJoinPick.Taken": {},
   "OnlyWorlds.Sdk.OWJoinPreview": {},
+  "OnlyWorlds.Sdk.OWJoinPreview.AgentName": {},
   "OnlyWorlds.Sdk.OWJoinPreview.CharacterName": {},
   "OnlyWorlds.Sdk.OWJoinPreview.Characters": {},
   "OnlyWorlds.Sdk.OWJoinPreview.ExpiresAt": {},
