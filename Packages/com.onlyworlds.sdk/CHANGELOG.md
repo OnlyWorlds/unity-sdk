@@ -6,6 +6,13 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-27
+
+A minor release because it adds public API (below): a world's strand may be three things a person chose, with the links that
+tie them. Nothing you call is renamed, and a strand of the older form reads as before. If you show a strand, a world may
+now begin with a Character or a Location alone: its `Narrative` is null while the other slots are filled.
+New beside it: a point on a Map, said in the pixels of a Map below it (`OWMapSpace.DownOf`).
+
 ### Added
 
 - **`OWMapSpace.DownOf(map, from, x, y, maps)`: a point on a Map, in the pixels of a Map below it** (the map-space profile's [rule
