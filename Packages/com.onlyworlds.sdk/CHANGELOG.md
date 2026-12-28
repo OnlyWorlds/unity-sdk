@@ -11,6 +11,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 - **A join preview says what an AI is called** (`OWJoinPreview.AgentName`): a link made for an AI can carry the name its maker gave it. Read it
   before you redeem and send it as the agent's name; it is null when they gave none, and on every other link.
 
+### Changed
+
+- The schema pin is serial 177. Its one new rule is for tools that show a book chapter by chapter (two Characters who turn
+  out to be one person, on the [reveal page](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)), which
+  this SDK has no reader for: nothing you call changes.
+
 ## [0.72.0] - 2026-12-27
 
 A minor release because it adds public API (below): a world's strand may be three things a person chose, with the links that

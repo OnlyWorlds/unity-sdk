@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 176;
+        public const int DistSerial = 177;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.176";
+        public const string Tag = "v0.34.1-dist.177";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -806,9 +806,15 @@ namespace OnlyWorlds.Sdk
         /// already read it, in two more <c>hang_cases</c> (32, read by no reader here); <c>profiles/location-ties.md</c> says to
         /// a writer that a second house is a <c>Holding</c>. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>176 -> 177 (2026-12-28)</b>: canonical unchanged, no schema file moved. <c>profiles/reveal.md</c> says how a book
+        /// tells that two Characters are one person (a Relation with supertype <c>Same person</c>), with 15 cases more in its
+        /// fixture, and <c>profiles/identity.md</c> names it as the one exception to its third rule. No reader here reads the
+        /// reveal page. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "fc4f782f54b04e39abd68f77ac20767741da750d846fd5d700a1c1e434f5cb4b";
+            "7c40680400754aff6bedf1b1b31a891ad47ab0f02f15c1fcc80f67034a914400";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -822,7 +828,7 @@ namespace OnlyWorlds.Sdk
             "b06e54317a91beefe30407678a87469cbd0fae7969a10432f010eb8054fd29e7";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-26";
+        public const string PinnedOn = "2026-12-28";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
