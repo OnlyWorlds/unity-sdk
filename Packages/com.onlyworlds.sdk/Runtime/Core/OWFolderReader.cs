@@ -567,7 +567,7 @@ namespace OnlyWorlds.Sdk
 
         private static string TryReadText(string path)
         {
-            try { return File.ReadAllText(path); }
+            try { return File.ReadAllText(OWDiskPath.ToOpen(path)); }
             catch (Exception) { return null; }
         }
 
@@ -589,7 +589,7 @@ namespace OnlyWorlds.Sdk
             string text;
             try
             {
-                text = File.ReadAllText(path);
+                text = File.ReadAllText(OWDiskPath.ToOpen(path));
             }
             catch (Exception e)
             {

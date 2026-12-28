@@ -525,7 +525,7 @@ namespace OnlyWorlds.Sdk
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
             var written = new List<string>(plan.Count + 1);
-            using (var stream = new FileStream(archive, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var stream = new FileStream(OWDiskPath.ToOpen(archive), FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 var zip = new ZipWriter(stream);
                 zip.Add(MarkerEntry, MediaTypeBytes, deflate: false);
@@ -534,7 +534,7 @@ namespace OnlyWorlds.Sdk
                 foreach (var (relative, source) in plan)
                 {
                     var name = top + "/" + relative;
-                    var bytes = relative == WorldFile ? worldBytes : File.ReadAllBytes(source);
+                    var bytes = relative == WorldFile ? worldBytes : File.ReadAllBytes(OWDiskPath.ToOpen(source));
                     if (!options.IncludeAuthorFields && IsUnderElementFolders(relative))
                     {
                         var bare = WithoutAuthorFields(bytes);
@@ -854,7 +854,7 @@ namespace OnlyWorlds.Sdk
 
             if (texts.Count == 0) return reads;
 
-            texts[WorldFile] = File.ReadAllText(Path.Combine(root, WorldFile));
+            texts[WorldFile] = File.ReadAllText(OWDiskPath.ToOpen(Path.Combine(root, WorldFile)));
             var read = OWFolderReader.ReadEntries(texts, includeLegacySpatial: true, source: root);
             var served = read.Elements.Concat(read.LegacyElements).ToList();
             var files = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -887,7 +887,7 @@ namespace OnlyWorlds.Sdk
         {
             try
             {
-                return StrictText(File.ReadAllBytes(source));
+                return StrictText(File.ReadAllBytes(OWDiskPath.ToOpen(source)));
             }
             catch (Exception)
             {
@@ -1310,7 +1310,7 @@ namespace OnlyWorlds.Sdk
             JArray manifest;
             try
             {
-                var text = StrictUtf8.GetString(File.ReadAllBytes(path));
+                var text = StrictUtf8.GetString(File.ReadAllBytes(OWDiskPath.ToOpen(path)));
                 manifest = OWJson.ParseToken(text.Length > 0 && text[0] == (char)0xFEFF ? text.Substring(1) : text) as JArray;
             }
             catch (Exception e)
@@ -1378,7 +1378,7 @@ namespace OnlyWorlds.Sdk
 
             var head = new byte[UnityMetaHeadBytes];
             var count = 0;
-            using (var stream = File.OpenRead(Path.Combine(dir, name)))
+            using (var stream = File.OpenRead(OWDiskPath.ToOpen(Path.Combine(dir, name))))
             {
                 int read;
                 while (count < head.Length && (read = stream.Read(head, count, head.Length - count)) > 0) count += read;
@@ -1431,11 +1431,11 @@ namespace OnlyWorlds.Sdk
             RefuseLink(path, WorldFile);
             if (!File.Exists(path)) throw new OWFolderFormatException($"No world.json in '{root}'.");
 
-            var bytes = File.ReadAllBytes(path);
+            var bytes = File.ReadAllBytes(OWDiskPath.ToOpen(path));
             JObject world;
             try
             {
-                world = OWFolderWriter.Parse(File.ReadAllText(path));
+                world = OWFolderWriter.Parse(File.ReadAllText(OWDiskPath.ToOpen(path)));
             }
             catch (OWContentAfterValueException e)
             {
@@ -1635,7 +1635,7 @@ namespace OnlyWorlds.Sdk
             if (string.IsNullOrEmpty(archivePath)) throw new ArgumentNullException(nameof(archivePath));
             if (!File.Exists(archivePath)) throw new FileNotFoundException($"No archive at '{archivePath}'.", archivePath);
 
-            var stream = File.OpenRead(archivePath);
+            var stream = File.OpenRead(OWDiskPath.ToOpen(archivePath));
             ZipArchive zip;
             try
             {
@@ -1652,7 +1652,7 @@ namespace OnlyWorlds.Sdk
             // are walked in the archive's order, so it reads on from where the last one ended, never seeking, where on
             // the zip's own stream every entry would cost two seeks and the reads after them (measured on Sikelia).
             using (zip)
-            using (var raw = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, RawBufferSize))
+            using (var raw = new FileStream(OWDiskPath.ToOpen(archivePath), FileMode.Open, FileAccess.Read, FileShare.Read, RawBufferSize))
             {
                 // What ZipArchiveEntry leaves out (a name's raw bytes and flags, the method, a Unix mode) is read from
                 // the central directory by hand, one record per entry, in the same order. The zip reads its own first.

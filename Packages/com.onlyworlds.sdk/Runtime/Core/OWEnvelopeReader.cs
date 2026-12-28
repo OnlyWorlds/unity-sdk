@@ -51,7 +51,7 @@ namespace OnlyWorlds.Sdk
             if (string.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
             if (!File.Exists(path)) throw new FileNotFoundException($"No export file at '{path}'.", path);
 
-            return Parse(File.ReadAllText(path), path);
+            return Parse(File.ReadAllText(OWDiskPath.ToOpen(path)), path);
         }
 
         /// <param name="json">The file's text.</param>

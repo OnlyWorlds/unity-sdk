@@ -701,6 +701,8 @@ namespace OnlyWorlds.Sdk
         /// to unreadable problem lines, or fails half-way with that message; checked here, it fails once,
         /// first, and says what to do. The deepest files are a Map's sidecar and an element under the
         /// full-id fallback, about 100 characters below the folder.
+        /// A world that already lies that deep is read and edited (<see cref="OWDiskPath"/>); a new one is not put there,
+        /// since many other programs can't open it.
         /// </remarks>
         private static void RefuseTooLong(
             int baseLength, string root, Dictionary<string, Dictionary<string, string>> filenames, List<JObject> withImage)

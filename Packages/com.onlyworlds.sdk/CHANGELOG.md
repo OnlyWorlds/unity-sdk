@@ -17,6 +17,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   out to be one person, on the [reveal page](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)), which
   this SDK has no reader for: nothing you call changes.
 
+### Fixed
+
+- **On Windows a world kept deep on disk opens whole.** A file whose path is 260 characters or longer was skipped as
+  "unparseable JSON", which it wasn't, and a `world.json` that deep refused the whole world; an element there could be
+  neither saved nor deleted. Such files are now read, written and packed like any other, and so are an archive and an
+  export file at that depth. A new export into a folder too deep is still refused before the first write, since many
+  other programs can't open what it would make.
+
 ## [0.72.0] - 2026-12-27
 
 A minor release because it adds public API (below): a world's strand may be three things a person chose, with the links that

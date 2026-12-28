@@ -916,7 +916,7 @@ namespace OnlyWorlds.Sdk
                 foreach (var file in Directory.GetFiles(directory, "*.json"))
                 {
                     if (links.Contains(Path.GetFileName(file))) continue;
-                    try { StrictUtf8.GetString(File.ReadAllBytes(file)); continue; }
+                    try { StrictUtf8.GetString(File.ReadAllBytes(OWDiskPath.ToOpen(file))); continue; }
                     catch (DecoderFallbackException) { }
                     catch (Exception) { continue; }  // unreadable here: not this check's to judge
 
@@ -941,7 +941,7 @@ namespace OnlyWorlds.Sdk
             foreach (var file in files)
             {
                 JObject read;
-                try { read = Parse(File.ReadAllText(file)); }
+                try { read = Parse(File.ReadAllText(OWDiskPath.ToOpen(file))); }
                 catch (Exception) { read = null; }
                 if (read != null && JToken.DeepEquals(read, body)) continue;
                 throw new OWFolderFormatException(
@@ -1001,7 +1001,7 @@ namespace OnlyWorlds.Sdk
             if (!Path.GetFileName(path).EndsWith(".json", StringComparison.Ordinal)) return null;
             try
             {
-                var id = Parse(File.ReadAllText(path))["id"]?.ToString();
+                var id = Parse(File.ReadAllText(OWDiskPath.ToOpen(path)))["id"]?.ToString();
                 return string.IsNullOrEmpty(id) ? null : id;
             }
             catch (Exception)
@@ -1056,7 +1056,7 @@ namespace OnlyWorlds.Sdk
         public static JObject ReadJsonFile(string path)
         {
             if (string.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
-            return Parse(File.ReadAllText(path));
+            return Parse(File.ReadAllText(OWDiskPath.ToOpen(path)));
         }
 
         /// <summary>
@@ -1101,7 +1101,7 @@ namespace OnlyWorlds.Sdk
         {
             // UTF8Encoding(false), never Encoding.UTF8 -- the latter writes a three-byte BOM, and
             // the format says no BOM.
-            File.WriteAllText(path, Serialize(token), new UTF8Encoding(false));
+            File.WriteAllText(OWDiskPath.ToOpen(path), Serialize(token), new UTF8Encoding(false));
         }
 
         /// <summary>
