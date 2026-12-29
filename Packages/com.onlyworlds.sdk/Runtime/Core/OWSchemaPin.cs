@@ -32,10 +32,10 @@ namespace OnlyWorlds.Sdk
         public const string CanonicalVersion = "00.34.01";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 177;
+        public const int DistSerial = 178;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.177";
+        public const string Tag = "v0.34.1-dist.178";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -812,9 +812,14 @@ namespace OnlyWorlds.Sdk
         /// fixture, and <c>profiles/identity.md</c> names it as the one exception to its third rule. No reader here reads the
         /// reveal page. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>177 -> 178 (2026-12-29)</b>: canonical unchanged, no schema file moved. <c>profiles/reveal.md</c> says how a book
+        /// gives an element a later name (a Narrative with supertype <c>Named</c>), with 16 cases more in its fixture. No reader
+        /// here reads the reveal page. The generated models changed in their serial stamp only.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "7c40680400754aff6bedf1b1b31a891ad47ab0f02f15c1fcc80f67034a914400";
+            "79ede239fc64319dd856f51270ed367f38500657f6d450b8670f6d237d3ec99a";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -828,7 +833,7 @@ namespace OnlyWorlds.Sdk
             "b06e54317a91beefe30407678a87469cbd0fae7969a10432f010eb8054fd29e7";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-28";
+        public const string PinnedOn = "2026-12-29";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
