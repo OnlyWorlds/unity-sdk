@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-29
+
+A minor release because it adds public API (below): an invite made for an AI says what the AI is called. And a world kept
+deep on a Windows disk opens whole, in the Editor and in a built game. Nothing you call is renamed.
+
 ### Added
 
 - **A join preview says what an AI is called** (`OWJoinPreview.AgentName`): a link made for an AI can carry the name its maker gave it. Read it
