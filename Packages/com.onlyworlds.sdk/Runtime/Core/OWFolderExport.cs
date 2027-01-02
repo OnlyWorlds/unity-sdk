@@ -118,7 +118,7 @@ namespace OnlyWorlds.Sdk
     {
         /// <summary>
         /// The OW Folder Format version an export declares in <c>world.json</c>: the dist's folder lint's
-        /// <c>FORMAT_VERSION</c> (schema-dist serial 168, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
+        /// <c>FORMAT_VERSION</c> (schema-dist serial 183, held to it by a test). 0.3.23 points the in-prose reference line at the address profile,
         /// 0.3.24 says a multi-link names each element once, and 0.3.25 that a file nested past 200 is not read; none
         /// changes a writer's bytes. 0.3.26 is the writers' naming rules: an id checked as <c>&lt;id&gt;.json</c> whatever
         /// its name, the tail in code points. 0.3.27 says which keys of a body are the world's own fields, a reading rule
@@ -138,9 +138,10 @@ namespace OnlyWorlds.Sdk
         /// Markdown, which a reader shows as it is or draws; the writer and the export keep a text as it is, so it changes
         /// no writer's bytes. 0.3.34 says a writer never emits a path with a segment that is exactly <c>__MACOSX</c>,
         /// <c>.DS_Store</c> or <c>Thumbs.db</c>, at any depth, <c>records/</c> and <c>media/</c> included; the writer and
-        /// the export already left them out (0.69.2), so it changes no writer's bytes.
+        /// the export already left them out (0.69.2), so it changes no writer's bytes. 0.3.35 says what a world file made for
+        /// somebody else carries, a rule of <see cref="OWWorldArchive"/>'s share; nothing in a folder changes by it.
         /// </summary>
-        public const string FormatVersion = "0.3.34";
+        public const string FormatVersion = "0.3.35";
 
         /// <summary>The name this package publishes under: the <c>tool</c> of the <c>producer</c> line it writes.</summary>
         public const string ProducerTool = "com.onlyworlds.sdk";

@@ -37,6 +37,8 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   `OWElementTypes.ServerFields` names a tenth key, `came_in`: by which way an element came into its world (through an AI's
   seat or not), which a world that shows it tells its visitors. `OWElementTypes.IsOwnField` says it is no field of the
   world.
+- **The folder format is 0.3.35**: an exported `world.json` says `"format_version": "0.3.35"`. That version writes down what a
+  share carries (above); nothing else in a folder changes, and a folder that says 0.3.34 reads as before.
 - **The list of tools `OWOpeners` reads is newer** (`OWTools.All`). Subs now opens from a world's own menu too, on that
   world's Characters, where it opened from a Character alone. Draw (draw.onlyworlds.com) and Bring your world
   (bring.onlyworlds.com) are on the list; neither opens a world by a link, so neither stands on a menu.

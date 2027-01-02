@@ -154,7 +154,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void TheKeptKeys_AreKeels_AndTheVersionIs0316()
         {
             CollectionAssert.AreEquivalent(Kept, OWFolderExport.KnownOfKeeps);
-            Assert.AreEqual("0.3.34", OWFolderExport.FormatVersion);
+            Assert.AreEqual("0.3.35", OWFolderExport.FormatVersion);
         }
 
         [Test]
