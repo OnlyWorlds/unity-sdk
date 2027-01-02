@@ -259,6 +259,58 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEqual(new[] { "spatial/zone/a.json" }, share.Unread);
         }
 
+        /// <summary>
+        /// What no world file carries unasked, a share or a copy, by every call that writes one: the folder's <c>api</c> block,
+        /// which holds a key, the records their producer marked private, and a tool's own files (a dot-folder at the top and in
+        /// each of the world's folders, and what lies beside them). Kills: any of them in any file this package writes.
+        /// </summary>
+        [Test]
+        public void NoWorldFile_CarriesTheKey_PrivateRecordsOrAToolsFolder_WhateverCallWroteIt()
+        {
+            const string secret = "SECRET";
+            var stays = new[]
+            {
+                ".atlas/quarantine/h.json", ".obsidian/workspace.json", ".env", "notes.md", "elements/.trash/h.json",
+                "elements/character/.h.json", "spatial/.old/h.json", "media/.x/a.png", "media/a.meta", "records/diary/day.json",
+                "records/diary/.head", "records/DIARY2/day.json",
+            };
+            var files = World(stays.Select(p => (p, "{\"id\": \"h\", \"note\": \"" + secret + "\"}")).Concat(new[]
+            {
+                ("elements/character/a.json", "{\"id\": \"a\", \"description\": \"" + string.Join(" ", stays) + "\"}"),
+                ("records/RECORDS.json", "[{\"producer\": \"Diary\", \"private\": true}, {\"producer\": \"diary2\", \"private\": true}, {\"producer\": \"lab\"}]"),
+                ("records/lab/.head", "1"),
+            }).ToArray());
+            files["world.json"] = Utf8.GetBytes("{\"id\": \"w1\", \"name\": \"W\", \"api\": {\"key\": \"" + secret + "\"}}");
+            Pack(files, includeHidden: true); // writes the folder
+
+            var root = Path.Combine(_temp, "w");
+            var calls = new Dictionary<string, Action<string>>
+            {
+                ["Pack(folder, file)"] = to => OWWorldArchive.Pack(root, to),
+                ["Pack(folder, file, api, private)"] = to => OWWorldArchive.Pack(root, to, false, false),
+                ["Pack(folder, file, api, private, hidden), a copy"] = to => OWWorldArchive.Pack(root, to, false, false, true),
+                ["Pack(folder, file, api, private, hidden), a share"] = to => OWWorldArchive.Pack(root, to, false, false, false),
+                ["Pack(folder, file, options), a copy"] = to => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions()),
+                ["Pack(folder, file, options), a byte copy"] = to => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludeAuthorFields = true }),
+                ["Pack(folder, file, options), a share"] = to => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludeHidden = false }),
+                ["Pack(folder, file, options), a share stored"] = to => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludeHidden = false, StoreForWebPlayers = true }),
+            };
+            foreach (var call in calls)
+            {
+                var archive = Path.Combine(_temp, "call.owworld");
+                call.Value(archive);
+                using var zip = ZipFile.OpenRead(archive);
+                CollectionAssert.AreEqual(new[]
+                    { "mimetype", "w/elements/character/a.json", "w/records/RECORDS.json", "w/records/lab/.head", "w/world.json" },
+                    zip.Entries.Select(e => e.FullName).ToList(), call.Key);
+                foreach (var entry in zip.Entries)
+                {
+                    using var text = new StreamReader(entry.Open());
+                    StringAssert.DoesNotContain(secret, text.ReadToEnd(), call.Key + ": " + entry.FullName);
+                }
+            }
+        }
+
         // A dot-folder under records/ is its producer's and travels; no other goes in. Kills: a dot-folder's hidden copy handed on.
         [Test]
         public void ADotFolder_TravelsUnderRecordsAlone()
