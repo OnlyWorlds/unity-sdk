@@ -1214,17 +1214,20 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 File.ReadAllBytes(Path.Combine(_temp, "b.owworld")));
         }
 
-        // Kills: a doubt handed on in a share, a file in a deeper folder or of another extension carried, a non-element
-        // file outside elements/ and spatial/ left out, an unreadable file carried, an unreadable file counted as hidden,
-        // or a count not the files left out.
+        // Kills: a doubt handed on in a share, a file in a deeper folder or of another extension carried, a file under
+        // media/ that nothing names carried or counted with the others, an unreadable file carried, an unreadable file
+        // counted as hidden, or a count not the files left out.
         [Test]
         public void Pack_AsAShare_LeavesMarkedDoubtedAndUnreadElementFilesOutWhole_AndCountsThemApart()
         {
             var root = HiddenWorld();
             var leftOut = new List<string>();
             var unread = new List<string>();
-            var entries = OWWorldArchive.Pack(root, Path.Combine(_temp, "s.owworld"), false, false, includeHidden: false,
-                leftOut, unread);
+            var media = new List<string>();
+            var entries = OWWorldArchive.Pack(root, Path.Combine(_temp, "s.owworld"), new OWWorldArchivePackOptions
+            {
+                IncludeHidden = false, HiddenLeftOut = leftOut, UnreadLeftOut = unread, MediaLeftOut = media,
+            });
 
             CollectionAssert.AreEqual(new[]
             {
@@ -1244,18 +1247,19 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 "elements/location/torn.json",
                 "elements/location/vault.JSON",
             }, unread);
-            foreach (var gone in leftOut.Concat(unread)) Assert.IsFalse(entries.Contains("h/" + gone), gone);
+            CollectionAssert.AreEqual(new[] { "media/m.json" }, media, "nothing in the world names it");
+            foreach (var gone in leftOut.Concat(unread).Concat(media)) Assert.IsFalse(entries.Contains("h/" + gone), gone);
             foreach (var kept in new[]
                      {
                          "elements/character/pal.json", "elements/location/open.json", "elements/location/plain.json",
-                         "elements/location/nested.json", "media/m.json", "world.json",
+                         "elements/location/nested.json", "world.json",
                      })
                 Assert.Contains("h/" + kept, entries, kept);
 
             // The rest is the copy's, entry for entry and byte for byte: a link to a hidden element keeps its id.
             var copy = OWWorldArchive.Pack(root, Path.Combine(_temp, "c.owworld"));
             CollectionAssert.AreEqual(
-                copy.Where(e => !leftOut.Contains(e.Substring(2)) && !unread.Contains(e.Substring(2))).ToList(), entries);
+                copy.Where(e => !leftOut.Concat(unread).Concat(media).Contains(e.Substring(2))).ToList(), entries);
             using (var zip = ZipFile.OpenRead(Path.Combine(_temp, "s.owworld")))
             using (var stream = zip.GetEntry("h/elements/character/pal.json").Open())
             using (var bytes = new MemoryStream())
@@ -1398,26 +1402,29 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 
         // Kills: a file under elements/ or spatial/ that no folder reader serves carried into a share (a notes.txt, a
         // hidden file moved into old/ by hand, a file loose in the layout folder, a folder not one of the types), an
-        // object with no id read by its mark (counted hidden, or carried), a file outside the two folders left out.
+        // object with no id read by its mark (counted hidden, or carried), a record left out, a file under media/ that
+        // nothing names carried.
         [Test]
         public void Pack_AsAShare_CarriesUnderElementsAndSpatialOnlyAnElementWithNoMark()
         {
             var root = ShareRulesWorld();
             var hidden = new List<string>();
             var unread = new List<string>();
+            var media = new List<string>();
             var share = Path.Combine(_temp, "s.owworld");
             var entries = OWWorldArchive.Pack(root, share, new OWWorldArchivePackOptions
             {
-                IncludeHidden = false, HiddenLeftOut = hidden, UnreadLeftOut = unread,
+                IncludeHidden = false, HiddenLeftOut = hidden, UnreadLeftOut = unread, MediaLeftOut = media,
             });
 
             CollectionAssert.AreEqual(new[] { "elements/location/veiled.json" }, hidden, "only a served element is hidden");
             CollectionAssert.AreEqual(ShareRulesUnread, unread, "every file no reader serves, named, in code point order");
             CollectionAssert.AreEqual(new[]
             {
-                "mimetype", "r/elements/character/plain.json", "r/media/notes.txt", "r/media/sub/m.json",
-                "r/records/lab/ledger.json", "r/spatial/map/m.json", "r/world.json",
+                "mimetype", "r/elements/character/plain.json", "r/records/lab/ledger.json", "r/spatial/map/m.json",
+                "r/world.json",
             }, entries);
+            CollectionAssert.AreEqual(new[] { "media/notes.txt", "media/sub/m.json" }, media);
 
             // What a receiver reads of it: the two plain elements, nothing hidden, nothing skipped.
             var read = OWWorldArchive.Read(share, includeLegacySpatial: true);
@@ -1429,7 +1436,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         // Kills: the reader's serve-the-first taken as the share's answer for an id two files hold (the hidden first file
         // left out and the visible twin carried, or a legacy spatial/ copy carried beside a hidden elements/ file).
         [Test]
-        public void Pack_AsAShare_AnIdTwoFilesHold_TravelsInNeither()
+        public void Pack_AsAShare_AnIdTwoFilesHold_OneOfThemHidden_TravelsInNeither()
         {
             var root = ShareRulesWorld();
             var hidden = new List<string>();

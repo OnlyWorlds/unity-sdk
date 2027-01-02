@@ -6,6 +6,36 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`OWWorldArchivePackOptions.MediaLeftOut`** names the files under `media/` a share left at home (below).
+
+### Changed
+
+- **A share no longer carries the pictures of what it leaves out.** A share is a world file made for somebody else:
+  `OWWorldArchive.Pack` with `IncludeHidden = false`. It left a hidden element out and still carried every file under
+  `media/`, a hidden Map's picture among them, and the older pictures of a Map whose picture was changed. Now such a file is
+  in a share only when something in the share names it: an element or `world.json` with the file's path (`media/gate.png`) in
+  one of its texts, as written or percent-encoded, or a Map by its `image_media_id`, whose picture and note go together.
+  Every other file under `media/` stays out and is named in `MediaLeftOut`. If a picture you wanted is in it, write its path
+  into the element it belongs to. A share you made with an earlier version may hold such pictures.
+- **Where two files hold one id, a share carries the one you see.** It left both out, so the element was missing without
+  being hidden. Now the one the folder reader serves is in it, and the others are in `UnreadLeftOut`. As soon as one of them
+  is hidden none is carried, as before.
+- A file that isn't JSON by JSON's own grammar (a comment in it, single quotes) is no longer carried in a share, since other
+  readers can't read it. A copy for yourself, which is what `Pack` makes unless you ask for a share, carries every file as
+  before. The rules are the standard's, [Handing a world
+  on](https://github.com/OnlyWorlds/schema-dist#handing-a-world-on), and the TypeScript SDK and the Python package make the
+  same share.
+- **The schema pin is serial 183** (`v0.34.2-dist.183`, canonical 00.34.02, a patch step). Seventeen field descriptions
+  say better what their field is for, so those summaries read differently in your editor; no type and no field moved.
+  `OWElementTypes.ServerFields` names a tenth key, `came_in`: by which way an element came into its world (through an AI's
+  seat or not), which a world that shows it tells its visitors. `OWElementTypes.IsOwnField` says it is no field of the
+  world.
+- **The list of tools `OWOpeners` reads is newer** (`OWTools.All`). Subs now opens from a world's own menu too, on that
+  world's Characters, where it opened from a Character alone. Draw (draw.onlyworlds.com) and Bring your world
+  (bring.onlyworlds.com) are on the list; neither opens a world by a link, so neither stands on a menu.
+
 ### Fixed
 
 - **A world file leaves out `came_in` with the other author fields.** `OWWorldArchive.Pack` left out who wrote an element
@@ -18,17 +48,6 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   `Skipped`, as the TypeScript SDK and the Python package skip it. If you wrote such a file yourself, put the id in quotes.
 - **Where two files of an old `spatial/` folder hold one id, the reader serves the first by path**, as it does under
   `elements/` and as the other packages do: a Marker before a Pin before a Zone. It went by an order of its own.
-
-### Changed
-
-- **The schema pin is serial 183** (`v0.34.2-dist.183`, canonical 00.34.02, a patch step). Seventeen field descriptions
-  say better what their field is for, so those summaries read differently in your editor; no type and no field moved.
-  `OWElementTypes.ServerFields` names a tenth key, `came_in`: by which way an element came into its world (through an AI's
-  seat or not), which a world that shows it tells its visitors. `OWElementTypes.IsOwnField` says it is no field of the
-  world.
-- **The list of tools `OWOpeners` reads is newer** (`OWTools.All`). Subs now opens from a world's own menu too, on that
-  world's Characters, where it opened from a Character alone. Draw (draw.onlyworlds.com) and Bring your world
-  (bring.onlyworlds.com) are on the list; neither opens a world by a link, so neither stands on a menu.
 
 ## [0.73.0] - 2026-12-29
 

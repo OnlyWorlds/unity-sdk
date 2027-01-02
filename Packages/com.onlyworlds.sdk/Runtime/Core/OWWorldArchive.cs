@@ -51,8 +51,10 @@ namespace OnlyWorlds.Sdk
         public bool IncludePrivateRecords;
 
         /// <summary>
-        /// Carry element files marked hidden (folder spec §4.8). On by default: a world file is a copy; a share passes
-        /// <c>false</c> (see <see cref="OWWorldArchive.Pack(string, string, bool, bool, bool, ICollection{string}, ICollection{string})"/>).
+        /// Carry element files marked hidden (folder spec §4.8). On by default: a world file is a copy. A share, a file made
+        /// for somebody else, passes <c>false</c>, and then carries only what the schema distribution's README says under
+        /// "Handing a world on": no hidden element, no file that is no element, one file of an id, and of <c>media/</c>
+        /// only what something in the share names (see <see cref="OWWorldArchive.Pack(string, string, bool, bool, bool, ICollection{string}, ICollection{string})"/>).
         /// </summary>
         public bool IncludeHidden = true;
 
@@ -61,10 +63,19 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// When given, receives the paths inside the world of the files under <c>elements/</c> and <c>spatial/</c> a share
-        /// left out because the folder reader would not serve them as one element, whatever the reason (folder spec
-        /// §4.8): counted apart from <see cref="HiddenLeftOut"/>. Nothing is added when <see cref="IncludeHidden"/> is on.
+        /// left out because the folder reader would not serve them as an element, whatever the reason, or because another
+        /// file holds the same id (folder spec §4.8): counted apart from <see cref="HiddenLeftOut"/>. Nothing is added when <see cref="IncludeHidden"/> is on.
         /// </summary>
         public ICollection<string> UnreadLeftOut;
+
+        /// <summary>
+        /// When given, receives the paths inside the world (forward slashes, code point order) of the files under
+        /// <c>media/</c> a share left out because nothing that travels names them: neither by a file's path, standing in a
+        /// text of <c>world.json</c> or of an element the share carries, nor as the picture of a Map it carries
+        /// (<c>image_media_id</c>). A picture you wanted in the share: write its path into the element it belongs to.
+        /// Nothing is added when <see cref="IncludeHidden"/> is on: a copy carries all of <c>media/</c>.
+        /// </summary>
+        public ICollection<string> MediaLeftOut;
 
         /// <summary>
         /// Carry the author fields of every file under <c>elements/</c> and <c>spatial/</c>: <c>created_by</c>,
@@ -416,9 +427,11 @@ namespace OnlyWorlds.Sdk
         /// no mark. A served element carrying a mark or a doubt (<see cref="OWPayload.IsHidden"/>) is left out whole and
         /// counted hidden. Every other file there is left out whole and counted apart (<paramref name="unreadLeftOut"/>):
         /// one the writer cannot read as an element, for any reason (not UTF-8, not JSON, not one JSON value, cut short,
-        /// nested too deep, a number the parser refuses, not an object, no id), one no reader serves (a
-        /// <c>notes.txt</c>, a file in a deeper folder, a folder that is not one of the types), and both files of an id
-        /// two files hold. <c>media/</c> and <c>records/</c> are not read for it. A copy carries every such file byte for
+        /// nested too deep, a number the parser refuses, not an object, no id or one that is not a text), one no reader
+        /// serves (a <c>notes.txt</c>, a file in a deeper folder, a folder that is not one of the types), and, where several
+        /// files hold one id, every one but the file a reader serves, or all of them when any is hidden. Of <c>media/</c> a
+        /// share carries only what something in it names (<see cref="OWWorldArchivePackOptions.MediaLeftOut"/>);
+        /// <c>records/</c> is not read for it. A copy carries every such file byte for
         /// byte. Nothing else is rewritten for the share: a visible element's link to a hidden one keeps its id (the
         /// author fields are left out either way, <see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/>).
         /// </param>
@@ -428,8 +441,8 @@ namespace OnlyWorlds.Sdk
         /// </param>
         /// <param name="unreadLeftOut">
         /// When given, receives the paths inside the world (forward slashes, code point order) of the files under
-        /// <c>elements/</c> and <c>spatial/</c> left out because the folder reader would not serve them as one element;
-        /// its count is the unread count, apart from the hidden one. Nothing is added when <paramref name="includeHidden"/>
+        /// <c>elements/</c> and <c>spatial/</c> left out because the folder reader would not serve them as an element, or
+        /// because another file holds the same id; its count is the unread count, apart from the hidden one. Nothing is added when <paramref name="includeHidden"/>
         /// is on.
         /// </param>
         /// <returns>The entry names written, in order.</returns>
@@ -496,7 +509,7 @@ namespace OnlyWorlds.Sdk
             var plan = PackPlan(root, options.IncludePrivateRecords);
             if (!includeHidden)
             {
-                var reads = ReadForShare(root, plan);
+                var reads = ReadForShare(root, plan, keepApiBlock);
                 plan.RemoveAll(entry =>
                 {
                     switch (reads[entry.relative])
@@ -506,6 +519,9 @@ namespace OnlyWorlds.Sdk
                             return true;
                         case ShareRead.Unread:
                             unreadLeftOut?.Add(entry.relative);
+                            return true;
+                        case ShareRead.Unnamed:
+                            options.MediaLeftOut?.Add(entry.relative);
                             return true;
                         default:
                             return false;
@@ -800,7 +816,7 @@ namespace OnlyWorlds.Sdk
         /// <summary>What a share's read of a planned file found (folder spec §4.8).</summary>
         internal enum ShareRead
         {
-            /// <summary>Outside <c>elements/</c> and <c>spatial/</c> (<c>media/</c>, <c>records/</c>): a share carries it.</summary>
+            /// <summary><c>world.json</c>, a file under <c>records/</c>, or one under <c>media/</c> that something in the share names: a share carries it.</summary>
             NotAnElementFile,
 
             /// <summary>Served by the folder reader as an element, no mark found: a share carries it.</summary>
@@ -809,67 +825,264 @@ namespace OnlyWorlds.Sdk
             /// <summary>Served as an element carrying the mark or a doubt: a share leaves it out, counted as hidden.</summary>
             Hidden,
 
-            /// <summary>Under the two folders and not served as one element, for any reason: left out, counted apart.</summary>
+            /// <summary>Under the two folders and not served as an element, or one of several files of an id: left out, counted apart.</summary>
             Unread,
+
+            /// <summary>Under <c>media/</c>, and nothing that travels names it: left out, counted apart.</summary>
+            Unnamed,
         }
 
         /// <summary>
-        /// A share's read of every planned file (folder spec §4.8, ruled 2026-11-23): under <c>elements/</c> and
-        /// <c>spatial/</c> nothing travels but a file the package's folder reader would serve as an element and that
-        /// carries no mark (<see cref="ShareRead.Visible"/>); a served element with the mark or a doubt is
-        /// <see cref="ShareRead.Hidden"/>; everything else there is <see cref="ShareRead.Unread"/>, a refusal never an
-        /// absence. Outside the two folders a file is <see cref="ShareRead.NotAnElementFile"/>, read by no one here.
+        /// A share's read of every planned file, by the four rules of the schema distribution README's "Handing a world on"
+        /// (folder spec §4.8): under <c>elements/</c> and <c>spatial/</c> nothing travels but a file the package's folder
+        /// reader serves as an element and that carries no mark (<see cref="ShareRead.Visible"/>); a served element with the
+        /// mark or a doubt is <see cref="ShareRead.Hidden"/>; everything else there is <see cref="ShareRead.Unread"/>, a
+        /// refusal never an absence. Under <c>media/</c> a file travels only when something that travels names it
+        /// (<see cref="ShareRead.Unnamed"/> otherwise). <c>world.json</c> and <c>records/</c> always travel, and what a
+        /// record names is not looked for.
         /// </summary>
         /// <remarks>
         /// <para>
         /// "Served" is the folder reader's own verdict, by its own code (<see cref="OWFolderReader.ReadEntries"/>, the
-        /// legacy layout included) over the bytes decoded strictly as UTF-8: so no id, an empty id, a text that is not one
-        /// JSON value, a number the reader cannot hold and a byte that is not UTF-8 are all unread. Only a <c>.json</c>
-        /// file directly in a folder named for one of the 22 types (<see cref="OWElementTypes.Slugs"/>) under
-        /// <c>elements/</c>, or one of the four legacy ones under <c>spatial/</c>, is offered to it: a <c>notes.txt</c>,
-        /// a file in a deeper folder (a hidden element's file moved into <c>old/</c> by hand), a file directly in the
-        /// layout folder, a folder no type names and a name spelled <c>.JSON</c> (which the archive reader never serves)
-        /// are unread.
+        /// legacy layout included) over the bytes decoded strictly as UTF-8 and holding one JSON value by JSON's own
+        /// grammar: so no id, an empty id, one that is not a text, a text that is not one JSON value, a number the reader
+        /// cannot hold and a byte that is not UTF-8 are all unread. Only a <c>.json</c> file directly in a folder named for
+        /// one of the 22 types (<see cref="OWElementTypes.Slugs"/>) under <c>elements/</c>, or one of the four legacy ones
+        /// under <c>spatial/</c>, is offered to it: a <c>notes.txt</c>, a file in a deeper folder (a hidden element's file
+        /// moved into <c>old/</c> by hand), a file directly in the layout folder, a folder no type names and a name spelled
+        /// <c>.JSON</c> (which the archive reader never serves) are unread.
         /// </para>
         /// <para>
-        /// An id that two files hold travels in neither file, wherever the two sit: the share cannot say which file's
-        /// mark is the element's, and the reader's serve-the-first is safe in one order only (a hidden first file and its
-        /// visible twin would hand the twin on). Both are unread.
+        /// Of several files of one id the one the reader serves travels, and the others are unread. As soon as one of them
+        /// is hidden none travels, wherever they sit and whichever comes first: the share cannot say which file's mark is
+        /// the element's. All of them are then unread.
         /// </para>
         /// </remarks>
-        internal static Dictionary<string, ShareRead> ReadForShare(string root, List<(string relative, string source)> plan)
+        internal static Dictionary<string, ShareRead> ReadForShare(string root, List<(string relative, string source)> plan,
+            bool keepApiBlock)
         {
             var reads = new Dictionary<string, ShareRead>(StringComparer.Ordinal);
             var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            var media = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var (relative, source) in plan)
             {
                 var parts = relative.Split('/');
+                if (parts[0] == "media")
+                {
+                    media[relative] = source;
+                    reads[relative] = ShareRead.Unnamed; // until something that travels names it
+                    continue;
+                }
+
                 if (parts[0] != "elements" && parts[0] != "spatial")
                 {
                     reads[relative] = ShareRead.NotAnElementFile;
                     continue;
                 }
 
-                reads[relative] = ShareRead.Unread; // until the folder reader serves it as one element
-                if (IsElementPlace(parts)) texts[relative] = StrictText(source);
+                reads[relative] = ShareRead.Unread; // until the folder reader serves it as an element
+                if (!IsElementPlace(parts)) continue;
+                var text = StrictText(source);
+                texts[relative] = text != null && IsOneJsonValue(text) ? text : null;
             }
-
-            if (texts.Count == 0) return reads;
 
             texts[WorldFile] = File.ReadAllText(OWDiskPath.ToOpen(Path.Combine(root, WorldFile)));
             var read = OWFolderReader.ReadEntries(texts, includeLegacySpatial: true, source: root);
             var served = read.Elements.Concat(read.LegacyElements).ToList();
-            var files = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var id in served.Select(e => e.Id).Concat(read.Skipped.Where(s => s.Id != null).Select(s => s.Id)))
-                files[id] = files.TryGetValue(id, out var n) ? n + 1 : 1;
 
-            foreach (var element in served)
+            // A file the reader passes over for its id alone is named with that id; it is read here for its own mark.
+            var several = new HashSet<string>(StringComparer.Ordinal);
+            var hidden = new HashSet<string>(served.Where(e => OWPayload.IsHidden(e.Body)).Select(e => e.Id), StringComparer.Ordinal);
+            foreach (var other in read.Skipped.Where(s => s.Id != null))
             {
-                if (files[element.Id] != 1) continue;
-                reads[element.Path] = OWPayload.IsHidden(element.Body) ? ShareRead.Hidden : ShareRead.Visible;
+                several.Add(other.Id);
+                if (OWPayload.IsHidden(OWFolderWriter.Parse(texts[other.Path]))) hidden.Add(other.Id);
             }
 
+            var stay = new List<OWFolderElement>();
+            foreach (var element in served)
+            {
+                if (!hidden.Contains(element.Id))
+                {
+                    reads[element.Path] = ShareRead.Visible;
+                    stay.Add(element);
+                }
+                else if (!several.Contains(element.Id))
+                {
+                    reads[element.Path] = ShareRead.Hidden;
+                }
+            }
+
+            if (media.Count == 0) return reads;
+            if (!keepApiBlock) read.World.Remove(ApiBlock); // it stays home, so it names nothing
+            var named = MediaNamedIn(new[] { read.World }.Concat(stay.Select(e => e.Body)), media.Keys);
+            named.UnionWith(MapPictures(stay, media));
+            foreach (var path in named) reads[path] = ShareRead.NotAnElementFile;
             return reads;
+        }
+
+        // -- What of media/ a share carries ------------------------------------
+
+        private const string MediaPrefix = "media/";
+
+        /// <summary>The note beside a picture <c>&lt;id&gt;</c> is <c>&lt;id&gt;.meta.json</c>, whose <c>filename</c> is the picture's.</summary>
+        private const string NoteSuffix = ".meta.json";
+
+        /// <summary>
+        /// Those of <paramref name="paths"/>, each under <c>media/</c>, that stand anywhere in a string value of the
+        /// <paramref name="bodies"/>, however deep it sits; never in a key.
+        /// </summary>
+        /// <remarks>
+        /// A text is read percent-decoded, which leaves every path in it that holds no percent sign itself, and as written
+        /// for the paths that hold one. Each reading names its own files, and at each place a reading says <c>media/</c> it
+        /// names one, the longest that fits there: <c>media/gate.png.jpg</c> does not name <c>media/gate.png</c>.
+        /// </remarks>
+        private static HashSet<string> MediaNamedIn(IEnumerable<JObject> bodies, ICollection<string> paths)
+        {
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            var decoded = new PathFinder(paths);
+            var asWritten = new PathFinder(paths.Where(p => p.IndexOf('%') >= 0));
+            var stack = new Stack<JToken>(bodies);
+            while (stack.Count > 0)
+            {
+                var token = stack.Pop();
+                if (token is JContainer container)
+                {
+                    foreach (var child in container.Children()) stack.Push(child);
+                }
+                else if (token.Type == JTokenType.String)
+                {
+                    var text = (string)token;
+                    if (text.IndexOf('%') < 0)
+                    {
+                        decoded.AddNamedIn(text, named);
+                        continue;
+                    }
+
+                    decoded.AddNamedIn(PercentDecoded(text), named);
+                    asWritten.AddNamedIn(text, named);
+                }
+            }
+
+            return named;
+        }
+
+        /// <summary>
+        /// Finds, at each place a text says <c>media/</c>, the longest of its paths that fits there, by a search among the
+        /// sorted paths: the work grows with the texts, never with texts times paths.
+        /// </summary>
+        private sealed class PathFinder
+        {
+            private readonly string[] _order;
+            private readonly int[] _shorter; // each path's longest beginning that is a path too, or -1
+            private readonly int _longest;
+
+            public PathFinder(IEnumerable<string> paths)
+            {
+                _order = paths.ToArray();
+                Array.Sort(_order, StringComparer.Ordinal);
+                _shorter = new int[_order.Length];
+                for (var i = 0; i < _order.Length; i++)
+                {
+                    _longest = Math.Max(_longest, _order[i].Length);
+                    var before = i - 1;
+                    while (before >= 0 && !_order[i].StartsWith(_order[before], StringComparison.Ordinal)) before = _shorter[before];
+                    _shorter[i] = before;
+                }
+            }
+
+            public void AddNamedIn(string text, HashSet<string> named)
+            {
+                if (_order.Length == 0) return;
+                for (var at = text.IndexOf(MediaPrefix, StringComparison.Ordinal); at >= 0;
+                     at = text.IndexOf(MediaPrefix, at + 1, StringComparison.Ordinal))
+                {
+                    // The last path that does not sort after the text from here, or the first that fits among its beginnings.
+                    int low = 0, high = _order.Length;
+                    while (low < high)
+                    {
+                        var mid = (low + high) / 2;
+                        if (string.CompareOrdinal(_order[mid], 0, text, at, _longest) <= 0) low = mid + 1;
+                        else high = mid;
+                    }
+
+                    var near = low - 1;
+                    while (near >= 0 && string.CompareOrdinal(text, at, _order[near], 0, _order[near].Length) != 0) near = _shorter[near];
+                    if (near >= 0) named.Add(_order[near]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A text with its percent escapes read as UTF-8. A percent sign that begins no escape stays as it is, and bytes that
+        /// are not UTF-8 become U+FFFD.
+        /// </summary>
+        private static string PercentDecoded(string text)
+        {
+            var made = new StringBuilder(text.Length);
+            var run = new List<byte>();
+            for (var i = 0; i < text.Length;)
+            {
+                if (text[i] == '%' && i + 2 < text.Length && Uri.IsHexDigit(text[i + 1]) && Uri.IsHexDigit(text[i + 2]))
+                {
+                    run.Add((byte)(Uri.FromHex(text[i + 1]) * 16 + Uri.FromHex(text[i + 2])));
+                    i += 3;
+                    continue;
+                }
+
+                if (run.Count > 0) made.Append(Encoding.UTF8.GetString(run.ToArray()));
+                run.Clear();
+                made.Append(text[i++]);
+            }
+
+            if (run.Count > 0) made.Append(Encoding.UTF8.GetString(run.ToArray()));
+            return made.ToString();
+        }
+
+        /// <summary>
+        /// The pictures the Maps among <paramref name="stay"/> hold by id (<c>image_media_id</c>), each with its note, the
+        /// two together or neither. Names nothing: an id two or more notes have, a note that is not one JSON object, a
+        /// <c>filename</c> that is no text or holds <c>/</c>, a backslash or <c>..</c>, and one no carried file beside the
+        /// note has.
+        /// </summary>
+        private static HashSet<string> MapPictures(List<OWFolderElement> stay, Dictionary<string, string> media)
+        {
+            var notes = media.Keys.Where(path => path.EndsWith(NoteSuffix, StringComparison.Ordinal))
+                .ToLookup(path => path.Substring(path.LastIndexOf('/') + 1, path.Length - path.LastIndexOf('/') - 1 - NoteSuffix.Length),
+                    StringComparer.Ordinal);
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var map in stay.Where(e => e.Type == "map"))
+            {
+                var held = map.Body["image_media_id"];
+                if (held == null || held.Type != JTokenType.String) continue;
+                var found = notes[(string)held].ToList();
+                if (found.Count != 1) continue;
+
+                var filename = OneJsonObject(StrictText(media[found[0]]))?["filename"];
+                if (filename == null || filename.Type != JTokenType.String) continue;
+                var name = (string)filename;
+                if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name.Contains("..")) continue;
+                var picture = found[0].Substring(0, found[0].LastIndexOf('/') + 1) + name;
+                if (!media.ContainsKey(picture)) continue;
+                named.Add(found[0]);
+                named.Add(picture);
+            }
+
+            return named;
+        }
+
+        /// <summary>The one JSON object a text is, by JSON's own grammar, or null: no JSON, another value, or one the reader refuses.</summary>
+        private static JObject OneJsonObject(string text)
+        {
+            if (text == null || !IsOneJsonValue(text)) return null;
+            try
+            {
+                return OWFolderWriter.Parse(text);
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                return null; // not an object, or a number the reader cannot hold
+            }
         }
 
         /// <summary>
@@ -965,17 +1178,8 @@ namespace OnlyWorlds.Sdk
         private static byte[] Without(string[] fields, byte[] bytes)
         {
             var text = StrictText(bytes);
-            if (text == null || !IsOneJsonValue(text) || HoldsLoneSurrogateEscape(text)) return null;
-
-            JObject doc;
-            try
-            {
-                doc = OWFolderWriter.Parse(text);
-            }
-            catch (Newtonsoft.Json.JsonException)
-            {
-                return null; // not an object, too deep for the reader, or a number it cannot hold
-            }
+            var doc = OneJsonObject(text);
+            if (doc == null || HoldsLoneSurrogateEscape(text)) return null;
 
             var present = fields.Where(field => doc.Property(field) != null).ToList();
             if (present.Count == 0 || !EveryNumberAsJavaScriptWritesIt(doc)) return null;

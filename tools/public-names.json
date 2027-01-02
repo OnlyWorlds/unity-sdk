@@ -2364,6 +2364,7 @@
   "OnlyWorlds.Sdk.OWWorldArchivePackOptions.IncludeHidden": {},
   "OnlyWorlds.Sdk.OWWorldArchivePackOptions.IncludePrivateRecords": {},
   "OnlyWorlds.Sdk.OWWorldArchivePackOptions.KeepApiBlock": {},
+  "OnlyWorlds.Sdk.OWWorldArchivePackOptions.MediaLeftOut": {},
   "OnlyWorlds.Sdk.OWWorldArchivePackOptions.StoreForWebPlayers": {},
   "OnlyWorlds.Sdk.OWWorldArchivePackOptions.UnreadLeftOut": {},
   "OnlyWorlds.Sdk.OWWorldArchiveReadOptions": {},
