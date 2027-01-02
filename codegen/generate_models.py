@@ -375,7 +375,8 @@ WORLD_KEY = "world"
 
 
 def server_fields() -> dict[str, list[str]]:
-    """server_fields.json (serial 153 on), read as data: the names of its three lists, in the file's order.
+    """server_fields.json (serial 153 on), read as data: the names of its three lists, in the file's order, and of the
+    first list the ones of kind `author`.
 
     Refuses a version other than 1, a list that is empty or holds an entry with no name, a key named twice, and a
     prefix that is not lower case ending in `_`, so a file this emitter cannot read never becomes a partial list.
@@ -406,7 +407,10 @@ def server_fields() -> dict[str, list[str]]:
     listed = server + marks
     if len(set(listed)) != len(listed):
         raise SystemExit("server_fields.json names one key twice")
-    return {"server_fields": server, "marks": marks, "extension_prefixes": list(prefixes)}
+    authors = [row["name"] for row in doc["server_fields"] if row.get("kind") == "author"]
+    if not authors:
+        raise SystemExit("server_fields.json gives no key the kind author")
+    return {"server_fields": server, "author_fields": authors, "marks": marks, "extension_prefixes": list(prefixes)}
 
 
 # Base keys that are strings in base_properties.yaml but are NOT scalar text:
@@ -586,6 +590,13 @@ def emit_registry(per_type: dict[str, list[dict]]) -> str:
     lines.append("        /// </summary>")
     lines.append("        public static readonly string[] ServerFields =")
     literal_lines(sf["server_fields"])
+    lines.append("        /// <summary>")
+    lines.append("        /// Those of <see cref=\"ServerFields\"/> that say which member and which tool wrote an element, and by which way")
+    lines.append("        /// it came in (<c>server_fields.json</c>'s kind <c>author</c>): what a world file handed on leaves out. Internal:")
+    lines.append("        /// <see cref=\"OWWorldArchive\"/> and the tests read it.")
+    lines.append("        /// </summary>")
+    lines.append("        internal static readonly string[] AuthorFields =")
+    literal_lines(sf["author_fields"])
     lines.append("        /// <summary>")
     lines.append("        /// The marks the server sets on an element it serves (<c>server_fields.json</c>'s <c>marks</c>): a hidden")
     lines.append("        /// element, a stub the reader knows of, the names served with ids left out. A reader shows them as marks;")

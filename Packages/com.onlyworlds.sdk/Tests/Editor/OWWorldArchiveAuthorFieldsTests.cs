@@ -11,9 +11,10 @@ using NUnit.Framework;
 namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
-    /// A world file leaves out the five author fields (<c>created_by</c>, <c>changed_by</c>, <c>changed_via</c>,
-    /// <c>changed_client</c>, <c>doors</c>) of every file under <c>elements/</c> and <c>spatial/</c> that is one JSON
-    /// object, unless <see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/> asks for a byte copy.
+    /// A world file leaves out the six author fields (<c>created_by</c>, <c>changed_by</c>, <c>changed_via</c>,
+    /// <c>changed_client</c>, <c>doors</c>, <c>came_in</c>) of every file under <c>elements/</c> and <c>spatial/</c> that
+    /// is one JSON object, and <c>world.json</c>'s own <c>came_in</c>, unless
+    /// <see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/> asks for a byte copy.
     /// </summary>
     /// <remarks>
     /// Held to the packages' own fixture (<c>Fixtures/author-fields/author-fields.fixture.json</c>, the same bytes as the
@@ -22,16 +23,16 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// does not hold: the TypeScript SDK's verdict on each (4.203.1, measured; the integer edges again on 4.205.0), and
     /// the place this package keeps a file's bytes where the TypeScript SDK rewrites it (a file nested past Newtonsoft's
     /// depth). Ported from @onlyworlds/sdk 4.203.1 (6794d27), test/world-file.test.mjs, "author fields"; the fixture
-    /// at 4.203.2 (55aad63), whose case 8 holds an integer no double holds.
+    /// at 4.300.1 (886d647), whose last three cases hold <c>came_in</c>.
     /// </remarks>
     public class OWWorldArchiveAuthorFieldsTests
     {
         /// <summary>The fixture's sha256, as the TypeScript and Python suites hold it.</summary>
-        private const string Sha256 = "33835ede8b407868da8fef2857699c53e763879ad4bef7909376c75b31c48645";
+        private const string Sha256 = "9d038a6b46656c10514fc51f1aad0392af7f2f2115c97ac4e7c5b03f2508ac75";
 
-        private const int CaseCount = 8;
+        private const int CaseCount = 11;
 
-        private static readonly string[] Fields = { "created_by", "changed_by", "changed_via", "changed_client", "doors" };
+        private static readonly string[] Fields = { "created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in" };
 
         private const string WorldJson = "{\n  \"id\": \"0192a000-aaaa-7bbb-8ccc-000000000001\",\n  \"name\": \"W\"\n}\n";
 
@@ -101,6 +102,39 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var names = Fixture["cases"].Select(c => (string)c["name"]).ToList();
             Assert.AreEqual(CaseCount, names.Count, $"the fixture holds {CaseCount} cases");
             Assert.AreEqual(names.Count, names.Distinct().Count(), "a case is found by its name, so each name is once");
+        }
+
+        /// <summary>The fields left out are the standard's own list: the keys <c>server_fields.json</c> gives the kind author.</summary>
+        [Test]
+        public void TheFields_AreTheKeysTheStandardCallsAnAuthors()
+        {
+            var list = TestPackage.DistFile("server_fields.json");
+            if (list == null) Assert.Ignore("No vendored schema-dist beside the package (an installed copy).");
+            var want = OWJson.ParseObject(File.ReadAllText(list))["server_fields"].Where(f => (string)f["kind"] == "author")
+                .Select(f => (string)f["name"]).ToArray();
+            CollectionAssert.AreEqual(want, OWElementTypes.AuthorFields);
+        }
+
+        /// <summary>
+        /// <c>world.json</c> loses <c>came_in</c> in a share too, and beside an <c>api</c> block that goes as well; a private
+        /// copy that keeps the block loses <c>came_in</c> alone. The list of files that lost a field holds element files only.
+        /// </summary>
+        [Test]
+        public void TheWorldsOwnCameIn_GoesFromEveryFileHandedOn()
+        {
+            const string api = "  \"api\": {\n    \"key\": \"k\"\n  }";
+            const string head = "{\n  \"id\": \"0192a000-aaaa-7bbb-8ccc-000000000001\",\n  \"name\": \"W\"";
+            const string ways = "  \"came_in\": {\n    \"seat\": 2,\n    \"before\": 1\n  }";
+            var root = WriteWorld("w", new Dictionary<string, byte[]>
+                { ["world.json"] = Utf8.GetBytes(head + ",\n" + ways + ",\n" + api + "\n}\n") });
+            var left = new List<string>();
+            string World(OWWorldArchivePackOptions options) => Utf8.GetString(EntriesOf(Pack(root, "w.owworld", options), "w")["world.json"]);
+
+            Assert.AreEqual(head + "\n}\n", World(new OWWorldArchivePackOptions { AuthorFieldsLeftOut = left }), "the default");
+            Assert.AreEqual(head + "\n}\n", World(new OWWorldArchivePackOptions { IncludeHidden = false, AuthorFieldsLeftOut = left }), "a share");
+            Assert.AreEqual(head + ",\n" + api + "\n}\n", World(new OWWorldArchivePackOptions { KeepApiBlock = true, AuthorFieldsLeftOut = left }), "the block kept");
+            CollectionAssert.IsEmpty(left, "world.json is no element's file");
+            Assert.AreEqual(head + ",\n" + ways + "\n}\n", World(new OWWorldArchivePackOptions { IncludeAuthorFields = true }), "asked for");
         }
 
         [TestCaseSource(nameof(Cases))]

@@ -181,6 +181,16 @@ namespace OnlyWorlds.Sdk
         };
 
         /// <summary>
+        /// Those of <see cref="ServerFields"/> that say which member and which tool wrote an element, and by which way
+        /// it came in (<c>server_fields.json</c>'s kind <c>author</c>): what a world file handed on leaves out. Internal:
+        /// <see cref="OWWorldArchive"/> and the tests read it.
+        /// </summary>
+        internal static readonly string[] AuthorFields =
+        {
+            "created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in",
+        };
+
+        /// <summary>
         /// The marks the server sets on an element it serves (<c>server_fields.json</c>'s <c>marks</c>): a hidden
         /// element, a stub the reader knows of, the names served with ids left out. A reader shows them as marks;
         /// none is a field of the world, whatever its prefix (<c>x_served_trimmed</c>). Internal, as the

@@ -68,26 +68,27 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Carry the author fields of every file under <c>elements/</c> and <c>spatial/</c>: <c>created_by</c>,
-        /// <c>changed_by</c>, <c>changed_via</c>, <c>changed_client</c> and <c>doors</c>, which record which member and
-        /// which tool wrote an element (a membership id, a door) and mean nothing to someone the world is handed to. Off
-        /// by default: a world file is a file handed on (folder spec §4.2), so each file there that is one JSON object
-        /// and holds any of the five at its top level is rewritten without them, in the folder's own form
-        /// (<see cref="OWFolderWriter.Serialize"/>: two-space indent, a trailing newline, the other keys in their order).
-        /// Pass <c>true</c> for a byte copy of your own folder.
+        /// <c>changed_by</c>, <c>changed_via</c>, <c>changed_client</c>, <c>doors</c> and <c>came_in</c>, which record which
+        /// member and which tool wrote an element (a membership id, a door) and by which way it came into the world it was
+        /// read from, and mean nothing to someone the world is handed to. Off by default: a world file is a file handed on
+        /// (folder spec §4.2), so each file there that is one JSON object and holds any of the six at its top level is
+        /// rewritten without them, in the folder's own form (<see cref="OWFolderWriter.Serialize"/>: two-space indent, a
+        /// trailing newline, the other keys in their order), and <c>world.json</c> loses its own <c>came_in</c>, the
+        /// numbers a visitor is served, and no other key. Pass <c>true</c> for a byte copy of your own folder.
         /// </summary>
         /// <remarks>
         /// <para>
         /// "One JSON object" is read as the TypeScript SDK reads a file it did not write: strict UTF-8 (a byte order mark
         /// read past), one value by JSON's own grammar and nothing after it but white space, every number one a double
-        /// holds. A file that is not, an array, a file holding none of the five and every file outside the two folders
-        /// (<c>world.json</c>, <c>media/</c>, <c>records/</c>) travel byte for byte. Only top-level keys go: an
+        /// holds. A file that is not, an array, a file holding none of the six, a <c>world.json</c> with no <c>came_in</c>
+        /// and every file under <c>media/</c> and <c>records/</c> travel byte for byte. Only top-level keys go: an
         /// <c>x_</c> value that holds one of the names is the extension's, and stays.
         /// </para>
         /// <para>
         /// A rewrite never writes a value the file does not hold, nor one JavaScript would write differently: a file is
         /// rewritten only when every number in it is written back as <c>JSON.stringify</c> writes it after
         /// <c>JSON.parse</c>. So a file holding an integer past 2^53 that JavaScript would round
-        /// (<c>12345678901234567891</c>) keeps its bytes, the five included, as a number no double holds
+        /// (<c>12345678901234567891</c>) keeps its bytes, the six included, as a number no double holds
         /// (<c>1e400</c>) does, and so does a file holding the escape of a lone surrogate (<c>"\ud800"</c>), which
         /// Newtonsoft reads as U+FFFD. Newtonsoft's reader stops at 64 levels of nesting, so a file nested deeper keeps
         /// its bytes too, where the TypeScript SDK reads to 200.
@@ -96,8 +97,8 @@ namespace OnlyWorlds.Sdk
         public bool IncludeAuthorFields;
 
         /// <summary>
-        /// When given, receives the paths inside the world (forward slashes, code point order) of the files written
-        /// without their author fields; its count is the count. Nothing is added when
+        /// When given, receives the paths inside the world (forward slashes, code point order) of the element files written
+        /// without their author fields, never <c>world.json</c>; its count is the count. Nothing is added when
         /// <see cref="IncludeAuthorFields"/> is on. In a share (<see cref="IncludeHidden"/> off) only files it carries
         /// are counted.
         /// </summary>
@@ -239,11 +240,11 @@ namespace OnlyWorlds.Sdk
     /// strips the block from whatever archive it meets and never returns it (folder spec §4.7, OW-10).
     /// </para>
     /// <para>
-    /// <b>The rule: who wrote it does not travel.</b> The five author fields (<c>created_by</c>, <c>changed_by</c>,
-    /// <c>changed_via</c>, <c>changed_client</c>, <c>doors</c>: which member and which tool wrote an element) are left
-    /// out of every file under <c>elements/</c> and <c>spatial/</c> that is one JSON object, unless the caller asks for
-    /// a byte copy (<see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/>): an archive is a file handed on
-    /// (folder spec §4.2). Such a file is rewritten in the folder's own form; every other file keeps its bytes.
+    /// <b>The rule: who wrote it does not travel.</b> The six author fields (<c>created_by</c>, <c>changed_by</c>,
+    /// <c>changed_via</c>, <c>changed_client</c>, <c>doors</c>, <c>came_in</c>: which member and which tool wrote an
+    /// element, and by which way it came in) are left out of every file under <c>elements/</c> and <c>spatial/</c> that is
+    /// one JSON object, and <c>came_in</c> out of <c>world.json</c>, unless the caller asks for a byte copy
+    /// (<see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/>): an archive is a file handed on (folder spec §4.2). Such a file is rewritten in the folder's own form; every other file keeps its bytes.
     /// </para>
     /// <para>
     /// <b>Known gap, media.</b> <see cref="Pack"/> carries <c>media/</c> (it is world content), but
@@ -491,6 +492,7 @@ namespace OnlyWorlds.Sdk
             // turns Elements/ into elements/ in the archive (NTFS, APFS), nor packs a world without it (ext4).
             OWFixedNames.RefuseFolder(root);
             var worldBytes = WorldJsonBytes(root, keepApiBlock);
+            if (!options.IncludeAuthorFields) worldBytes = Without(WorldWays, worldBytes) ?? worldBytes;
             var plan = PackPlan(root, options.IncludePrivateRecords);
             if (!includeHidden)
             {
@@ -537,7 +539,7 @@ namespace OnlyWorlds.Sdk
                     var bytes = relative == WorldFile ? worldBytes : File.ReadAllBytes(OWDiskPath.ToOpen(source));
                     if (!options.IncludeAuthorFields && IsUnderElementFolders(relative))
                     {
-                        var bare = WithoutAuthorFields(bytes);
+                        var bare = Without(OWElementTypes.AuthorFields, bytes);
                         if (bare != null)
                         {
                             bytes = bare;
@@ -912,11 +914,12 @@ namespace OnlyWorlds.Sdk
         // -- Author fields ----------------------------------------------------
 
         /// <summary>
-        /// Which member and which tool wrote an element (a membership id, a door): nothing to someone the world is handed
-        /// to, so a world file leaves them out unless asked (<see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/>).
-        /// The TypeScript SDK's <c>AUTHOR_FIELDS</c>, in its order.
+        /// What of <c>world.json</c> goes with the elements' author fields (<see cref="OWElementTypes.AuthorFields"/>,
+        /// <see cref="OWWorldArchivePackOptions.IncludeAuthorFields"/>): how many elements came in by which way, which a
+        /// server tells a visitor of the world that was read and which says nothing of the copy. No other key: an author
+        /// field's name is no field of a World, so a <c>created_by</c> there is its writer's own and stays.
         /// </summary>
-        internal static readonly string[] AuthorFields = { "created_by", "changed_by", "changed_via", "changed_client", "doors" };
+        private static readonly string[] WorldWays = { "came_in" };
 
         /// <summary>The deepest nesting the TypeScript SDK reads (its <c>OUTSIDE_JSON_MAX_DEPTH</c>): an object or array at the top is 1.</summary>
         private const int OutsideJsonMaxDepth = OWJson.MaxDepth;
@@ -926,9 +929,9 @@ namespace OnlyWorlds.Sdk
             => relative.StartsWith("elements/", StringComparison.Ordinal) || relative.StartsWith("spatial/", StringComparison.Ordinal);
 
         /// <summary>
-        /// A file under the element folders without its author fields, in the folder's own form
+        /// A file without the <paramref name="fields"/> it holds, in the folder's own form
         /// (<see cref="OWFolderWriter.Serialize"/>, UTF-8 with no byte order mark), or null when its bytes travel as they
-        /// are: it holds none of the five at its top level, or it is not one JSON object as the TypeScript SDK reads a file
+        /// are: it holds none of them at its top level, or it is not one JSON object as the TypeScript SDK reads a file
         /// it did not write (<c>parseOutsideJson</c>), or a rewrite would write a number other than the one
         /// <c>JSON.stringify</c> writes for it.
         /// </summary>
@@ -959,7 +962,7 @@ namespace OnlyWorlds.Sdk
         /// the order they came in, an integer-like key too (where <c>JSON.stringify</c> would put it first).
         /// </para>
         /// </remarks>
-        internal static byte[] WithoutAuthorFields(byte[] bytes)
+        private static byte[] Without(string[] fields, byte[] bytes)
         {
             var text = StrictText(bytes);
             if (text == null || !IsOneJsonValue(text) || HoldsLoneSurrogateEscape(text)) return null;
@@ -974,7 +977,7 @@ namespace OnlyWorlds.Sdk
                 return null; // not an object, too deep for the reader, or a number it cannot hold
             }
 
-            var present = AuthorFields.Where(field => doc.Property(field) != null).ToList();
+            var present = fields.Where(field => doc.Property(field) != null).ToList();
             if (present.Count == 0 || !EveryNumberAsJavaScriptWritesIt(doc)) return null;
 
             foreach (var field in present) doc.Remove(field);

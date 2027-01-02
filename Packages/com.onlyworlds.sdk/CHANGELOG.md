@@ -6,6 +6,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A world file leaves out `came_in` with the other author fields.** `OWWorldArchive.Pack` left out who wrote an element
+  and with what, and would have carried `came_in`, by which way it came in. That speaks of the world you read, not of the
+  copy you hand on. `world.json` loses its own `came_in`, two counts, and keeps every other key. Only a folder made from a
+  visitor's read, without a key, holds any. `IncludeAuthorFields = true` carries them as before. Parity with the TypeScript
+  SDK 4.300.1.
+
 ### Changed
 
 - **The schema pin is serial 183** (`v0.34.2-dist.183`, canonical 00.34.02, a patch step). Seventeen field descriptions
