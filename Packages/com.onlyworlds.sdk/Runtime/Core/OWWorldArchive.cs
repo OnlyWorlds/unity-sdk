@@ -1053,7 +1053,7 @@ namespace OnlyWorlds.Sdk
             var named = new HashSet<string>(StringComparer.Ordinal);
             foreach (var map in stay.Where(e => e.Type == "map"))
             {
-                var held = map.Body["image_media_id"];
+                var held = map.Body[OWPayload.ImageMediaId];
                 if (held == null || held.Type != JTokenType.String) continue;
                 var found = notes[(string)held].ToList();
                 if (found.Count != 1) continue;

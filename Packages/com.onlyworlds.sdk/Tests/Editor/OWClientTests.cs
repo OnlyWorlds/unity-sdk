@@ -377,6 +377,27 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual("kept", sent["description"].ToString());
         }
 
+        // image_media_id names a file of a world folder's media/; the server has no such field and answers 422. Kills: a Map
+        // read from an exported folder that can't be sent.
+        [Test]
+        public async Task AMapReadFromAFolder_IsSentWithoutTheIdOfItsLocalPicture()
+        {
+            var map = new JObject { ["id"] = "m", ["name"] = "M", ["image_url"] = "https://h.test/m.png", ["image_media_id"] = "p" };
+            foreach (var send in new Func<OWClient, Task>[]
+                     {
+                         c => c.CreateAsync<JObject>("map", map), c => c.UpsertAsync<JObject>("map", "m", map),
+                         c => c.PatchAsync<JObject>("map", "m", map),
+                     })
+            {
+                var t = new FakeTransport();
+                await send(Make(t));
+                Assert.IsFalse(t.LastBody.ContainsKey("image_media_id"));
+                Assert.AreEqual("https://h.test/m.png", (string)t.LastBody["image_url"]);
+            }
+
+            Assert.AreEqual("p", (string)map["image_media_id"], "the caller's body is not changed");
+        }
+
         [Test]
         public async Task Sanitize_IsABlacklist_ExtensionFieldsSurvive()
         {

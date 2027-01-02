@@ -91,7 +91,8 @@ namespace OnlyWorlds.Sdk
 
     /// <summary>
     /// An account world written to a world folder, read-only: the folder the onlyworlds Python package's
-    /// <c>export_world</c> writes, elements byte for byte, with each Map's image kept the way Atlas keeps local media.
+    /// <c>export_world</c> writes, elements byte for byte, with each Map's image kept the way Atlas keeps local media: a Map
+    /// whose image was kept holds its id in <c>image_media_id</c>, the one key a file has more than the package's.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -345,7 +346,8 @@ namespace OnlyWorlds.Sdk
         /// A Map whose image cannot be fetched or written is a line in
         /// <see cref="OWFolderExportReport.MediaProblems"/>, not a failure. The image lands at
         /// <c>media/&lt;map id&gt;/base-image/&lt;filename as served&gt;</c> with a <c>&lt;media id&gt;.meta.json</c>
-        /// sidecar beside it (Atlas's <c>MediaItem</c>); the Map's body is not touched. Bytes are kept as
+        /// sidecar beside it (Atlas's <c>MediaItem</c>), and the Map's file holds that media id in <c>image_media_id</c>, so
+        /// a reader finds the picture and a share of the folder carries it. Bytes are kept as
         /// served, so a WEBP stays a WEBP: decoding it for Unity is the caller's step.
         /// </para>
         /// </remarks>
@@ -631,8 +633,7 @@ namespace OnlyWorlds.Sdk
                         var names = filenames[type];
                         foreach (var pair in bodies)
                         {
-                            var body = OWPayload.IsKnownOf(pair.Value) ? KnownOfForDisk(pair.Value) : pair.Value;
-                            WriteFile(Path.Combine(directory, names[pair.Key]), OWFolderWriter.Serialize(body));
+                            WriteElementFile(Path.Combine(directory, names[pair.Key]), pair.Value);
                         }
 
                         report.Counts[type] = bodies.Count;
@@ -652,7 +653,14 @@ namespace OnlyWorlds.Sdk
                     {
                         ct.ThrowIfCancellationRequested();
                         progress?.Report(new OWFolderExportProgress { Stage = "media", Done = i, Total = withImage.Count });
-                        await KeepBaseImage(temp, withImage[i], fetch, media, report.MediaProblems, ct).ConfigureAwait(OWAwait.OnCaller);
+                        var map = withImage[i];
+                        var mediaId = await KeepBaseImage(temp, map, fetch, media, report.MediaProblems, ct).ConfigureAwait(OWAwait.OnCaller);
+                        if (mediaId == null) continue;
+
+                        // The Map names its picture, whatever it was served with: an id from another folder names nothing here.
+                        map = (JObject)map.DeepClone();
+                        map[OWPayload.ImageMediaId] = mediaId;
+                        WriteElementFile(Path.Combine(temp, "elements", "map", filenames["map"][(string)map["id"]]), map);
                     }
 
                     progress?.Report(new OWFolderExportProgress { Stage = "media", Done = withImage.Count, Total = withImage.Count });
@@ -864,7 +872,8 @@ namespace OnlyWorlds.Sdk
         /// Fetches one Map's image and writes it with its sidecar under <paramref name="temp"/>; a failure
         /// leaves no file of that Map's behind and becomes a line in <paramref name="problems"/>.
         /// </summary>
-        private static async Task KeepBaseImage(
+        /// <returns>The picture's media id, for the Map's <c>image_media_id</c>, or null when it was not kept.</returns>
+        private static async Task<string> KeepBaseImage(
             string temp, JObject map, Func<string, CancellationToken, Task<byte[]>> fetch,
             List<string> media, List<string> problems, CancellationToken ct)
         {
@@ -878,7 +887,7 @@ namespace OnlyWorlds.Sdk
             if (!CanNameFolder(id))
             {
                 problems.Add($"{label}: its id cannot name a folder");
-                return;
+                return null;
             }
 
             var relativeFolder = Path.Combine("media", id, "base-image");
@@ -910,11 +919,13 @@ namespace OnlyWorlds.Sdk
 
                 media.Add(Path.Combine(relativeFolder, filename));
                 media.Add(Path.Combine(relativeFolder, mediaId + ".meta.json"));
+                return mediaId;
             }
             catch (Exception e) when (!(e is OperationCanceledException) || !ct.IsCancellationRequested)
             {
                 RemoveQuietly(Path.Combine(temp, "media", id));
                 problems.Add($"{label}: {e.Message}");
+                return null;
             }
         }
 
@@ -1016,6 +1027,10 @@ namespace OnlyWorlds.Sdk
         }
 
         // -- Files ---------------------------------------------------------------------------------------
+
+        /// <summary>One element's file: its body as served, a stub in a stub's form (<see cref="KnownOfForDisk"/>).</summary>
+        private static void WriteElementFile(string path, JObject body)
+            => WriteFile(path, OWFolderWriter.Serialize(OWPayload.IsKnownOf(body) ? KnownOfForDisk(body) : body));
 
         /// <summary>UTF-8 with no BOM, the format's encoding; the text is already LF.</summary>
         private static void WriteFile(string path, string text)

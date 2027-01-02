@@ -4203,7 +4203,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// Removes the server's keys and the platform's marks (<see cref="OWPayload.ReadOnlyFields"/>; on a create,
-        /// <c>hidden</c> stays, <see cref="OWPayload.CreateFields"/>), and sends a null scalar string as <c>""</c>.
+        /// <c>hidden</c> stays, <see cref="OWPayload.CreateFields"/>) and a folder's id of a Map's local picture
+        /// (<see cref="OWPayload.ImageMediaId"/>), and sends a null scalar string as <c>""</c>.
         /// </summary>
         /// <param name="payload">The body about to be sent. Changed in place.</param>
         /// <param name="type">The element type slug, which says which keys are scalar strings.</param>
@@ -4236,6 +4237,8 @@ namespace OnlyWorlds.Sdk
                 if (create && System.Linq.Enumerable.Contains(OWPayload.CreateFields, field)) continue;
                 payload.Remove(field);
             }
+
+            payload.Remove(OWPayload.ImageMediaId);
 
             foreach (var property in payload.Properties())
             {

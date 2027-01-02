@@ -82,6 +82,13 @@ namespace OnlyWorlds.Sdk
             "counts",
         };
 
+        /// <summary>
+        /// A Map's key for the picture its world folder keeps under <c>media/</c>: the folder's own, no field of the
+        /// standard and none of the server's, which answers a write that carries it 422. Left out of every element write,
+        /// beside <see cref="ReadOnlyFields"/> and not in it: that list is the keys a server's body holds.
+        /// </summary>
+        internal const string ImageMediaId = "image_media_id";
+
         /// <summary>The stub marker's key (folder format §4.4, v0.3.10).</summary>
         public const string KnownOf = "known_of";
 

@@ -10,6 +10,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 - **`OWWorldArchivePackOptions.MediaLeftOut`** names the files under `media/` a share left at home (below).
 
+- **An exported Map names the picture kept beside it.** `OWFolderExport.ExportAsync` writes a Map's picture and its note
+  under `media/`, and now the picture's id on the Map as `image_media_id`, the key Atlas looks for. Without it a share of the
+  folder would leave the picture at home. `image_url` stays as it was. The id belongs to the folder: the client leaves it
+  out when you send such a Map to a world.
+
 ### Changed
 
 - **A share no longer carries the pictures of what it leaves out.** A share is a world file made for somebody else:

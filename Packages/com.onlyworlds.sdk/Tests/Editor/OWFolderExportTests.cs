@@ -749,11 +749,65 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.AreEqual(image.Length, (int)sidecar["size_bytes"]);
             StringAssert.IsMatch(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$", (string)sidecar["added_at"]);
 
-            // Only the bytes as served: no PNG beside the WEBP (the caller's step), and the Map is untouched.
+            // Only the bytes as served: no PNG beside the WEBP (the caller's step).
             CollectionAssert.AreEquivalent(new[] { imagePath, sidecars[0] }, Directory.GetFiles(directory));
             CollectionAssert.AreEquivalent(new[] { imagePath, sidecars[0] }, report.Media);
             CollectionAssert.IsEmpty(report.MediaProblems);
-            StringAssert.DoesNotContain("image_media_id", Text(Path.Combine(_folder, "elements", "map", "the-moor--0000a001.json")));
+
+            // The Map holds its picture's id, as Atlas writes it, last; every other key as served, image_url among them.
+            var map = OWFolderWriter.Parse(Text(Path.Combine(_folder, "elements", "map", "the-moor--0000a001.json")));
+            Assert.AreEqual((string)sidecar["id"], (string)map["image_media_id"]);
+            Assert.AreEqual("image_media_id", Keys(map).Last());
+            Assert.AreEqual("https://media.example.test/w/maps/the%20moor.webp?v=2", (string)map["image_url"]);
+        }
+
+        // Kills: an export whose share leaves every Map's picture at home, since nothing names it there.
+        [Test]
+        public async Task Export_ThenAShare_CarriesEachMapsPictureAndItsNote()
+        {
+            var options = new OWFolderExportOptions { FetchMedia = (url, ct) => Task.FromResult(new byte[] { 1, 2, 3 }) };
+            var report = await OWFolderExport.ExportAsync(Client(Testmoor()), _folder, options);
+
+            var left = new List<string>();
+            var entries = OWWorldArchive.Pack(_folder, Path.Combine(_parent, "share.owworld"),
+                new OWWorldArchivePackOptions { IncludeHidden = false, MediaLeftOut = left });
+
+            CollectionAssert.IsEmpty(left);
+            Assert.AreEqual(2, report.Media.Count);
+            foreach (var file in report.Media)
+                Assert.IsTrue(entries.Any(e => e.EndsWith("/base-image/" + Path.GetFileName(file))), file);
+        }
+
+        // Kills: a pointer to a picture that was not kept, another folder's pointer left standing beside the new picture, or a
+        // stub's mark lost with the rewrite.
+        [Test]
+        public async Task Export_TheMapsPointer_IsThisExportsOwn_AndOnlyBesideAKeptPicture()
+        {
+            var transport = new RouteTransport { World = "{\"id\":\"w\",\"name\":\"n\"}" }.Type("map", Page(
+                "{\"id\":\"m-1\",\"name\":\"Bad\",\"image_url\":\"https://h.test/bad.png\"}",
+                "{\"id\":\"m-2\",\"image_media_id\":\"old\",\"name\":\"Good\",\"image_url\":\"https://h.test/good.png\"}",
+                "{\"id\":\"m-3\",\"name\":\"Stub\",\"image_url\":\"https://h.test/stub.png\",\"known_of\":true}",
+                "{\"id\":\"m-4\",\"name\":\"None\"}"));
+            var options = new OWFolderExportOptions
+            {
+                FetchMedia = (url, ct) => url.EndsWith("bad.png")
+                    ? Task.FromException<byte[]>(new InvalidOperationException("nope"))
+                    : Task.FromResult(new byte[] { 1 }),
+            };
+
+            await OWFolderExport.ExportAsync(Client(transport), _folder, options);
+
+            var maps = OWFolderReader.Read(_folder).Elements.ToDictionary(e => e.Id, e => e.Body);
+            Assert.IsNull(maps["m-1"]["image_media_id"], "no picture was kept");
+            Assert.IsNull(maps["m-4"]["image_media_id"], "no picture to keep");
+            foreach (var id in new[] { "m-2", "m-3" })
+            {
+                var note = Directory.GetFiles(Path.Combine(_folder, "media", id, "base-image"), "*.meta.json").Single();
+                Assert.AreEqual(Path.GetFileName(note), (string)maps[id]["image_media_id"] + ".meta.json", id);
+            }
+
+            CollectionAssert.AreEqual(new[] { "id", "image_media_id", "name", "image_url" }, Keys(maps["m-2"]), "where it stood");
+            Assert.IsTrue(OWPayload.IsKnownOf(maps["m-3"]), "the stub is a stub");
         }
 
         [Test]
