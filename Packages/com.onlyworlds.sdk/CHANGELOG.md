@@ -6,6 +6,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.74.1] - 2027-01-02
+
+Private records stay home when a world is packed on a disk that tells upper and lower case apart, also where their list is
+spelled in another letter case.
+
 ### Fixed
 
 - **Private records no longer travel when their list is spelled in another letter case.** `records/RECORDS.json` says which
