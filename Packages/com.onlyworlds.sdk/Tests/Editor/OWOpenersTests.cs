@@ -518,19 +518,19 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         }
 
         [Test]
-        public void TheBakedList_OffersSubs_OnACharacterOnly_AndNeverOnAWorldsMenu()
+        public void TheBakedList_OffersSubs_OnAWorld_AndOfItsElementsOnACharacterOnly()
         {
-            // The list at 0a7539c: Subs opens a world's Character as a captain, and has no world link. Since 602fc32 a
-            // public world's Character needs no account.
+            // The list at 0a7539c: Subs opens a world's Character as a captain. Since 602fc32 a public world's Character
+            // needs no account, and since 635fa00 a world's own link opens it on that world's Characters.
             var subs = OWTools.All.Single(t => t.Id == "subs");
-            Assert.IsNull(subs.Open.World);
             CollectionAssert.AreEqual(new[] { "character" }, subs.Open.ElementTypes);
             CollectionAssert.AreEqual(new[] { "room", "hidden", "proposed" }, subs.Open.ElementSkips);
             Assert.AreEqual(OWToolOpen.Account, subs.Open.Needs);
 
             var member = new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true };
-            Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, member).Any(r => r.Id == "subs"),
-                "no world link: not on a world's menu");
+            var world = OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, member).Single(r => r.Id == "subs");
+            Assert.AreEqual($"https://subs.onlyworlds.com/#/open/{World}", world.Href);
+            Assert.IsNull(world.State);
             var character = OWOpeners.For(OWTools.All, OWOpeners.Element, World, "character", Element, member);
             Assert.AreEqual($"https://subs.onlyworlds.com/#/open/{World}/element/{Element}", character.Single(r => r.Id == "subs").Href);
             Assert.IsNull(character.Single(r => r.Id == "subs").State);
@@ -539,6 +539,19 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             var visitor = OWOpeners.For(OWTools.All, OWOpeners.Element, World, "character", Element, new OWOpenerSurface { Audience = OWOpenerSurface.Public });
             Assert.IsTrue(subs.Open.OpensPublic);
             Assert.IsNull(visitor.Single(r => r.Id == "subs").State);
+        }
+
+        [Test]
+        public void TheBakedList_HoldsDrawAndBring_WhichOpenNoWorldAndStandOnNoMenu()
+        {
+            // The list at 635fa00: two pages a person starts from, with no link into a world.
+            var member = new OWOpenerSurface { Audience = OWOpenerSurface.Member, SignedIn = true };
+            foreach (var id in new[] { "draw", "bring" })
+            {
+                Assert.IsNull(OWTools.All.Single(t => t.Id == id).Open, id);
+                Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.World, World, null, null, member).Any(r => r.Id == id), id);
+                Assert.IsFalse(OWOpeners.For(OWTools.All, OWOpeners.Element, World, "character", Element, member).Any(r => r.Id == id), id);
+            }
         }
 
         [Test]
