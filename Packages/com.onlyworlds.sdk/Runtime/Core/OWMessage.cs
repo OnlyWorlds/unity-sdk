@@ -26,7 +26,9 @@ namespace OnlyWorlds.Sdk
         /// <summary>The <c>narrator</c> names one Character and the membership that wrote it plays another.</summary>
         Mismatch,
 
-        /// <summary>No <c>narrator</c>, or nothing to check it against: show it as a claim.</summary>
+        /// <summary>
+        /// No <c>narrator</c>, or nothing to check it against: show "from &lt;claimed&gt; (not confirmed)", or "from nobody".
+        /// </summary>
         Unverifiable,
 
         /// <summary>
@@ -252,7 +254,9 @@ namespace OnlyWorlds.Sdk
         /// show "claims to be from &lt;claimed&gt;, written by &lt;written by&gt;'s key", never the plain sender.
         /// <see cref="OWSenderStatus.Unverifiable"/>: no narrator (show "from nobody", never "to everyone"), no
         /// <c>created_by</c> key at all (a folder, an export; null is the owner, not absent), no members list, the
-        /// author not on it, or its row naming no Character; show "claims to be from &lt;claimed&gt;".
+        /// author not on it, or its row naming no Character; show "from &lt;claimed&gt; (not confirmed)", since "claims to be
+        /// from" is the mismatch's alone. Who wrote such a message (the profile's <i>hand</i>: an AI seat, a member) is a
+        /// reading this class does not give.
         /// <see cref="OWSenderStatus.Unseen"/>: no narrator, and the body's <c>x_served_trimmed</c> names
         /// <c>narrator</c>: the server left out a sender this reader may not see; show "from someone you cannot see".
         /// Decided before the hand is checked. A body read with no credential is never marked, so its missing narrator

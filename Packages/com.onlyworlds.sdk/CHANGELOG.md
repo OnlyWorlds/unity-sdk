@@ -39,6 +39,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   world.
 - **The folder format is 0.3.35**: an exported `world.json` says `"format_version": "0.3.35"`. That version writes down what a
   share carries (above); nothing else in a folder changes, and a folder that says 0.3.34 reads as before.
+- **What to show for a sender nobody can confirm has new words**, in the help on `OWMessage.SenderStatus`: "from Mara (not
+  confirmed)", where it said "claims to be from Mara", as [the message
+  profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/message.md) now says. "Claims to be from" is for a
+  message another member's key wrote. The answers themselves are the same; if you show the old words, change them.
 - **The list of tools `OWOpeners` reads is newer** (`OWTools.All`). Subs now opens from a world's own menu too, on that
   world's Characters, where it opened from a Character alone. Draw (draw.onlyworlds.com) and Bring your world
   (bring.onlyworlds.com) are on the list; neither opens a world by a link, so neither stands on a menu.

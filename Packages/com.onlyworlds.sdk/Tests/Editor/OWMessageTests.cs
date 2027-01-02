@@ -131,6 +131,15 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             Assert.IsNotNull(Fixture, "the vendored message fixture was not found");
             var c = Fixture["cases"].Cast<JObject>().Single(x => (string)x["name"] == name);
             var kind = (string)c["kind"];
+            if (kind == "hand")
+            {
+                // The sender's status, which the package answers, is held on these cases too; the rest of them is not answered.
+                var members = c.TryGetValue("members", out var own) ? own as JArray : Fixture["members"] as JArray;
+                Assert.AreEqual((string)c["status"], Word(OWMessage.SenderStatus(Body(c["message"]), members).Status), name);
+                Assert.Ignore($"case {name}: its status holds; its hand and its line are not answered here (the message "
+                              + "profile's \"The hand\", serial 180): this package says whether a sender is proved, not who wrote the message");
+            }
+
             Assert.IsTrue(ExpectedKeys.ContainsKey(kind), $"case {name}: a case of unknown kind {kind}");
 
             var want = new JObject();
