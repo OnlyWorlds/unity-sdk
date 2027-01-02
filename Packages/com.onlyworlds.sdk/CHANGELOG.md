@@ -6,6 +6,12 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+## [0.74.0] - 2027-01-02
+
+What goes along when you hand a world to somebody else now follows the standard's rules: a share no longer holds the
+pictures of hidden elements, nor ever your key. If you have handed one on, read the first entry under Changed and the first
+under Fixed. A minor release because it adds public API (below). Nothing you call is renamed.
+
 ### Added
 
 - **`OWWorldArchivePackOptions.MediaLeftOut`** names the files under `media/` a share left at home (below).
