@@ -49,6 +49,10 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ### Fixed
 
+- **A share never carries your key.** With `KeepApiBlock = true` and `IncludeHidden = false` together, `OWWorldArchive.Pack`
+  wrote `world.json`'s `api` block, which holds an API key, into a file made for somebody else. The block is now left out of
+  every share, asked for or not; a copy for yourself still keeps it when you ask. If you made a share with both set, make a new
+  key for that world and revoke the old one.
 - **A world file leaves out `came_in` with the other author fields.** `OWWorldArchive.Pack` left out who wrote an element
   and with what, and would have carried `came_in`, by which way it came in. That speaks of the world you read, not of the
   copy you hand on. `world.json` loses its own `came_in`, two counts, and keeps every other key. Only a folder made from a

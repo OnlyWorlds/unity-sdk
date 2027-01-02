@@ -40,7 +40,8 @@ namespace OnlyWorlds.Sdk
     {
         /// <summary>
         /// Keep <c>world.json</c>'s <c>api</c> block: a private copy, not a portable <c>.owworld</c>. Off by default
-        /// (see <see cref="OWWorldArchive.Pack(string, string, bool)"/>).
+        /// (see <see cref="OWWorldArchive.Pack(string, string, bool)"/>). A share (<see cref="IncludeHidden"/> off) is for
+        /// somebody else and never carries the block, which holds a key: it is left out there whatever this says.
         /// </summary>
         public bool KeepApiBlock;
 
@@ -248,7 +249,8 @@ namespace OnlyWorlds.Sdk
     /// <b>The rule: no key travels.</b> <c>world.json</c>'s <c>api</c> block is dropped unless the caller asks to keep
     /// it (a private copy, not a portable <c>.owworld</c>). That block holds an API key, and an archive is made to be
     /// shared: committed with a project, sent, shipped in a build. Nothing else in <c>world.json</c> changes. A read
-    /// strips the block from whatever archive it meets and never returns it (folder spec §4.7, OW-10).
+    /// strips the block from whatever archive it meets and never returns it (folder spec §4.7, OW-10). A share never
+    /// carries it, also when the caller asks.
     /// </para>
     /// <para>
     /// <b>The rule: who wrote it does not travel.</b> The six author fields (<c>created_by</c>, <c>changed_by</c>,
@@ -417,7 +419,10 @@ namespace OnlyWorlds.Sdk
         /// </summary>
         /// <param name="worldFolder">Directory containing <c>world.json</c>.</param>
         /// <param name="archivePath">The archive to write. Replaced if it exists. Must not be inside the folder.</param>
-        /// <param name="keepApiBlock">As the first overload.</param>
+        /// <param name="keepApiBlock">
+        /// As the first overload, for a copy. A share (<paramref name="includeHidden"/> off) never carries the block,
+        /// whatever this says.
+        /// </param>
         /// <param name="includePrivateRecords">As the overload above.</param>
         /// <param name="includeHidden">
         /// Carry element files marked hidden (folder spec §4.8). On by default in every overload: a world file is a copy,
@@ -481,8 +486,8 @@ namespace OnlyWorlds.Sdk
         public static List<string> Pack(string worldFolder, string archivePath, OWWorldArchivePackOptions options)
         {
             options = options ?? new OWWorldArchivePackOptions();
-            var keepApiBlock = options.KeepApiBlock;
             var includeHidden = options.IncludeHidden;
+            var keepApiBlock = options.KeepApiBlock && includeHidden; // a share never carries the key (the README, "Handing a world on")
             var hiddenLeftOut = options.HiddenLeftOut;
             var unreadLeftOut = options.UnreadLeftOut;
             var deflate = !options.StoreForWebPlayers;

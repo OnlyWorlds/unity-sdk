@@ -311,6 +311,34 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             }
         }
 
+        /// <summary>
+        /// A share is for somebody else, so the folder's key never goes into one, also when the call asks to keep the
+        /// <c>api</c> block: it is left out and the share is made. A copy that asks keeps it.
+        /// </summary>
+        [Test]
+        public void AShare_NeverCarriesTheKey_EvenWhenAskedToKeepIt()
+        {
+            var files = World(("elements/character/a.json", "{\"id\": \"a\"}"));
+            files["world.json"] = Utf8.GetBytes("{\"id\": \"w1\", \"name\": \"W\", \"api\": {\"key\": \"SECRET\"}}");
+            Pack(files, includeHidden: true); // writes the folder
+            var root = Path.Combine(_temp, "w");
+            string WorldOf(Action<string> pack)
+            {
+                var archive = Path.Combine(_temp, "key.owworld");
+                pack(archive);
+                using var zip = ZipFile.OpenRead(archive);
+                using var text = new StreamReader(zip.GetEntry("w/world.json").Open());
+                return text.ReadToEnd();
+            }
+
+            const string bare = "{\n  \"id\": \"w1\",\n  \"name\": \"W\"\n}\n";
+            Assert.AreEqual(bare, WorldOf(to => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludeHidden = false, KeepApiBlock = true })), "by options");
+            Assert.AreEqual(bare, WorldOf(to => OWWorldArchive.Pack(root, to, true, false, includeHidden: false)), "by parameters");
+            Assert.AreEqual(bare, WorldOf(to => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions
+                { IncludeHidden = false, KeepApiBlock = true, IncludeAuthorFields = true, IncludePrivateRecords = true })), "with everything else asked for");
+            StringAssert.Contains("SECRET", WorldOf(to => OWWorldArchive.Pack(root, to, keepApiBlock: true)), "a copy keeps what it is asked to");
+        }
+
         // A dot-folder under records/ is its producer's and travels; no other goes in. Kills: a dot-folder's hidden copy handed on.
         [Test]
         public void ADotFolder_TravelsUnderRecordsAlone()
