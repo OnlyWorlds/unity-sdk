@@ -511,10 +511,13 @@ namespace OnlyWorlds.Sdk
             OWFixedNames.RefuseFolder(root);
             var worldBytes = WorldJsonBytes(root, keepApiBlock);
             if (!options.IncludeAuthorFields) worldBytes = Without(WorldWays, worldBytes) ?? worldBytes;
-            var plan = PackPlan(root, options.IncludePrivateRecords);
+            // What is judged is what is written: the bytes of each file read to decide what travels, so one hidden or saved
+            // meanwhile never leaves with what it held at a second read.
+            var judged = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            var plan = PackPlan(root, options.IncludePrivateRecords, judged);
             if (!includeHidden)
             {
-                var reads = ReadForShare(root, plan, keepApiBlock);
+                var reads = ReadForShare(root, plan, worldBytes, judged);
                 plan.RemoveAll(entry =>
                 {
                     switch (reads[entry.relative])
@@ -557,7 +560,8 @@ namespace OnlyWorlds.Sdk
                 foreach (var (relative, source) in plan)
                 {
                     var name = top + "/" + relative;
-                    var bytes = relative == WorldFile ? worldBytes : File.ReadAllBytes(OWDiskPath.ToOpen(source));
+                    if (relative == WorldFile) judged[relative] = worldBytes;
+                    if (!judged.TryGetValue(relative, out var bytes)) bytes = File.ReadAllBytes(OWDiskPath.ToOpen(source));
                     if (!options.IncludeAuthorFields && IsUnderElementFolders(relative))
                     {
                         var bare = Without(OWElementTypes.AuthorFields, bytes);
@@ -752,10 +756,11 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// What <see cref="Pack"/> would write: each file's path inside the world (forward slashes) and on disk, in
-        /// code point order. Reads directory listings, and <c>records/RECORDS.json</c> unless private records go too.
+        /// code point order. Reads directory listings, and <c>records/RECORDS.json</c> unless private records go too; its
+        /// bytes go to <paramref name="judged"/>, when given, by its path inside the world.
         /// </summary>
         internal static List<(string relative, string source)> PackPlan(string worldFolder,
-            bool includePrivateRecords = false)
+            bool includePrivateRecords = false, Dictionary<string, byte[]> judged = null)
         {
             var root = FullDirectory(worldFolder);
             var plan = new List<(string relative, string source)> { (WorldFile, Path.Combine(root, WorldFile)) };
@@ -773,7 +778,7 @@ namespace OnlyWorlds.Sdk
             {
                 var links = OWDiskLink.In(records);
                 RefuseLink(links, RecordsManifest, RecordsFolder);
-                var leftOut = includePrivateRecords ? null : PrivateProducers(records);
+                var leftOut = includePrivateRecords ? null : PrivateProducers(records, judged);
                 foreach (var file in Directory.GetFiles(records))
                 {
                     var name = Path.GetFileName(file);
@@ -862,9 +867,14 @@ namespace OnlyWorlds.Sdk
         /// is hidden none travels, wherever they sit and whichever comes first: the share cannot say which file's mark is
         /// the element's. All of them are then unread.
         /// </para>
+        /// <para>
+        /// Each file is read once. The bytes of every one read here, an element file or the note of a Map's picture, go to
+        /// <paramref name="judged"/>, and the pack writes those; <paramref name="worldBytes"/> is <c>world.json</c> as it
+        /// travels. A picture or a record is not read here: nothing in it is judged.
+        /// </para>
         /// </remarks>
-        internal static Dictionary<string, ShareRead> ReadForShare(string root, List<(string relative, string source)> plan,
-            bool keepApiBlock)
+        private static Dictionary<string, ShareRead> ReadForShare(string root, List<(string relative, string source)> plan,
+            byte[] worldBytes, Dictionary<string, byte[]> judged)
         {
             var reads = new Dictionary<string, ShareRead>(StringComparer.Ordinal);
             var texts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -887,11 +897,11 @@ namespace OnlyWorlds.Sdk
 
                 reads[relative] = ShareRead.Unread; // until the folder reader serves it as an element
                 if (!IsElementPlace(parts)) continue;
-                var text = StrictText(source);
+                var text = StrictText(ReadOnce(relative, source, judged));
                 texts[relative] = text != null && IsOneJsonValue(text) ? text : null;
             }
 
-            texts[WorldFile] = File.ReadAllText(OWDiskPath.ToOpen(Path.Combine(root, WorldFile)));
+            texts[WorldFile] = WorldText(worldBytes);
             var read = OWFolderReader.ReadEntries(texts, includeLegacySpatial: true, source: root);
             var served = read.Elements.Concat(read.LegacyElements).ToList();
 
@@ -919,9 +929,8 @@ namespace OnlyWorlds.Sdk
             }
 
             if (media.Count == 0) return reads;
-            if (!keepApiBlock) read.World.Remove(ApiBlock); // it stays home, so it names nothing
             var named = MediaNamedIn(new[] { read.World }.Concat(stay.Select(e => e.Body)), media.Keys);
-            named.UnionWith(MapPictures(stay, media));
+            named.UnionWith(MapPictures(stay, media, judged));
             foreach (var path in named) reads[path] = ShareRead.NotAnElementFile;
             return reads;
         }
@@ -1050,20 +1059,21 @@ namespace OnlyWorlds.Sdk
         /// <c>filename</c> that is no text or holds <c>/</c>, a backslash or <c>..</c>, and one no carried file beside the
         /// note has.
         /// </summary>
-        private static HashSet<string> MapPictures(List<OWFolderElement> stay, Dictionary<string, string> media)
+        private static HashSet<string> MapPictures(List<OWFolderElement> stay, Dictionary<string, string> media,
+            Dictionary<string, byte[]> judged)
         {
             var notes = media.Keys.Where(path => path.EndsWith(NoteSuffix, StringComparison.Ordinal))
                 .ToLookup(path => path.Substring(path.LastIndexOf('/') + 1, path.Length - path.LastIndexOf('/') - 1 - NoteSuffix.Length),
                     StringComparer.Ordinal);
             var named = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var map in stay.Where(e => e.Type == "map"))
+            var ids = stay.Where(e => e.Type == "map").Select(e => e.Body[OWPayload.ImageMediaId])
+                .Where(id => id != null && id.Type == JTokenType.String).Select(id => (string)id);
+            foreach (var id in ids.Distinct(StringComparer.Ordinal))
             {
-                var held = map.Body[OWPayload.ImageMediaId];
-                if (held == null || held.Type != JTokenType.String) continue;
-                var found = notes[(string)held].ToList();
+                var found = notes[id].ToList();
                 if (found.Count != 1) continue;
 
-                var filename = OneJsonObject(StrictText(media[found[0]]))?["filename"];
+                var filename = OneJsonObject(StrictText(ReadOnce(found[0], media[found[0]], judged)))?["filename"];
                 if (filename == null || filename.Type != JTokenType.String) continue;
                 var name = (string)filename;
                 if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name.Contains("..")) continue;
@@ -1100,14 +1110,14 @@ namespace OnlyWorlds.Sdk
                    : Array.IndexOf(OWFolderReader.LegacySpatialTypes, parts[1]) >= 0);
 
         /// <summary>
-        /// A file's text decoded strictly as UTF-8, a byte order mark read past; null when it is not UTF-8 or cannot be
-        /// read, which the folder reader takes as a file it could not read.
+        /// A file's bytes, kept in <paramref name="judged"/> for the writing; null when it cannot be read, which the folder
+        /// reader takes as a file it could not read.
         /// </summary>
-        private static string StrictText(string source)
+        private static byte[] ReadOnce(string relative, string source, Dictionary<string, byte[]> judged)
         {
             try
             {
-                return StrictText(File.ReadAllBytes(OWDiskPath.ToOpen(source)));
+                return judged[relative] = File.ReadAllBytes(OWDiskPath.ToOpen(source));
             }
             catch (Exception)
             {
@@ -1115,9 +1125,10 @@ namespace OnlyWorlds.Sdk
             }
         }
 
-        /// <summary>Bytes decoded strictly as UTF-8, a byte order mark read past; null when they are not UTF-8.</summary>
+        /// <summary>Bytes decoded strictly as UTF-8, a byte order mark read past; null when there are none or they are not UTF-8.</summary>
         private static string StrictText(byte[] bytes)
         {
+            if (bytes == null) return null;
             try
             {
                 var text = StrictUtf8.GetString(bytes);
@@ -1513,7 +1524,7 @@ namespace OnlyWorlds.Sdk
         /// array of objects, or marks private an entry whose <c>producer</c> is not one directory name. An entry whose
         /// <c>private</c> is anything but the boolean <c>true</c> marks nothing.
         /// </remarks>
-        private static HashSet<string> PrivateProducers(string recordsDir)
+        private static HashSet<string> PrivateProducers(string recordsDir, Dictionary<string, byte[]> judged)
         {
             var producers = new HashSet<string>(StringComparer.Ordinal);
             var path = Path.Combine(recordsDir, RecordsManifest);
@@ -1522,7 +1533,9 @@ namespace OnlyWorlds.Sdk
             JArray manifest;
             try
             {
-                var text = StrictUtf8.GetString(File.ReadAllBytes(OWDiskPath.ToOpen(path)));
+                var bytes = File.ReadAllBytes(OWDiskPath.ToOpen(path));
+                if (judged != null) judged[RecordsFolder + "/" + RecordsManifest] = bytes;
+                var text = StrictUtf8.GetString(bytes);
                 manifest = OWJson.ParseToken(text.Length > 0 && text[0] == (char)0xFEFF ? text.Substring(1) : text) as JArray;
             }
             catch (Exception e)
@@ -1637,6 +1650,13 @@ namespace OnlyWorlds.Sdk
             return false;
         }
 
+        /// <summary><c>world.json</c>'s bytes as text, as <see cref="File.ReadAllText(string)"/> reads a file: its byte order mark decides, else UTF-8.</summary>
+        private static string WorldText(byte[] bytes)
+        {
+            using (var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
+                return reader.ReadToEnd();
+        }
+
         private static byte[] WorldJsonBytes(string root, bool keepApiBlock)
         {
             var path = Path.Combine(root, WorldFile);
@@ -1647,7 +1667,7 @@ namespace OnlyWorlds.Sdk
             JObject world;
             try
             {
-                world = OWFolderWriter.Parse(File.ReadAllText(OWDiskPath.ToOpen(path)));
+                world = OWFolderWriter.Parse(WorldText(bytes));
             }
             catch (OWContentAfterValueException e)
             {

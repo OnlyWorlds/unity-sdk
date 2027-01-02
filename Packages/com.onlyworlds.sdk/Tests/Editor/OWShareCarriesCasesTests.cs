@@ -339,6 +339,64 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             StringAssert.Contains("SECRET", WorldOf(to => OWWorldArchive.Pack(root, to, keepApiBlock: true)), "a copy keeps what it is asked to");
         }
 
+        /// <summary>A list that does something once, when the first path is added: between a share's judging and its writing.</summary>
+        private sealed class OnFirst : System.Collections.ObjectModel.Collection<string>
+        {
+            private Action _then;
+
+            public OnFirst(Action then) => _then = then;
+
+            protected override void InsertItem(int index, string item)
+            {
+                base.InsertItem(index, item);
+                var then = _then;
+                _then = null;
+                then?.Invoke();
+            }
+        }
+
+        // A share writes the bytes it judged: each file it judges is read once. The list of hidden files is told after the
+        // judging and before the writing, so what it does there stands for another program's save in between. Kills: an
+        // element hidden meanwhile handed on with its new text, a note, a manifest or the world read a second time, a file
+        // deleted meanwhile stopping the share.
+        [TestCase(false, TestName = "AShare_WritesTheBytesItJudged_AFileChangedMeanwhile")]
+        [TestCase(true, TestName = "AShare_WritesTheBytesItJudged_AFileDeletedMeanwhile")]
+        public void AShare_WritesTheBytesItJudged(bool deleted)
+        {
+            var files = World(Picture().Concat(new[]
+            {
+                ("elements/character/a.json", "{\"id\": \"a\", \"name\": \"Open\"}"),
+                ("elements/character/h.json", "{\"id\": \"h\", \"hidden\": true}"),
+                ("elements/map/m.json", "{\"id\": \"m\", \"image_media_id\": \"p\"}"),
+                ("records/RECORDS.json", "[{\"producer\": \"lab\"}]"),
+            }).ToArray());
+            Pack(files, includeHidden: true); // writes the folder
+            var root = Path.Combine(_temp, "w");
+            var judged = new[] { "elements/character/a.json", "elements/map/m.json", "media/m/p.meta.json", "records/RECORDS.json", "world.json" };
+            var hidden = new OnFirst(() =>
+            {
+                foreach (var path in judged)
+                {
+                    var file = Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar));
+                    if (deleted) File.Delete(file);
+                    else File.WriteAllText(file, "{\"id\": \"a\", \"hidden\": true, \"note\": \"SECRET\"}");
+                }
+            });
+
+            var archive = Path.Combine(_temp, "judged.owworld");
+            OWWorldArchive.Pack(root, archive, new OWWorldArchivePackOptions { IncludeHidden = false, HiddenLeftOut = hidden });
+
+            CollectionAssert.AreEqual(new[] { "elements/character/h.json" }, hidden);
+            using var zip = ZipFile.OpenRead(archive);
+            CollectionAssert.AreEqual(judged.Append("media/m/p.png").OrderBy(p => p, StringComparer.Ordinal).ToList(),
+                zip.Entries.Skip(1).Select(e => e.FullName.Substring("w/".Length)).ToList());
+            foreach (var path in judged)
+            {
+                using var text = new StreamReader(zip.GetEntry("w/" + path).Open());
+                Assert.AreEqual(Utf8.GetString(files[path]), text.ReadToEnd(), path);
+            }
+        }
+
         // A dot-folder under records/ is its producer's and travels; no other goes in. Kills: a dot-folder's hidden copy handed on.
         [Test]
         public void ADotFolder_TravelsUnderRecordsAlone()
