@@ -1599,6 +1599,218 @@ namespace OnlyWorlds.Sdk.Tests.Editor
                 "A manifest with a byte order mark is read.");
         }
 
+        /// <summary>Every call that writes a world file, as a copy and as a share, with the private records asked for or not.</summary>
+        private static Dictionary<string, Action<string, string>> PackCalls(bool includePrivate)
+        {
+            var calls = new Dictionary<string, Action<string, string>>
+            {
+                ["Pack(api, private)"] = (root, to) => OWWorldArchive.Pack(root, to, false, includePrivate),
+                ["Pack(api, private, hidden), a copy"] = (root, to) => OWWorldArchive.Pack(root, to, false, includePrivate, true),
+                ["Pack(api, private, hidden), a share"] = (root, to) => OWWorldArchive.Pack(root, to, false, includePrivate, false),
+                ["Pack(options), a copy"] = (root, to) => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludePrivateRecords = includePrivate }),
+                ["Pack(options), a byte copy"] = (root, to) => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludePrivateRecords = includePrivate, IncludeAuthorFields = true, KeepApiBlock = true }),
+                ["Pack(options), a share"] = (root, to) => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludePrivateRecords = includePrivate, IncludeHidden = false }),
+                ["Pack(options), a share stored"] = (root, to) => OWWorldArchive.Pack(root, to, new OWWorldArchivePackOptions { IncludePrivateRecords = includePrivate, IncludeHidden = false, StoreForWebPlayers = true }),
+            };
+            if (!includePrivate)
+            {
+                calls["Pack()"] = (root, to) => OWWorldArchive.Pack(root, to);
+                calls["Pack(null options)"] = (root, to) => OWWorldArchive.Pack(root, to, null);
+            }
+
+            return calls;
+        }
+
+        /// <summary>A world whose producer <c>diary</c> is private and holds <c>secret.txt</c>, its manifest at this path.</summary>
+        private string DiaryWorld(string manifest)
+        {
+            var root = Path.Combine(_temp, "w");
+            Write(root, "world.json", WorldJson("0695db52-0000-7000-8000-0000000000aa", "W"));
+            Write(root, "elements/character/one.json", ElementBody);
+            Write(root, manifest, "[{\"producer\": \"diary\", \"private\": true}, {\"producer\": \"open\"}]\n");
+            Write(root, "records/diary/secret.txt", "SECRET\n");
+            Write(root, "records/open/log.txt", "1\n");
+            return root;
+        }
+
+        // A world held in memory has no road of its own to a world file: it is written as a folder, and that is packed. No read
+        // keeps a record, so none is in that folder or in any file packed from it, whether the world came from a folder, from a
+        // world file that holds the private records, or from texts. Kills: a read that keeps records and a writer that hands
+        // them on with nothing said.
+        [TestCase("RECORDS.json")]
+        [TestCase("records.json")]
+        public void AWorldReadIntoMemory_HoldsNoRecord_NorDoesAFolderOrFileMadeFromIt(string manifest)
+        {
+            var root = DiaryWorld("records/" + manifest);
+            var whole = Path.Combine(_temp, "whole.owworld");
+            OWWorldArchive.Pack(root, whole, false, includePrivateRecords: true);
+            Assert.AreEqual("SECRET\n", Encoding.UTF8.GetString(EntryBytes(whole, "w/records/diary/secret.txt")), "the file read holds it");
+            var texts = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+                .ToDictionary(f => f.Substring(root.Length + 1).Replace('\\', '/'), File.ReadAllText);
+
+            var reads = new Dictionary<string, OWFolderReadResult>
+            {
+                ["a folder"] = OWFolderReader.Read(root),
+                ["a world file"] = OWWorldArchive.Read(whole),
+                ["texts"] = OWFolderReader.ReadEntries(texts),
+            };
+            foreach (var read in reads)
+            {
+                var made = Path.Combine(_temp, "made");
+                OWFolderWriter.WriteWorld(made, read.Value.World);
+                OWFolderWriter.Write(made, read.Value.Elements.Select(e => new JObject(e.Body) { ["type"] = e.Type }));
+                CollectionAssert.AreEquivalent(new[] { "elements", "world.json" },
+                    Directory.GetFileSystemEntries(made).Select(Path.GetFileName), read.Key);
+                foreach (var call in PackCalls(includePrivate: false).Concat(PackCalls(includePrivate: true)))
+                {
+                    var archive = Path.Combine(_temp, "made.owworld");
+                    call.Value(made, archive);
+                    var names = EntryNames(archive);
+                    Assert.AreEqual(3, names.Count, read.Key + ", " + call.Key + ": the marker, the world and its one element");
+                    Assert.IsFalse(names.Any(n => n.Contains("/records/")), read.Key + ", " + call.Key);
+                }
+
+                Directory.Delete(made, recursive: true);
+            }
+        }
+
+        // The Editor's import keeps the world in a cache asset, which a game ships. Kills: a record kept in it.
+        [Test]
+        public void LoadInto_AWorldFileHoldingPrivateRecords_KeepsNoneInTheCache()
+        {
+            var archive = Path.Combine(_temp, "w.owworld");
+            OWWorldArchive.Pack(DiaryWorld("records/RECORDS.json"), archive, false, includePrivateRecords: true);
+            var cache = UnityEngine.ScriptableObject.CreateInstance<OWWorldCache>();
+            OWWorldArchive.LoadInto(cache, archive, AbbeyGuid);
+
+            Assert.AreEqual(1, cache.Count, "the world's one element, and nothing of its records");
+            Assert.AreEqual(1, cache.AllRaw("character").Count);
+            StringAssert.DoesNotContain("SECRET", string.Join("\n", cache.AllRaw("character")));
+        }
+
+        // A manifest in another letter case says nothing under its own name, so no world file is written and the file is
+        // named. A disk that ignores case serves records.json to a lookup of RECORDS.json and one that keeps it does not;
+        // the long s (U+017F) folds to s and no disk serves it, so that case lets the secret out on every disk. Kills: the
+        // private records handed on, a file system asked for the name, a half-made file or folder, an older file lost.
+        [TestCase("records.json")]
+        [TestCase("Records.json")]
+        [TestCase("RECORDS.JSON")]
+        [TestCase("RECORD\u017F.json")]
+        public void Pack_RefusesAManifestInAnotherCase_WhateverCallWrites(string manifest)
+        {
+            var root = DiaryWorld("records/" + manifest);
+            var faults = new List<string>();
+            foreach (var call in PackCalls(includePrivate: false))
+            {
+                var made = Path.Combine(_temp, "made");
+                var archive = Path.Combine(made, "w.owworld");
+                try
+                {
+                    call.Value(root, archive);
+                    faults.Add(call.Key + (EntryNames(archive).Contains("w/records/diary/secret.txt")
+                        ? ": LET secret.txt OUT" : ": wrote a file, secret.txt not in it"));
+                    Directory.Delete(made, recursive: true);
+                    continue;
+                }
+                catch (OWFolderFormatException e)
+                {
+                    Assert.AreEqual(OWWorldArchiveReason.NameCase, e.Reason, call.Key);
+                    Assert.AreEqual($"records/{manifest} has to be called RECORDS.json: under its own name nothing says which "
+                                    + "records are private. Rename it, or ask for the private records too.", e.Message, call.Key);
+                }
+
+                Assert.IsFalse(Directory.Exists(made), call.Key + ": nothing is written, not even the folder for it");
+                var older = Path.Combine(_temp, "older.owworld");
+                File.WriteAllText(older, "older");
+                Assert.Throws<OWFolderFormatException>(() => call.Value(root, older), call.Key);
+                Assert.AreEqual("older", File.ReadAllText(older), call.Key + ": a file already there stays as it was");
+            }
+
+            CollectionAssert.IsEmpty(faults, string.Join("\n", faults));
+        }
+
+        [Test]
+        public void Pack_LeavesThePrivateRecordsHome_WhenTheManifestHasItsName()
+        {
+            var root = DiaryWorld("records/RECORDS.json");
+            foreach (var call in PackCalls(includePrivate: false))
+            {
+                var archive = Path.Combine(_temp, "w.owworld");
+                call.Value(root, archive);
+                CollectionAssert.AreEqual(new[]
+                {
+                    "mimetype", "w/elements/character/one.json", "w/records/RECORDS.json", "w/records/open/log.txt", "w/world.json",
+                }, EntryNames(archive), call.Key);
+            }
+        }
+
+        [TestCase("records.json")]
+        [TestCase("Records.json")]
+        [TestCase("RECORD\u017F.json")]
+        public void Pack_AskedForThePrivateRecords_GoesThroughWithAManifestInAnotherCase(string manifest)
+        {
+            var root = DiaryWorld("records/" + manifest);
+            foreach (var call in PackCalls(includePrivate: true))
+            {
+                var archive = Path.Combine(_temp, "w.owworld");
+                call.Value(root, archive);
+                CollectionAssert.AreEquivalent(new[]
+                {
+                    "mimetype", "w/elements/character/one.json", "w/records/" + manifest, "w/records/diary/secret.txt",
+                    "w/records/open/log.txt", "w/world.json",
+                }, EntryNames(archive), call.Key);
+            }
+        }
+
+        // Only records/ itself holds the list. Kills: a producer's own records.json taken for it, with the list beside it
+        // or with none.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Pack_AProducersOwnRecordsJson_IsNobodysList(bool listed)
+        {
+            var root = DiaryWorld("records/RECORDS.json");
+            if (!listed) File.Delete(Path.Combine(root, "records", "RECORDS.json"));
+            Write(root, "records/open/records.json", "[]\n");
+            foreach (var call in PackCalls(includePrivate: false))
+            {
+                var archive = Path.Combine(_temp, "w.owworld");
+                call.Value(root, archive);
+                var names = EntryNames(archive);
+                CollectionAssert.Contains(names, "w/records/open/records.json", call.Key);
+                Assert.AreEqual(!listed, names.Contains("w/records/diary/secret.txt"), call.Key + ": no list, nothing is private");
+            }
+        }
+
+        // With the name itself there, that one is read; two names that are one after the fold are a collision, as before.
+        [Test]
+        public void Pack_BothSpellingsOfTheManifest_IsACollision_NotANameCase()
+        {
+            var root = DiaryWorld("records/RECORDS.json");
+            Write(root, "records/RECORD\u017F.json", "[]\n");
+            var e = Assert.Throws<OWFolderFormatException>(() => OWWorldArchive.Pack(root, Path.Combine(_temp, "w.owworld")));
+            Assert.AreEqual(OWWorldArchiveReason.Collision, e.Reason, e.Message);
+        }
+
+        // A reader that only opens the world reads on: the folder's and the world file's, with nothing skipped. Kills: the
+        // writer's refusal asked at a reading door.
+        [TestCase("RECORDS.json")]
+        [TestCase("records.json")]
+        [TestCase("RECORD\u017F.json")]
+        public void Read_AManifestInAnotherCase_ReadsOn(string manifest)
+        {
+            var root = DiaryWorld("records/" + manifest);
+            var archive = Path.Combine(_temp, "w.owworld");
+            OWWorldArchive.Pack(root, archive, false, includePrivateRecords: true);
+            foreach (var read in new[] { OWFolderReader.Read(root), OWWorldArchive.Read(archive) })
+            {
+                Assert.AreEqual("W", read.WorldName);
+                Assert.AreEqual(1, read.Elements.Count);
+                CollectionAssert.IsEmpty(read.Skipped);
+            }
+
+            Assert.AreEqual("w.owworld", OWWorldArchive.DefaultArchiveName(root));
+        }
+
         [Test]
         public void Pack_CarriesRecordsByteForByte()
         {

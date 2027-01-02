@@ -957,7 +957,8 @@ namespace OnlyWorlds.Sdk
         /// Why an <c>.owworld</c> was refused, by the cause's name in folder spec §4.7's shared list (the values of
         /// <see cref="OWWorldArchiveReason"/>, such as <c>"unsafe_path"</c> or <c>"collision"</c>).
         /// <see cref="OWWorldArchive.Read"/> and <c>LoadInto</c> always set it. A folder's refusal, a pack's and a
-        /// write's set it only for <see cref="OWWorldArchiveReason.NameCase"/> (a fixed name in another case), and a
+        /// write's set it only for <see cref="OWWorldArchiveReason.NameCase"/> (a fixed name in another case; for a pack
+        /// that leaves private records out, the records' manifest too), and a
         /// pack's also for <see cref="OWWorldArchiveReason.NotAWorld"/> on a <c>world.json</c> nested past the depth and
         /// for <c>unsafe_path</c>, <c>name</c> or <c>collision</c> on a name the reader would refuse (as the TypeScript
         /// SDK's <c>writeWorldFile</c> refuses them), and are null otherwise.

@@ -6,6 +6,19 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Private records no longer travel when their list is spelled in another letter case.** `records/RECORDS.json` says which
+  records are private, and `OWWorldArchive.Pack` leaves those out. When the file was called `records/records.json` or
+  `Records.json`, a disk that tells upper and lower case apart (Linux, as a rule) had no file of the right name, so the world
+  counted as one without private records and all of them went into the world file, a copy and a share alike. That was so since
+  0.15.0, the first version that leaves private records out. Windows and macOS, which as a rule ignore case, found the list
+  and left them out. Now `Pack` writes nothing on any disk and throws an `OWFolderFormatException` whose `Reason` is
+  `name_case`: "records/records.json has to be called RECORDS.json: under its own name nothing says which records are private.
+  Rename it, or ask for the private records too." With `IncludePrivateRecords = true` it packs as before, and reading such a
+  world has not changed. If you packed one on Linux for somebody else, look in the file's `records/` for what was meant to
+  stay home.
+
 ## [0.74.0] - 2027-01-02
 
 What goes along when you hand a world to somebody else now follows the standard's rules: a share no longer holds the

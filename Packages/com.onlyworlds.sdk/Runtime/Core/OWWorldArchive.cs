@@ -194,7 +194,9 @@ namespace OnlyWorlds.Sdk
         /// <c>world.json</c>, <c>elements/</c> or <c>spatial/</c> held in another case (<c>World.JSON</c>,
         /// <c>Elements/</c>) and not as written: those three names are read as written, so the world would read as
         /// empty, and on a disk that ignores case a writer's <c>elements/</c> would land inside <c>Elements/</c>
-        /// (folder spec §4.8, ruled 2026-11-25). A folder's refusal carries it too, and so do a pack and a write.
+        /// (folder spec §4.8, ruled 2026-11-25). A folder's refusal carries it too, and so do a pack and a write. A pack
+        /// alone also refuses <c>records/RECORDS.json</c> held in another case and not as written, unless private records
+        /// are asked for: under its own name nothing says which records are private. A read of such a world reads on.
         /// </summary>
         public const string NameCase = "name_case";
     }
@@ -372,7 +374,8 @@ namespace OnlyWorlds.Sdk
         /// cannot be read (not UTF-8 JSON, not an array of objects, a private entry whose producer is not one
         /// directory name), so which producers are private cannot be told; or the folder holds <c>world.json</c>,
         /// <c>elements/</c> or <c>spatial/</c> in another case and not as written, which its reader refuses
-        /// (<see cref="OWWorldArchiveReason.NameCase"/>); or a <c>world.json</c> nested past 200 levels, refused in
+        /// (<see cref="OWWorldArchiveReason.NameCase"/>); or <c>records/</c> holds its manifest in another case
+        /// (<c>records.json</c>) and no <c>RECORDS.json</c>, the same cause; or a <c>world.json</c> nested past 200 levels, refused in
         /// words with <see cref="OWWorldArchiveReason.NotAWorld"/> and <see cref="OWFolderFormatException.WorldFault"/>
         /// <c>too_deep</c>, as the TypeScript SDK's <c>writeWorldFile</c> refuses it; or an entry name the reader would
         /// refuse (folder spec §4.7's writer rules: an unsafe path, a name some disk cannot hold, two names one after the
@@ -406,7 +409,7 @@ namespace OnlyWorlds.Sdk
         /// <exception cref="DirectoryNotFoundException">The folder does not exist.</exception>
         /// <exception cref="OWFolderFormatException">
         /// No readable <c>world.json</c>, or no id in it; or, leaving private records out, a <c>records/RECORDS.json</c>
-        /// that cannot be read (see the other overload).
+        /// that cannot be read or is held in another case (see the other overload).
         /// </exception>
         /// <exception cref="ArgumentException"><paramref name="archivePath"/> is inside the folder.</exception>
         public static List<string> Pack(string worldFolder, string archivePath, bool keepApiBlock,
@@ -778,7 +781,7 @@ namespace OnlyWorlds.Sdk
             {
                 var links = OWDiskLink.In(records);
                 RefuseLink(links, RecordsManifest, RecordsFolder);
-                var leftOut = includePrivateRecords ? null : PrivateProducers(records, judged);
+                var leftOut = includePrivateRecords ? null : PrivateProducers(records, links, judged);
                 foreach (var file in Directory.GetFiles(records))
                 {
                     var name = Path.GetFileName(file);
@@ -1518,17 +1521,34 @@ namespace OnlyWorlds.Sdk
         /// <c>fold/</c>, and a decomposed <c>é</c> the composed one.
         /// </summary>
         /// <remarks>
-        /// No manifest means no private producer: a world from before rule 11 packs as it always did. A manifest the
+        /// No manifest means no private producer: a world from before rule 11 packs as it always did. A manifest in another
+        /// case (<c>records.json</c>, by the same fold) is not none: with no <c>RECORDS.json</c> beside it the pack is
+        /// refused (<see cref="OWWorldArchiveReason.NameCase"/>), since nothing read under its own name says what is
+        /// private. The listing answers, never a lookup, which NTFS and APFS serve in any case and ext4 does not; a name
+        /// deeper down is a producer's own file. A manifest the
         /// writer cannot read refuses the pack and leaves nothing out by guess, since leaving a producer's notes in by
         /// mistake is the harm the rule is for: one that is not UTF-8 JSON (a byte order mark is read past), not an
         /// array of objects, or marks private an entry whose <c>producer</c> is not one directory name. An entry whose
         /// <c>private</c> is anything but the boolean <c>true</c> marks nothing.
         /// </remarks>
-        private static HashSet<string> PrivateProducers(string recordsDir, Dictionary<string, byte[]> judged)
+        private static HashSet<string> PrivateProducers(string recordsDir, HashSet<string> links,
+            Dictionary<string, byte[]> judged)
         {
             var producers = new HashSet<string>(StringComparer.Ordinal);
+            var held = new HashSet<string>(Directory.GetFiles(recordsDir).Select(Path.GetFileName), StringComparer.Ordinal);
+            held.UnionWith(links);
+            if (!held.Contains(RecordsManifest))
+            {
+                var key = Fold(RecordsManifest);
+                var others = held.Where(name => Fold(name) == key).ToList();
+                if (others.Count == 0) return producers;
+                others.Sort(OWCodePointComparer.Instance);
+                throw new OWFolderFormatException(OWWorldArchiveReason.NameCase,
+                    $"{RecordsFolder}/{others[0]} has to be called {RecordsManifest}: under its own name nothing says which "
+                    + "records are private. Rename it, or ask for the private records too.");
+            }
+
             var path = Path.Combine(recordsDir, RecordsManifest);
-            if (!File.Exists(path)) return producers;
 
             JArray manifest;
             try
