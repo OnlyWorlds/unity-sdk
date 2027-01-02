@@ -13,6 +13,11 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
   copy you hand on. `world.json` loses its own `came_in`, two counts, and keeps every other key. Only a folder made from a
   visitor's read, without a key, holds any. `IncludeAuthorFields = true` carries them as before. Parity with the TypeScript
   SDK 4.300.1.
+- **A file whose `id` is not a text is no element.** A world folder's file with `"id": 7` was read as the element `7`, and
+  saving an element `7` could write over that file. Such a file is now skipped, left on disk and named in the read's
+  `Skipped`, as the TypeScript SDK and the Python package skip it. If you wrote such a file yourself, put the id in quotes.
+- **Where two files of an old `spatial/` folder hold one id, the reader serves the first by path**, as it does under
+  `elements/` and as the other packages do: a Marker before a Pin before a Zone. It went by an order of its own.
 
 ### Changed
 

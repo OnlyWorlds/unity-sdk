@@ -986,7 +986,8 @@ namespace OnlyWorlds.Sdk
 
         /// <summary>
         /// The id the folder reader would serve this file as, or null when it would serve none: not one JSON object (cut
-        /// short, not JSON, content after the value, a number the reader cannot hold, not an object) or no id.
+        /// short, not JSON, content after the value, a number the reader cannot hold, not an object) or no id, a number for
+        /// one included.
         /// </summary>
         /// <remarks>
         /// An unreadable neighbour is never an error here. A malformed file is not ours to delete or to write over
@@ -1001,8 +1002,7 @@ namespace OnlyWorlds.Sdk
             if (!Path.GetFileName(path).EndsWith(".json", StringComparison.Ordinal)) return null;
             try
             {
-                var id = Parse(File.ReadAllText(OWDiskPath.ToOpen(path)))["id"]?.ToString();
-                return string.IsNullOrEmpty(id) ? null : id;
+                return OWFolderReader.ElementIdOf(Parse(File.ReadAllText(OWDiskPath.ToOpen(path))));
             }
             catch (Exception)
             {

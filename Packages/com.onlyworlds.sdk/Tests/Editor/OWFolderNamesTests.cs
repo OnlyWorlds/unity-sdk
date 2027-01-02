@@ -315,6 +315,64 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             CollectionAssert.AreEquivalent(new[] { Upper, Lower }, OWWorldArchive.Read(archive).Elements.Select(e => e.Id).ToArray());
         }
 
+        // An id is a string and not an empty one (the README's "Handing a world on", rule 2: what a folder reader serves as an
+        // element); 7 is not the element "7". Kills: a number, a word or a list read as the text of itself.
+        [TestCase("7")]
+        [TestCase("7.5")]
+        [TestCase("true")]
+        [TestCase("[\"c-1\"]")]
+        [TestCase("{\"a\": 1}")]
+        [TestCase("null")]
+        [TestCase("\"\"")]
+        public void Id_ThatIsNoText_IsNoElement_AndTheFileIsListed(string id)
+        {
+            Write("world.json", World);
+            Write("elements/character/a.json", "{\"id\": \"ana\"}");
+            Write("elements/character/b.json", "{\"id\": " + id + ", \"name\": \"B\"}");
+            Write("spatial/pin/p.json", "{\"id\": " + id + ", \"name\": \"P\"}");
+
+            foreach (var read in new[] { OWFolderReader.Read(_root), PackedAndRead() })
+            {
+                CollectionAssert.AreEqual(new[] { "ana" }, read.Elements.Select(e => e.Id).ToArray());
+                Assert.AreEqual(0, read.LegacyElements.Count);
+                StringAssert.Contains("id", Reason(read, "elements/character/b.json"));
+                StringAssert.Contains("id", Reason(read, "spatial/pin/p.json"));
+            }
+        }
+
+        // Kills: the element "7" written over a file whose id is the number 7, which is another's and no element.
+        [Test]
+        public void Writer_NeverTakesAFileWithANumberForAnId_ForItsElement()
+        {
+            Write("world.json", World);
+            const string other = "{\"id\": 7, \"name\": \"Other\"}";
+            Write("elements/character/b--7.json", other);
+
+            // The one name element "7" can take is taken by a file that is no element: refused, as over any file not read.
+            Assert.Throws<OWFolderFormatException>(() => OWFolderWriter.WriteElement(_root,
+                OWFolderWriter.Parse("{\"id\": \"7\", \"type\": \"character\", \"name\": \"B\"}")));
+
+            Assert.AreEqual(other, File.ReadAllText(Path.Combine(_root, "elements", "character", "b--7.json")));
+            Assert.AreEqual(0, OWFolderReader.Read(_root).Elements.Count);
+        }
+
+        // Within a layout the first path in code point order is served, spatial/ like elements/: marker/ before pin/ before
+        // zone/, as the TypeScript SDK and the Python package serve it. Kills: the four old folders in an order of their own.
+        [Test]
+        public void Id_InTwoOfTheOldFolders_IsServedFromTheFirstByCodePoint()
+        {
+            Write("world.json", World);
+            Write("spatial/zone/a.json", "{\"id\": \"x\", \"name\": \"Zone\"}");
+            Write("spatial/pin/a.json", "{\"id\": \"x\", \"name\": \"Pin\"}");
+            Write("spatial/marker/b.json", "{\"id\": \"x\", \"name\": \"Marker\"}");
+
+            foreach (var read in new[] { OWFolderReader.Read(_root), PackedAndRead() })
+            {
+                CollectionAssert.AreEqual(new[] { "marker" }, read.LegacyElements.Select(e => e.Type).ToArray());
+                Assert.AreEqual(2, read.Skipped.Count, "the other two are named");
+            }
+        }
+
         // -- The share and the writer follow the reader ------------------------------------------------------------
 
         /// <summary>

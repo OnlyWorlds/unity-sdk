@@ -284,7 +284,7 @@ namespace OnlyWorlds.Sdk
             var typeLinks = links.Where(name => Array.IndexOf(types, name) >= 0).Select(name => Path.Combine(root, name));
             var dirs = ByName(Directory.GetDirectories(root).Union(typeLinks).ToArray())
                 .Where(d => !IsDotPrefixed(Path.GetFileName(d))).ToList();
-            foreach (var dir in legacy ? LegacyOrder(dirs, Path.GetFileName) : dirs)
+            foreach (var dir in dirs)
             {
                 if (links.Contains(Path.GetFileName(dir)))
                 {
@@ -341,17 +341,6 @@ namespace OnlyWorlds.Sdk
                 .Where(f => Path.GetFileName(f).EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToArray();
 
         /// <summary>
-        /// The <c>spatial/</c> folders in the order both forms visit them: the four legacy types in
-        /// <see cref="LegacySpatialTypes"/>' order, then every other folder in the order given (code point).
-        /// </summary>
-        private static IEnumerable<T> LegacyOrder<T>(List<T> folders, Func<T, string> nameOf)
-        {
-            foreach (var type in LegacySpatialTypes)
-                foreach (var f in folders.Where(f => nameOf(f) == type)) yield return f;
-            foreach (var f in folders.Where(f => Array.IndexOf(LegacySpatialTypes, nameOf(f)) < 0)) yield return f;
-        }
-
-        /// <summary>
         /// Reads a world held in memory: each file's path inside the world and its text. The folder read without the
         /// folder, for a world that arrives as a zip, a download or a test.
         /// </summary>
@@ -374,8 +363,8 @@ namespace OnlyWorlds.Sdk
         /// layouts served from <c>elements/</c>. Names match as written (case-sensitive), in both forms and on every disk.
         /// </para>
         /// <para>
-        /// Order: folders and files by code point, <c>spatial/</c> after <c>elements/</c>, its four legacy folders in
-        /// <see cref="LegacySpatialTypes"/>' order and any other after them; the folder form visits the same order.
+        /// Order: folders and files by code point, <c>spatial/</c> after <c>elements/</c>; the folder form visits the same
+        /// order.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentException">Two entries with the same path.</exception>
@@ -425,8 +414,8 @@ namespace OnlyWorlds.Sdk
                 }
             }
 
-            // The folder form visits elements/ folder by folder, then spatial/ in LegacyOrder. Names compare by code
-            // point on every platform (§4, v0.3.21), never UTF-16 order, which differs above U+FFFF.
+            // The folder form visits elements/ folder by folder, then spatial/ the same way. Names compare by code point
+            // on every platform (§4, v0.3.21), never UTF-16 order, which differs above U+FFFF.
             elements.Sort((a, b) =>
             {
                 var byType = OWCodePointComparer.Instance.Compare(a.type, b.type);
@@ -436,7 +425,7 @@ namespace OnlyWorlds.Sdk
             var files = elements.Select(e => (e.path, e.type, false)).ToList();
             var legacyFolders = legacy.Keys.ToList();
             legacyFolders.Sort(OWCodePointComparer.Instance);
-            foreach (var folder in LegacyOrder(legacyFolders, f => f))
+            foreach (var folder in legacyFolders)
             {
                 var list = legacy[folder];
                 list.Sort(OWCodePointComparer.Instance);
@@ -709,6 +698,18 @@ namespace OnlyWorlds.Sdk
             return Array.IndexOf(OWElementTypes.Slugs, text) >= 0 ? text : null;
         }
 
+        /// <summary>
+        /// An element file's id: a string and not an empty one, else null, and the file is no element (the schema
+        /// distribution README's "Handing a world on", rule 2). The number 7 is not the element <c>"7"</c>.
+        /// </summary>
+        internal static string ElementIdOf(JObject body)
+        {
+            var id = body?["id"];
+            if (id == null || id.Type != JTokenType.String) return null;
+            var text = (string)id;
+            return text.Length == 0 ? null : text;
+        }
+
         private static void ReadElement(
             string file, string text, string typeFromDirectory,
             List<OWFolderElement> into, List<OWSkippedFile> skipped)
@@ -756,12 +757,14 @@ namespace OnlyWorlds.Sdk
                 return;
             }
 
-            var id = body["id"]?.ToString();
-            if (string.IsNullOrEmpty(id))
+            var id = ElementIdOf(body);
+            if (id == null)
             {
                 // Identity lives in the body. A file without an id is not an element -- and it
                 // is emphatically not ours to rename, backfill or delete.
-                skipped.Add(new OWSkippedFile { Path = file, Reason = "no id in body" });
+                var token = body["id"];
+                var none = token == null || token.Type == JTokenType.Null || token.Type == JTokenType.String;
+                skipped.Add(new OWSkippedFile { Path = file, Reason = none ? "no id in body" : "the id in the body is not a text" });
                 return;
             }
 
