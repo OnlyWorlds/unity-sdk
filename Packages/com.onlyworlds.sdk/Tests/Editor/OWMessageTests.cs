@@ -18,14 +18,14 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </summary>
     public class OWMessageTests
     {
-        /// <summary>The fixture's sha256 as dist.172's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "72cae87ee9cd3cabd39446986e90f0326f0abd93f44ae36c8a0d5ebec9474b1d";
+        /// <summary>The fixture's sha256 as dist.183's MANIFEST.json records it.</summary>
+        private const string DistSha256 = "c845f8370a8bd0de7ad837ce39f4fbd9664d4d597ea3de0f03d55b8e0fda88a6";
 
-        /// <summary>The fixture's cases by kind, as dist.172 holds them (132 in all).</summary>
+        /// <summary>The fixture's cases by kind, as dist.183 holds them (160 in all, dist.180 adding the 26 of the hand, a sender and a mark).</summary>
         private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>
         {
             ["pair"] = 15, ["addressed"] = 14, ["recipients"] = 3, ["unseen"] = 4, ["everyone"] = 5, ["sent_by"] = 4,
-            ["sender"] = 15, ["unread"] = 32, ["mark"] = 19, ["thread"] = 7, ["edited"] = 5, ["note"] = 9,
+            ["sender"] = 16, ["hand"] = 26, ["unread"] = 32, ["mark"] = 20, ["thread"] = 7, ["edited"] = 5, ["note"] = 9,
         };
 
         /// <summary>The keys of a case that hold its answer, by kind.</summary>
@@ -95,7 +95,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.172's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.183's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]
@@ -120,7 +120,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         {
             Assert.IsNotNull(Fixture, "the vendored message fixture was not found");
             var cases = Fixture["cases"].Cast<JObject>().ToList();
-            Assert.AreEqual(132, cases.Count, "dist.172's fixture holds 132 cases");
+            Assert.AreEqual(160, cases.Count, "dist.183's fixture holds 160 cases");
             var counts = cases.GroupBy(c => (string)c["kind"]).ToDictionary(g => g.Key, g => g.Count());
             CollectionAssert.AreEquivalent(Counts, counts);
         }

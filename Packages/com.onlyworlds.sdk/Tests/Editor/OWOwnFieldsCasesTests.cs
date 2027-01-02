@@ -64,7 +64,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
         public void BaseFieldNames_StaysTheBaseFieldsAndEightOfTheServersKeys()
         {
             var want = OWElementTypes.SchemaBaseFieldNames
-                .Concat(OWElementTypes.ServerFields.Where(k => k != "doors"))
+                .Concat(OWElementTypes.ServerFields.Where(k => k != "doors" && k != "came_in"))
                 .ToArray();
             CollectionAssert.AreEqual(want, OWElementTypes.BaseFieldNames);
         }

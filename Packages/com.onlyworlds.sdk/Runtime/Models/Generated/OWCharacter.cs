@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -92,7 +92,7 @@ namespace OnlyWorlds.Sdk
 
         // -- World -------------------------------------------------------
 
-        /// <summary>Brief summary of the character's current condition, role, or predicament</summary>
+        /// <summary>How the character is seen: what others say and think of them, by whom and where</summary>
         [JsonProperty("reputation")]
         [SerializeField] private string _reputation = "";
 

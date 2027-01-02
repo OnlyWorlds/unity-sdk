@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -72,11 +72,11 @@ namespace OnlyWorlds.Sdk
 
         // -- World -------------------------------------------------------
 
-        /// <summary>How widely the ability is known or practiced, and potential clues to its origins and cultural diffusion</summary>
+        /// <summary>How widely the ability is known or practiced, among whom, and how it has spread</summary>
         [JsonProperty("prevalence")]
         [SerializeField] private string _prevalence = "";
 
-        /// <summary>A construct that expresses the conceptual, social, or institutional system this ability operates within</summary>
+        /// <summary>The school, custom, or teaching, as a construct, in which this ability is practiced</summary>
         /// <remarks>Link: UUID of construct. Bare id -- resolve through the cache.</remarks>
         [JsonProperty("tradition")]
         [SerializeField] private string _tradition;
@@ -96,7 +96,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("instruments")]
         [SerializeField] private List<string> _instruments = new List<string>();
 
-        /// <summary>Magic frameworks or structures that the ability associates with</summary>
+        /// <summary>Frameworks, magical or otherwise, that the ability is associated with</summary>
         /// <remarks>Link: UUIDs of construct. Bare ids -- resolve through the cache.</remarks>
         [JsonProperty("systems")]
         [SerializeField] private List<string> _systems = new List<string>();

@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -47,7 +47,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("end_date")]
         [SerializeField] private SerializableNullable<int> _endDate;
 
-        /// <summary>Significance of the relation, on a relative scale of 0 to 100</summary>
+        /// <summary>Strength of the relation, on a relative scale of 0 to 100</summary>
         [JsonProperty("intensity")]
         [SerializeField] private SerializableNullable<int> _intensity;
 

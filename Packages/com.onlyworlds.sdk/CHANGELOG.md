@@ -6,6 +6,14 @@ All notable changes to the OnlyWorlds Unity SDK. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The schema pin is serial 183** (`v0.34.2-dist.183`, canonical 00.34.02, a patch step). Seventeen field descriptions
+  say better what their field is for, so those summaries read differently in your editor; no type and no field moved.
+  `OWElementTypes.ServerFields` names a tenth key, `came_in`: by which way an element came into its world (through an AI's
+  seat or not), which a world that shows it tells its visitors. `OWElementTypes.IsOwnField` says it is no field of the
+  world.
+
 ## [0.73.0] - 2026-12-29
 
 A minor release because it adds public API (below): an invite made for an AI says what the AI is called. And a world kept

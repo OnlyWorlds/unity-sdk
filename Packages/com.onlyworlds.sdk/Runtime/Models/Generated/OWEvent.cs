@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -47,11 +47,11 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("consequences")]
         [SerializeField] private string _consequences = "";
 
-        /// <summary>Date on which the event began</summary>
+        /// <summary>Date on which the event began, in the world's time unit (World time_basic_unit)</summary>
         [JsonProperty("start_date")]
         [SerializeField] private SerializableNullable<int> _startDate;
 
-        /// <summary>Date on which the event concluded</summary>
+        /// <summary>Date on which the event concluded, in the world's time unit (World time_basic_unit)</summary>
         [JsonProperty("end_date")]
         [SerializeField] private SerializableNullable<int> _endDate;
 
@@ -137,7 +137,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("titles")]
         [SerializeField] private List<string> _titles = new List<string>();
 
-        /// <summary>Concepts, systems or built entities relevant to the event</summary>
+        /// <summary>Concepts, systems or other constructs relevant to the event</summary>
         /// <remarks>Link: UUIDs of construct. Bare ids -- resolve through the cache.</remarks>
         [JsonProperty("constructs")]
         [SerializeField] private List<string> _constructs = new List<string>();

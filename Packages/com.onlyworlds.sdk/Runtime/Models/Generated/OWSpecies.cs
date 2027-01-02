@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -76,7 +76,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("temperament")]
         [SerializeField] private string _temperament = "";
 
-        /// <summary>Typical methods and approaches of interaction</summary>
+        /// <summary>How members of the species typically communicate</summary>
         [JsonProperty("communication")]
         [SerializeField] private string _communication = "";
 
@@ -84,7 +84,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("aggression")]
         [SerializeField] private SerializableNullable<int> _aggression;
 
-        /// <summary>Behavioral patterns associated with the species</summary>
+        /// <summary>Traits associated with the species</summary>
         /// <remarks>Link: UUIDs of trait. Bare ids -- resolve through the cache.</remarks>
         [JsonProperty("traits")]
         [SerializeField] private List<string> _traits = new List<string>();

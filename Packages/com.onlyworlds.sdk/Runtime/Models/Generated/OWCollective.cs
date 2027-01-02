@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -63,7 +63,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("activity")]
         [SerializeField] private string _activity = "";
 
-        /// <summary>Emotional control or volatility expressed by the collective</summary>
+        /// <summary>Usual temper and attitude of the collective, and how steady or volatile it is</summary>
         [JsonProperty("disposition")]
         [SerializeField] private string _disposition = "";
 

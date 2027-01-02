@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -146,8 +146,8 @@ namespace OnlyWorlds.Sdk
         /// <c>codegen/generate_models.py</c> beside <see cref="OWElement"/>, never here.
         /// It sits next to the generated per-type lists so a caller can ask "does this
         /// model know this key?" in one place.
-        /// It mixes two lists: the base fields (<c>world</c> among them) and eight of the nine
-        /// <see cref="ServerFields"/> (not <c>doors</c>). To ask whether a key is one of an element's own
+        /// It mixes two lists: the base fields (<c>world</c> among them) and eight of the ten
+        /// <see cref="ServerFields"/> (not <c>doors</c> or <c>came_in</c>). To ask whether a key is one of an element's own
         /// fields, use <see cref="IsOwnField"/>.
         /// </remarks>
         public static readonly string[] BaseFieldNames =
@@ -172,12 +172,12 @@ namespace OnlyWorlds.Sdk
         /// <summary>
         /// The keys the server adds to an element body it serves (<c>server_fields.json</c>'s <c>server_fields</c>,
         /// in its order): the type, the times and <c>change_seq</c>, and who made the element and its last write,
-        /// through which door. None of them is a field of the world.
+        /// through which door, and by which way the element came in. None of them is a field of the world.
         /// </summary>
         public static readonly string[] ServerFields =
         {
             "type", "created_at", "updated_at", "change_seq", "created_by", "changed_by",
-            "changed_via", "changed_client", "doors",
+            "changed_via", "changed_client", "doors", "came_in",
         };
 
         /// <summary>

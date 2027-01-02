@@ -11,7 +11,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
 {
     /// <summary>
     /// The <c>.owworld</c> conformance set (folder spec §4.7; schema-dist <c>fixtures/owworld/</c>, tag
-    /// <c>v0.34.1-dist.146</c>): every zip in it read by <see cref="OWWorldArchive.Read"/>, which must accept or refuse
+    /// <c>v0.34.2-dist.183</c>): every zip in it read by <see cref="OWWorldArchive.Read"/>, which must accept or refuse
     /// it, for the cause the set names, as its <c>verdicts.json</c> says.
     /// </summary>
     /// <remarks>
@@ -41,8 +41,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     {
         private const string FolderName = "owworld~";
 
-        /// <summary><c>fixtures/owworld/verdicts.json</c>'s sha256 as dist.169's MANIFEST.json records it.</summary>
-        private const string VerdictsSha256 = "107b9c34450fe42a444dc5e71e777777f47da1d33bd312ed1bda9fed8c5381d2";
+        /// <summary><c>fixtures/owworld/verdicts.json</c>'s sha256 as dist.183's MANIFEST.json records it.</summary>
+        private const string VerdictsSha256 = "2e582caf3eb6dcc02738ea91358efcf9d645ddeb96674bf82a2abb6ecb3287de";
 
         private static string _dir;
         private static bool _vendored;

@@ -1,9 +1,9 @@
 // GENERATED from the OnlyWorlds schema distribution -- DO NOT EDIT.
 // Regenerate: python codegen/generate_models.py   (drift guard: codegen/check_drift.py)
 //
-// canonical: 00.34.01
-// serial: 178
-// published: 2026-12-28
+// canonical: 00.34.02
+// serial: 183
+// published: 2027-01-02
 
 using System;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("function")]
         [SerializeField] private string _function = "";
 
-        /// <summary>Date on which the location was founded, established, or designated</summary>
+        /// <summary>Date on which the location was founded, established, or designated, in the world's time unit (World time_basic_unit)</summary>
         [JsonProperty("founding_date")]
         [SerializeField] private SerializableNullable<int> _foundingDate;
 
@@ -73,7 +73,7 @@ namespace OnlyWorlds.Sdk
         [JsonProperty("primary_power")]
         [SerializeField] private string _primaryPower;
 
-        /// <summary>Governing figure assigned by the location's primary power</summary>
+        /// <summary>Title of the office that governs the location, assigned by its primary power</summary>
         /// <remarks>Link: UUID of title. Bare id -- resolve through the cache.</remarks>
         [JsonProperty("governing_title")]
         [SerializeField] private string _governingTitle;

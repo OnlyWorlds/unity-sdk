@@ -28,8 +28,8 @@ namespace OnlyWorlds.Sdk.Tests.Editor
     /// </remarks>
     public class OWLensTests
     {
-        /// <summary>The fixture's sha256 as dist.174's MANIFEST.json records it.</summary>
-        private const string DistSha256 = "aa4e21a1059be93c14ddaf28f362d0c6f8a638bf36edd8c6fd2bb6d664cc597f";
+        /// <summary>The fixture's sha256 as dist.183's MANIFEST.json records it.</summary>
+        private const string DistSha256 = "31ec8f0f193b4e444d8471e0bd51efff16ec21cd0fcab22f3d720349f27991c2";
 
         /// <summary>The fixture's cases by kind, as dist.174 holds them (259 in all, dist.138 adding four resolve cases, dist.140 six graph cases, dist.141 four more and dist.174 three resolve cases; the graph and degree kinds are the graph reader's).</summary>
         private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>
@@ -85,7 +85,7 @@ namespace OnlyWorlds.Sdk.Tests.Editor
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
             Assert.AreEqual(DistSha256, hash,
-                "the vendored fixture is not dist.174's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
+                "the vendored fixture is not dist.183's: re-vendor it from schema-dist (a checkout's line endings change the bytes)");
         }
 
         [Test]

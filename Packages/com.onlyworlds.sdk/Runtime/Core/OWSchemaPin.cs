@@ -29,13 +29,13 @@ namespace OnlyWorlds.Sdk
         public const string Repository = "https://github.com/OnlyWorlds/schema-dist";
 
         /// <summary>Canonical schema version, as the dist's own VERSION file reports it.</summary>
-        public const string CanonicalVersion = "00.34.01";
+        public const string CanonicalVersion = "00.34.02";
 
         /// <summary>Distribution serial within that canonical version.</summary>
-        public const int DistSerial = 178;
+        public const int DistSerial = 183;
 
         /// <summary>Tag form of the pin. Mutable -- never trust it alone.</summary>
-        public const string Tag = "v0.34.1-dist.178";
+        public const string Tag = "v0.34.2-dist.183";
 
         /// <summary>
         /// sha256 of the pinned MANIFEST.json itself. The immutable half of the pin.
@@ -817,9 +817,21 @@ namespace OnlyWorlds.Sdk
         /// gives an element a later name (a Narrative with supertype <c>Named</c>), with 16 cases more in its fixture. No reader
         /// here reads the reveal page. The generated models changed in their serial stamp only.
         /// </para>
+        /// <para>
+        /// <b>178 -> 183 (2027-01-02)</b>: canonical <c>00.34.02</c>, a PATCH step: seventeen field descriptions say what their
+        /// field is for (serial 179), on ability, character, collective, construct, creature, event, location, marker, relation,
+        /// species and zone; no type, field or key moved, and the generated models changed in those summaries. Serial 180:
+        /// <c>profiles/message.md</c> shows a sender that is not proved as "from Mara (not confirmed)" and names the hand that
+        /// wrote the message, 28 cases more in its fixture. Serial 181, folder format 0.3.35: the README's "Handing a world on"
+        /// says what a world file made for somebody else carries, in 40 cases (<c>fixtures/folder-writer/share-carries.cases.json</c>),
+        /// and the conformance set's share is built again by it, with one case more; the lens page says which lenses an AI
+        /// seat starts with, and no case of its fixture moved. Serial 182: <c>came_in</c> joins <c>server_fields.json</c>, by
+        /// which way an element came in, so <see cref="OWElementTypes.ServerFields"/> holds ten. Serial 183:
+        /// <c>profiles/grew-from.md</c>, new and optional, which no reader here reads.
+        /// </para>
         /// </remarks>
         public const string ManifestSha256 =
-            "79ede239fc64319dd856f51270ed367f38500657f6d450b8670f6d237d3ec99a";
+            "2b73ce5b31790632969de00a3978e1c2c5da466aa416223c3b5edec64b145729";
 
         /// <summary>
         /// sha256 of <c>presentation.json</c> as the pinned MANIFEST lists it.
@@ -833,7 +845,7 @@ namespace OnlyWorlds.Sdk
             "b06e54317a91beefe30407678a87469cbd0fae7969a10432f010eb8054fd29e7";
 
         /// <summary>When these constants were last verified against the published dist.</summary>
-        public const string PinnedOn = "2026-12-29";
+        public const string PinnedOn = "2027-01-02";
 
         /// <summary>
         /// ⚑ Rulings that bind THIS SDK and any emitter generating into it. Read the row, not the key.
